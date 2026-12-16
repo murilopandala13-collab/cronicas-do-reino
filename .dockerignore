@@ -1,0 +1,5 @@
+.env
+.env.*
+dados/
+node_modules/
+.git/

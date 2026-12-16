@@ -1,0 +1,16 @@
+{
+  "name": "cronicas-do-reino-site",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Crônicas do Reino: RPG de mesa online com Mestre de IA",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "node-edge-tts": "^1.2.12"
+  }
+}

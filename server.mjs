@@ -1,0 +1,587 @@
+// Crônicas do Reino: servidor do site próprio (Node 20+, com Edge TTS em streaming).
+// Serve o jogo, guarda contas e mesas em arquivo, envia mudanças em tempo real e chama a IA do Mestre.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { criarTTSProvider, obterTTSProviderId, obterVozNarrador } from './tts.mjs';
+
+const RAIZ = path.dirname(fileURLToPath(import.meta.url));
+carregarEnv(path.join(RAIZ, '.env'));
+const PORTA = Number(process.env.PORTA || process.env.PORT || 8080);
+const DADOS = path.resolve(RAIZ, process.env.DADOS || 'dados');
+const IA = (process.env.IA_PROVEDOR || 'local').toLowerCase();
+const LIMITE_DIA = Number(process.env.LIMITE_DIARIO || 300);
+const CODIGO = process.env.CODIGO_CONVITE || '';
+fs.mkdirSync(DADOS, { recursive: true });
+const PASTA_VOZ = path.join(DADOS, 'voz-cache');
+fs.mkdirSync(PASTA_VOZ, { recursive: true });
+
+function carregarEnv(arq) {
+  if (!fs.existsSync(arq)) return;
+  for (const l of fs.readFileSync(arq, 'utf8').split(/\r?\n/)) {
+    const m = l.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*)\s*$/);
+    if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+  }
+}
+function iaSemConfiguracao() {
+  if (IA === 'pollinations') return !process.env.IA_CHAVE;
+  return IA !== 'local' && !process.env.IA_CHAVE && !process.env.IA_URL;
+}
+function erroConfiguracaoIA() {
+  return IA === 'pollinations'
+    ? 'A API atual do Pollinations exige uma chave em IA_CHAVE no .env do servidor.'
+    : 'O dono do site ainda não configurou a chave da IA (IA_CHAVE).';
+}
+
+// ---------- Persistência ----------
+const ARQ_BANCO = path.join(DADOS, 'banco.json');
+const ARQ_CONTAS = path.join(DADOS, 'contas.json');
+const ler = (a, padrao) => { try { return JSON.parse(fs.readFileSync(a, 'utf8')); } catch { return padrao; } };
+const banco = new Map(Object.entries(ler(ARQ_BANCO, {})));
+const contas = ler(ARQ_CONTAS, {}); // id -> { nome, hash, sal, criada }
+const sessoes = new Map(); // token -> id
+let gravarT = null;
+function gravar() {
+  clearTimeout(gravarT);
+  gravarT = setTimeout(() => {
+    const tmp = ARQ_BANCO + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(banco)));
+    fs.renameSync(tmp, ARQ_BANCO);
+    fs.writeFileSync(ARQ_CONTAS, JSON.stringify(contas));
+  }, 400);
+}
+for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { clearTimeout(gravarT); fs.writeFileSync(ARQ_BANCO, JSON.stringify(Object.fromEntries(banco))); fs.writeFileSync(ARQ_CONTAS, JSON.stringify(contas)); process.exit(0); });
+
+// ---------- Contas ----------
+const hashSenha = (senha, sal) => crypto.scryptSync(senha, sal, 32).toString('hex');
+const idDe = (nome) => 'u_' + crypto.createHash('sha256').update(nome.toLowerCase()).digest('hex').slice(0, 16);
+function cookie(req, nome) { const m = (req.headers.cookie || '').match(new RegExp('(?:^|; )' + nome + '=([^;]+)')); return m ? decodeURIComponent(m[1]) : null; }
+const usuario = (req) => sessoes.get(cookie(req, 'cr_sessao')) || null;
+
+// ---------- Tempo real (SSE) ----------
+const clientes = new Set(); // { res, uid, presenca, visto }
+function enviar(ev, dados, so) { const txt = `event: ${ev}\ndata: ${JSON.stringify(dados)}\n\n`; for (const c of clientes) if (!so || so === c) c.res.write(txt); }
+function enviarSala(mesaId, ev, dados) { const txt = `event: ${ev}\ndata: ${JSON.stringify(dados)}\n\n`; for (const c of clientes) if (c.presenca?.mesa === mesaId) c.res.write(txt); }
+function pares() { return [...clientes].filter((c) => Date.now() - c.visto < 60000).map((c) => ({ by: c.uid, presence: c.presenca || {} })); }
+setInterval(() => { enviar('peers', { peers: pares() }); for (const c of clientes) c.res.write(': ping\n\n'); }, 20000);
+
+// ---------- Travas (leases) ----------
+const travas = new Map();
+
+// ---------- IA do Mestre ----------
+const usoDia = new Map(); const ultimaChamada = new Map();
+let ultimaChamadaGlobal = 0;
+async function chamarIA(prompt) {
+  const sistema = 'Você é o Mestre de um RPG. Responda SOMENTE com um objeto JSON válido, sem texto fora dele e sem blocos de código.';
+  if (IA === 'local') throw new Error('IA local: o Mestre generativo usa o motor integrado.');
+  if (IA === 'pollinations') {
+    const headers = { 'content-type': 'application/json' };
+    if (process.env.IA_CHAVE) headers.authorization = 'Bearer ' + process.env.IA_CHAVE;
+    const r = await fetch(process.env.IA_URL || 'https://gen.pollinations.ai/v1/chat/completions', {
+      method: 'POST',
+      headers,
+      signal: AbortSignal.timeout(12000),
+      body: JSON.stringify({
+        ...(process.env.IA_MODELO ? { model: process.env.IA_MODELO } : {}),
+        messages: [{ role: 'system', content: sistema }, { role: 'user', content: prompt }],
+        response_format: { type: 'json_object' },
+      }),
+    });
+    if (!r.ok) throw new Error('IA ' + r.status + ': ' + (await r.text()).slice(0, 300));
+    const j = await r.json();
+    return j.choices?.[0]?.message?.content || '';
+  }
+  if (IA === 'anthropic') {
+    const r = await fetch(process.env.IA_URL || 'https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': process.env.IA_CHAVE || '', 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({ model: process.env.IA_MODELO || 'claude-sonnet-5-5', max_tokens: 2000, system: sistema, messages: [{ role: 'user', content: prompt }] }),
+    });
+    if (!r.ok) throw new Error('IA ' + r.status + ': ' + (await r.text()).slice(0, 300));
+    const j = await r.json();
+    return (j.content || []).map((b) => b.text || '').join('');
+  }
+  const r = await fetch((process.env.IA_URL || 'https://api.openai.com/v1') + '/chat/completions', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (process.env.IA_CHAVE || '') },
+    body: JSON.stringify({ model: process.env.IA_MODELO || 'gpt-4o-mini', messages: [{ role: 'system', content: sistema }, { role: 'user', content: prompt }], response_format: { type: 'json_object' } }),
+  });
+  if (!r.ok) throw new Error('IA ' + r.status + ': ' + (await r.text()).slice(0, 300));
+  const j = await r.json();
+  return j.choices?.[0]?.message?.content || '';
+}
+function extrairJSON(t) { const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a < 0 || b <= a) throw new Error('sem JSON'); return JSON.parse(t.slice(a, b + 1)); }
+
+// ---------- Voz em streaming compartilhado ----------
+const ttsProvider = criarTTSProvider();
+const filasVoz = new Map();
+const sessoesVoz = new Map();
+const vozUso = new Map();
+
+function validarVoiceId(voiceId) {
+  const voz = String(voiceId || obterVozNarrador()).slice(0, 100);
+  const provider = obterTTSProviderId();
+  const valido = provider === 'edge'
+    ? /^pt-BR-[A-Za-z0-9]+Neural$/.test(voz)
+    : provider === 'openai'
+      ? /^(alloy|ash|ballad|coral|echo|fable|onyx|nova|sage|shimmer|verse|marin|cedar)$/.test(voz)
+      : provider === 'elevenlabs' && /^[A-Za-z0-9_-]{8,100}$/.test(voz);
+  if (!valido) throw new Error('voiceId inválido para o provedor de voz configurado.');
+  return voz;
+}
+
+function sessaoVoz(mesaId, sessionId, voiceId) {
+  const key = `${mesaId}\0${sessionId}`;
+  let state = sessoesVoz.get(key);
+  if (!state) {
+    state = { key, mesaId, sessionId, voiceId, recebidas: new Set(), pendentes: 0, encerrada: false, finalizada: false, cancelada: false, corrente: null, seqAtivo: null, pularSeq: null };
+    sessoesVoz.set(key, state);
+  }
+  if (state.voiceId !== voiceId) throw new Error('A voz desta sessão já foi definida.');
+  return state;
+}
+
+function concluirSessaoVoz(state) {
+  if (state.encerrada && state.pendentes === 0 && !state.finalizada) {
+    state.finalizada = true;
+    enviarSala(state.mesaId, 'voice', { type: 'end', sessionId: state.sessionId });
+    const timer = setTimeout(() => sessoesVoz.delete(state.key), 30 * 60 * 1000);
+    timer.unref?.();
+  }
+}
+
+function cacheVoz(text, voiceId) {
+  const id = crypto.createHash('sha256').update(`${obterTTSProviderId()}\0${voiceId}\0${text}`).digest('hex');
+  return path.join(PASTA_VOZ, id + '.mp3');
+}
+
+function enfileirarFrase({ mesaId, sessionId, seq, text, voiceId }) {
+  const state = sessaoVoz(mesaId, sessionId, voiceId);
+  if (state.encerrada || state.cancelada || state.recebidas.has(seq)) return false;
+  state.recebidas.add(seq);
+  state.pendentes++;
+  const fila = filasVoz.get(mesaId) || { itens: [], ativa: false };
+  fila.itens.push({ state, seq, text });
+  filasVoz.set(mesaId, fila);
+  if (state.recebidas.size === 1) enviarSala(mesaId, 'voice', { type: 'session', sessionId });
+  processarFilaVoz(mesaId, fila);
+  return true;
+}
+
+async function emitirAudioCache(state, seq, buffer) {
+  const tamanho = 8192;
+  for (let i = 0; i < buffer.length; i += tamanho) {
+    if (state.cancelada || state.pularSeq === seq) break;
+    enviarSala(state.mesaId, 'voice', { type: 'chunk', sessionId: state.sessionId, seq, audio: buffer.subarray(i, i + tamanho).toString('base64') });
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
+
+async function processarFilaVoz(mesaId, fila) {
+  if (fila.ativa) return;
+  fila.ativa = true;
+  while (fila.itens.length) {
+    const { state, seq, text } = fila.itens.shift();
+    if (state.cancelada) {
+      state.pendentes = Math.max(0, state.pendentes - 1);
+      concluirSessaoVoz(state);
+      continue;
+    }
+    state.seqAtivo = seq;
+    enviarSala(mesaId, 'voice', { type: 'phrase', sessionId: state.sessionId, seq, format: 'audio/mpeg' });
+    try {
+      const cached = cacheVoz(text, state.voiceId);
+      if (fs.existsSync(cached)) {
+        await emitirAudioCache(state, seq, fs.readFileSync(cached));
+      } else {
+        const partes = [];
+        const iterator = ttsProvider.stream(text, state.voiceId)[Symbol.asyncIterator]();
+        state.corrente = iterator;
+        while (!state.cancelada && state.pularSeq !== seq) {
+          const item = await iterator.next();
+          if (item.done) break;
+          if (state.cancelada || state.pularSeq === seq) break;
+          const chunk = Buffer.from(item.value);
+          if (!chunk.length) continue;
+          partes.push(chunk);
+          enviarSala(mesaId, 'voice', { type: 'chunk', sessionId: state.sessionId, seq, audio: chunk.toString('base64') });
+        }
+        if (state.cancelada || state.pularSeq === seq) await iterator.return?.();
+        state.corrente = null;
+        if (!state.cancelada && state.pularSeq !== seq && partes.length) {
+          const tmp = cached + '.' + crypto.randomBytes(6).toString('hex') + '.tmp';
+          fs.writeFileSync(tmp, Buffer.concat(partes));
+          try { fs.renameSync(tmp, cached); } catch (e) { fs.rmSync(tmp, { force: true }); if (!fs.existsSync(cached)) throw e; }
+        }
+        if (!state.cancelada && state.pularSeq !== seq && !partes.length) throw new Error('O provedor de voz não retornou áudio.');
+      }
+    } catch (e) {
+      if (!state.cancelada && state.pularSeq !== seq) {
+        console.error('[voz]', e.message);
+        enviarSala(mesaId, 'voice', { type: 'error', sessionId: state.sessionId, seq, error: 'Não foi possível gerar o áudio desta fala.' });
+      }
+    } finally {
+      state.corrente = null;
+      state.seqAtivo = null;
+      state.pularSeq = null;
+      state.pendentes = Math.max(0, state.pendentes - 1);
+      enviarSala(mesaId, 'voice', { type: 'phrase-end', sessionId: state.sessionId, seq });
+      concluirSessaoVoz(state);
+    }
+  }
+  fila.ativa = false;
+  if (!fila.itens.length) filasVoz.delete(mesaId);
+}
+
+function encerrarSessaoVoz(mesaId, sessionId) {
+  const state = sessoesVoz.get(`${mesaId}\0${sessionId}`);
+  if (!state) return;
+  state.encerrada = true;
+  concluirSessaoVoz(state);
+}
+
+function dividirFrases(text) {
+  const frases = String(text).match(/[^.!?…]+(?:[.!?…]+["”’')\]]*|$)/gu) || [String(text)];
+  const resultado = [];
+  for (const frase of frases.map((x) => x.trim()).filter(Boolean)) {
+    if (frase.length <= 600) { resultado.push(frase); continue; }
+    let atual = '';
+    for (const palavra of frase.split(/\s+/)) {
+      if (atual && (atual + ' ' + palavra).length > 600) { resultado.push(atual); atual = ''; }
+      atual += (atual ? ' ' : '') + palavra;
+    }
+    if (atual) resultado.push(atual);
+  }
+  return resultado;
+}
+
+function limitarUsoVoz(uid) {
+  const agora = Date.now();
+  const usos = (vozUso.get(uid) || []).filter((t) => agora - t < 60000);
+  if (usos.length >= 12) return false;
+  vozUso.set(uid, [...usos, agora]);
+  return true;
+}
+
+function membroDaMesa(uid, mesaId) {
+  const mesa = banco.get(`mesas/${mesaId}`);
+  return Boolean(mesa && (mesa.jogadores?.[uid] || mesa.criador === uid));
+}
+
+function narracaoParcial(raw) {
+  const chave = /"narracao"\s*:\s*"/g.exec(raw);
+  if (!chave) return null;
+  let i = chave.index + chave[0].length, out = '';
+  while (i < raw.length) {
+    const c = raw[i++];
+    if (c === '"') return out;
+    if (c !== '\\') { out += c; continue; }
+    if (i >= raw.length) break;
+    const esc = raw[i++];
+    const simples = { '"': '"', '\\': '\\', '/': '/', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' };
+    if (Object.hasOwn(simples, esc)) { out += simples[esc]; continue; }
+    if (esc === 'u' && /^[0-9a-f]{4}$/i.test(raw.slice(i, i + 4))) {
+      out += String.fromCharCode(parseInt(raw.slice(i, i + 4), 16)); i += 4; continue;
+    }
+    break;
+  }
+  return out;
+}
+
+function extrairFrasesProntas(buffer, final = false) {
+  const saida = [];
+  let resto = buffer;
+  const limite = /[.!?…]+["”’')\]]*\s+/u;
+  let match;
+  while ((match = limite.exec(resto))) {
+    const parte = resto.slice(0, match.index + match[0].length).trim();
+    if (parte) saida.push(parte);
+    resto = resto.slice(match.index + match[0].length);
+  }
+  if (final && resto.trim()) saida.push(resto.trim());
+  return { frases: saida, resto: final ? '' : resto };
+}
+
+async function chamarIAStream(prompt, onSentence) {
+  const sistema = 'Você é o Mestre de um RPG. Responda SOMENTE com um objeto JSON válido, sem texto fora dele e sem blocos de código.';
+  let response;
+  if (IA === 'anthropic') {
+    response = await fetch(process.env.IA_URL || 'https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': process.env.IA_CHAVE || '', 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({ model: process.env.IA_MODELO || 'claude-sonnet-5-5', max_tokens: 2000, stream: true, system: sistema, messages: [{ role: 'user', content: prompt }] }),
+      signal: AbortSignal.timeout(60000),
+    });
+  } else {
+    const url = IA === 'pollinations' ? process.env.IA_URL || 'https://gen.pollinations.ai/v1/chat/completions' : (process.env.IA_URL || 'https://api.openai.com/v1').replace(/\/+$/, '') + '/chat/completions';
+    const headers = { 'content-type': 'application/json' };
+    if (process.env.IA_CHAVE) headers.authorization = 'Bearer ' + process.env.IA_CHAVE;
+    response = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        ...(process.env.IA_MODELO ? { model: process.env.IA_MODELO } : {}),
+        messages: [{ role: 'system', content: sistema }, { role: 'user', content: prompt }],
+        response_format: { type: 'json_object' },
+        stream: true,
+      }),
+      signal: AbortSignal.timeout(60000),
+    });
+  }
+  if (!response.ok) throw new Error(`IA ${response.status}: ${(await response.text()).slice(0, 300)}`);
+  if (!response.body) throw new Error('A IA não disponibilizou um fluxo de resposta.');
+  if (!response.headers.get('content-type')?.includes('text/event-stream')) {
+    const data = await response.json();
+    const text = IA === 'anthropic' ? (data.content || []).map((part) => part.text || '').join('') : data.choices?.[0]?.message?.content || '';
+    const answer = extrairJSON(text);
+    for (const sentence of dividirFrases(answer.narracao || '')) await onSentence(sentence);
+    return answer;
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '', raw = '', narracao = '', frasePendente = '';
+  const enviarTokens = async (delta) => {
+    raw += delta;
+    const completa = narracaoParcial(raw);
+    if (completa === null || completa.length < narracao.length) return;
+    frasePendente += completa.slice(narracao.length);
+    narracao = completa;
+    const prontas = extrairFrasesProntas(frasePendente);
+    frasePendente = prontas.resto;
+    for (const frase of prontas.frases) await onSentence(frase);
+  };
+  const tratarEvento = async (event) => {
+    const data = event.split(/\r?\n/).filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trimStart()).join('\n');
+    if (!data || data === '[DONE]') return;
+    const parsed = JSON.parse(data);
+    const delta = IA === 'anthropic'
+      ? parsed.type === 'content_block_delta' ? parsed.delta?.text || '' : ''
+      : parsed.choices?.[0]?.delta?.content || '';
+    if (delta) await enviarTokens(delta);
+  };
+  while (true) {
+    const { value, done } = await reader.read();
+    buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+    let match;
+    while ((match = /\r?\n\r?\n/.exec(buffer))) {
+      const event = buffer.slice(0, match.index);
+      buffer = buffer.slice(match.index + match[0].length);
+      await tratarEvento(event);
+    }
+    if (done) break;
+  }
+  if (buffer.trim()) await tratarEvento(buffer);
+  const restantes = extrairFrasesProntas(frasePendente, true);
+  for (const frase of restantes.frases) await onSentence(frase);
+  return extrairJSON(raw);
+}
+
+// ---------- HTTP ----------
+const CAMINHO_OK = /^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*$/;
+const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
+const json = (res, cod, obj, extra = {}) => { res.writeHead(cod, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...extra }); res.end(JSON.stringify(obj)); };
+function corpo(req, max = 400000) {
+  return new Promise((ok, falha) => { let t = ''; req.on('data', (c) => { t += c; if (t.length > max) { falha(new Error('grande')); req.destroy(); } }); req.on('end', () => { try { ok(t ? JSON.parse(t) : {}); } catch (e) { falha(e); } }); });
+}
+const tentativas = new Map();
+
+const srv = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  const p = url.pathname;
+  const seguro = req.headers['x-forwarded-proto'] === 'https' || process.env.HTTPS === '1';
+  try {
+    // --- Contas ---
+    if (p === '/api/entrar' && req.method === 'POST') {
+      const ip = req.socket.remoteAddress; const n = (tentativas.get(ip) || []).filter((t) => Date.now() - t < 60000);
+      if (n.length > 10) return json(res, 429, { erro: 'Muitas tentativas. Espere um minuto.' });
+      tentativas.set(ip, [...n, Date.now()]);
+      const { nome = '', senha = '', codigo = '' } = await corpo(req);
+      const nm = String(nome).trim().slice(0, 30), sh = String(senha);
+      if (nm.length < 2 || sh.length < 4) return json(res, 400, { erro: 'Nome com 2+ letras e senha com 4+ caracteres.' });
+      const id = idDe(nm);
+      if (!contas[id]) {
+        if (CODIGO && codigo !== CODIGO) return json(res, 403, { erro: 'Código de convite inválido.' });
+        const sal = crypto.randomBytes(16).toString('hex');
+        contas[id] = { nome: nm, sal, hash: hashSenha(sh, sal), criada: Date.now() }; gravar();
+      } else if (!crypto.timingSafeEqual(Buffer.from(hashSenha(sh, contas[id].sal), 'hex'), Buffer.from(contas[id].hash, 'hex'))) {
+        return json(res, 401, { erro: 'Senha incorreta para este nome.' });
+      }
+      const tok = crypto.randomBytes(24).toString('hex'); sessoes.set(tok, id);
+      return json(res, 200, { id, nome: contas[id].nome }, { 'set-cookie': `cr_sessao=${tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000${seguro ? '; Secure' : ''}` });
+    }
+    if (p === '/api/sair' && req.method === 'POST') { sessoes.delete(cookie(req, 'cr_sessao')); return json(res, 200, { ok: true }, { 'set-cookie': 'cr_sessao=; Path=/; Max-Age=0' }); }
+    if (p === '/api/eu') { const id = usuario(req); return json(res, 200, id ? { id, nome: contas[id]?.nome, convite: Boolean(CODIGO), ia: IA, tts: obterTTSProviderId(), ttsVoice: obterVozNarrador() } : { id: null, convite: Boolean(CODIGO), ia: IA, tts: obterTTSProviderId(), ttsVoice: obterVozNarrador() }); }
+
+    if (p.startsWith('/api/')) {
+      const uid = usuario(req);
+      if (!uid) return json(res, 401, { erro: 'Entre na sua conta.' });
+      if (p === '/api/perfis') { const ids = (url.searchParams.get('ids') || '').split(',').slice(0, 50); return json(res, 200, Object.fromEntries(ids.map((i) => [i, { name: contas[i]?.nome || 'Aventureiro' }]))); }
+      if (p === '/api/stream') {
+        res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });
+        const c = { res, uid, presenca: {}, visto: Date.now() }; clientes.add(c);
+        enviar('init', Object.fromEntries(banco), c); enviar('peers', { peers: pares() }, c);
+        req.on('close', () => { clientes.delete(c); enviar('peers', { peers: pares() }); });
+        return;
+      }
+      if (p === '/api/presenca' && req.method === 'POST') {
+        const b = await corpo(req, 2000);
+        for (const c of clientes) if (c.uid === uid) { c.presenca = { mesa: typeof b.mesa === 'string' ? b.mesa.slice(0, 60) : null }; c.visto = Date.now(); }
+        enviar('peers', { peers: pares() }); return json(res, 200, { ok: true });
+      }
+      if (p === '/api/voz/speak' && req.method === 'POST') {
+        const b = await corpo(req, 12000);
+        const mesaId = String(b.mesaId || ''), sessionId = String(b.sessionId || ''), text = String(b.text || '').trim();
+        if (!/^[A-Za-z0-9_-]{1,60}$/.test(mesaId) || !/^[A-Za-z0-9_-]{8,100}$/.test(sessionId) || !text || text.length > 6000) return json(res, 400, { erro: 'Pedido de voz inválido.' });
+        if (!membroDaMesa(uid, mesaId)) return json(res, 403, { erro: 'Você não participa desta mesa.' });
+        if (!limitarUsoVoz(uid)) return json(res, 429, { erro: 'Muitas falas em pouco tempo. Aguarde um instante.' });
+        let voiceId;
+        try { voiceId = validarVoiceId(b.voiceId); } catch (e) { return json(res, 400, { erro: e.message }); }
+        try {
+          const existente = sessoesVoz.get(`${mesaId}\0${sessionId}`);
+          if (existente) {
+            if (existente.voiceId !== voiceId) return json(res, 409, { erro: 'A voz desta sessão já foi definida.' });
+            return json(res, 200, { ok: true, reused: true });
+          }
+          const frases = dividirFrases(text);
+          if (!frases.length || frases.length > 40) return json(res, 400, { erro: 'A fala excede o limite de frases.' });
+          frases.forEach((frase, seq) => enfileirarFrase({ mesaId, sessionId, seq, text: frase, voiceId }));
+          encerrarSessaoVoz(mesaId, sessionId);
+          return json(res, 202, { ok: true, reused: false });
+        } catch (e) { console.error('[voz]', e.message); return json(res, 502, { erro: 'Não foi possível iniciar a voz.' }); }
+      }
+      if (p === '/api/voz/control' && req.method === 'POST') {
+        const b = await corpo(req, 2000);
+        const mesaId = String(b.mesaId || ''), sessionId = String(b.sessionId || ''), action = String(b.action || ''), requestedSeq = Number.isInteger(b.seq) && b.seq >= 0 ? b.seq : null;
+        if (!/^[A-Za-z0-9_-]{1,60}$/.test(mesaId) || (action !== 'stop-table' && !/^[A-Za-z0-9_-]{8,100}$/.test(sessionId)) || !['skip', 'stop', 'stop-table'].includes(action)) return json(res, 400, { erro: 'Controle de voz inválido.' });
+        if (!membroDaMesa(uid, mesaId)) return json(res, 403, { erro: 'Você não participa desta mesa.' });
+        if (action === 'stop-table') {
+          const estados = [...sessoesVoz.values()].filter((item) => item.mesaId === mesaId);
+          const fila = filasVoz.get(mesaId);
+          if (fila) {
+            fila.itens = fila.itens.filter((item) => {
+              if (!estados.includes(item.state)) return true;
+              item.state.pendentes = Math.max(0, item.state.pendentes - 1);
+              return false;
+            });
+          }
+          for (const state of estados) {
+            state.cancelada = true;
+            state.encerrada = true;
+            state.corrente?.return?.().catch(() => {});
+            enviarSala(mesaId, 'voice', { type: 'control', sessionId: state.sessionId, action: 'stop' });
+            concluirSessaoVoz(state);
+          }
+          return json(res, 200, { ok: true });
+        }
+        const state = sessoesVoz.get(`${mesaId}\0${sessionId}`);
+        if (!state) return json(res, 404, { erro: 'A fala não está mais ativa.' });
+        if (action === 'stop') {
+          state.cancelada = true;
+          state.encerrada = true;
+          const fila = filasVoz.get(mesaId);
+          if (fila) {
+            const restantes = [];
+            for (const item of fila.itens) {
+              if (item.state === state) state.pendentes = Math.max(0, state.pendentes - 1);
+              else restantes.push(item);
+            }
+            fila.itens = restantes;
+          }
+          state.corrente?.return?.().catch(() => {});
+          concluirSessaoVoz(state);
+        } else {
+          if (requestedSeq !== null && state.seqAtivo === requestedSeq) {
+            state.pularSeq = requestedSeq;
+            state.corrente?.return?.().catch(() => {});
+          }
+        }
+        enviarSala(mesaId, 'voice', { type: 'control', sessionId, action, seq: action === 'skip' ? requestedSeq ?? state.seqAtivo : state.seqAtivo });
+        return json(res, 200, { ok: true });
+      }
+      if (p === '/api/db' && req.method === 'POST') {
+        const { op, caminho, dados } = await corpo(req);
+        const segs = String(caminho || '').split('/');
+        if (!CAMINHO_OK.test(caminho || '') || segs.length % 2 !== 0 || segs.length > 8) return json(res, 400, { erro: 'caminho inválido' });
+        if (op === 'delete') { banco.delete(caminho); }
+        else {
+          if (!dados || typeof dados !== 'object' || Array.isArray(dados)) return json(res, 400, { erro: 'dados inválidos' });
+          if (JSON.stringify(dados).length > 250000) return json(res, 413, { erro: 'documento grande demais' });
+          if (op === 'update') { if (!banco.has(caminho)) return json(res, 404, { erro: 'não existe', code: 'not_found' }); banco.set(caminho, { ...banco.get(caminho), ...dados }); }
+          else if (op === 'set') banco.set(caminho, dados);
+          else return json(res, 400, { erro: 'operação inválida' });
+        }
+        gravar(); enviar('doc', { caminho, dados: banco.get(caminho) ?? null }); return json(res, 200, { ok: true });
+      }
+      if (p === '/api/trava' && req.method === 'POST') {
+        const { caminho, ttlMs = 3000 } = await corpo(req, 2000);
+        const t = travas.get(caminho);
+        if (t && t.ate > Date.now() && t.uid !== uid) return json(res, 200, { acquired: false });
+        travas.set(caminho, { uid, ate: Date.now() + Math.min(60000, Number(ttlMs) || 3000) }); return json(res, 200, { acquired: true });
+      }
+      if (p === '/api/mestre' && req.method === 'POST') {
+        if (iaSemConfiguracao()) return json(res, 503, { code: 'not_granted', erro: erroConfiguracaoIA() });
+        const dia = new Date().toISOString().slice(0, 10), k = uid + dia;
+        if ((usoDia.get(k) || 0) >= LIMITE_DIA) return json(res, 429, { code: 'rate_limited', erro: 'Limite diário do Mestre atingido.' });
+        const intervalo = IA === 'pollinations' && !process.env.IA_CHAVE ? 45000 : 2500;
+        const agora = Date.now();
+        if (agora - (ultimaChamada.get(uid) || 0) < intervalo || agora - ultimaChamadaGlobal < intervalo) return json(res, 429, { code: 'rate_limited', erro: 'Calma, aventureiro. O Mestre gratuito precisa de alguns segundos.' });
+        ultimaChamada.set(uid, agora); ultimaChamadaGlobal = agora; usoDia.set(k, (usoDia.get(k) || 0) + 1);
+        const { prompt } = await corpo(req, 300000);
+        try { const txt = await chamarIA(String(prompt || '').slice(0, 120000)); return json(res, 200, extrairJSON(txt)); }
+        catch (e) { console.error('[mestre]', e.message); return json(res, 502, { code: 'invalid_json', erro: 'O Mestre não respondeu direito.' }); }
+      }
+      if (p === '/api/mestre/stream' && req.method === 'POST') {
+        if (IA === 'local') return json(res, 409, { code: 'local_mestre', erro: 'A IA local não transmite tokens.' });
+        if (iaSemConfiguracao()) return json(res, 503, { code: 'not_granted', erro: erroConfiguracaoIA() });
+        const dia = new Date().toISOString().slice(0, 10), k = uid + dia;
+        if ((usoDia.get(k) || 0) >= LIMITE_DIA) return json(res, 429, { code: 'rate_limited', erro: 'Limite diário do Mestre atingido.' });
+        const intervalo = IA === 'pollinations' && !process.env.IA_CHAVE ? 45000 : 2500;
+        const agora = Date.now();
+        if (agora - (ultimaChamada.get(uid) || 0) < intervalo || agora - ultimaChamadaGlobal < intervalo) return json(res, 429, { code: 'rate_limited', erro: 'Calma, aventureiro. O Mestre gratuito precisa de alguns segundos.' });
+        const b = await corpo(req, 300000);
+        const mesaId = String(b.mesaId || ''), sessionId = String(b.sessionId || '');
+        if (!/^[A-Za-z0-9_-]{1,60}$/.test(mesaId) || !membroDaMesa(uid, mesaId)) return json(res, 403, { erro: 'Você não participa desta mesa.' });
+        const voiceEnabled = b.voiceEnabled === true;
+        let voiceId = null;
+        if (voiceEnabled) {
+          if (!/^[A-Za-z0-9_-]{8,100}$/.test(sessionId)) return json(res, 400, { erro: 'Sessão de voz inválida.' });
+          try { voiceId = validarVoiceId(b.voiceId); } catch (e) { return json(res, 400, { erro: e.message }); }
+          if (!limitarUsoVoz(uid)) return json(res, 429, { erro: 'Muitas falas em pouco tempo. Aguarde um instante.' });
+        }
+        ultimaChamada.set(uid, agora); ultimaChamadaGlobal = agora; usoDia.set(k, (usoDia.get(k) || 0) + 1);
+        const prompt = String(b.prompt || '').slice(0, 120000);
+        res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });
+        const event = (name, data) => res.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
+        let seq = 0;
+        try {
+          const answer = await chamarIAStream(prompt, async (sentence) => {
+            event('sentence', { text: sentence });
+            if (voiceEnabled && seq < 40) enfileirarFrase({ mesaId, sessionId, seq: seq++, text: sentence, voiceId });
+          });
+          if (!answer || typeof answer !== 'object' || !answer.narracao) throw new Error('sem JSON narrativo');
+          if (voiceEnabled) encerrarSessaoVoz(mesaId, sessionId);
+          event('complete', answer);
+        } catch (e) {
+          if (voiceEnabled) encerrarSessaoVoz(mesaId, sessionId);
+          console.error('[mestre-stream]', e.message);
+          event('error', { code: 'invalid_json', erro: 'O Mestre não conseguiu terminar a resposta.' });
+        }
+        return res.end();
+      }
+      return json(res, 404, { erro: 'não encontrado' });
+    }
+
+    // --- Arquivos ---
+    let arq = p === '/' ? '/index.html' : p;
+    const alvo = path.join(RAIZ, 'publico', path.normalize(arq).replace(/^(\.\.[/\\])+/, ''));
+    if (!alvo.startsWith(path.join(RAIZ, 'publico')) || !fs.existsSync(alvo) || fs.statSync(alvo).isDirectory()) { res.writeHead(404); return res.end('Não encontrado'); }
+    res.writeHead(200, { 'content-type': TIPOS[path.extname(alvo)] || 'application/octet-stream', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin' });
+    fs.createReadStream(alvo).pipe(res);
+  } catch (e) {
+    console.error(e); if (!res.headersSent) json(res, 500, { erro: 'erro interno' });
+  }
+});
+srv.listen(PORTA, () => console.log(`Crônicas do Reino no ar: http://localhost:${PORTA}  (IA: ${IA}${iaSemConfiguracao() ? ', configure IA_CHAVE' : ''}; voz: ${obterTTSProviderId()})`));

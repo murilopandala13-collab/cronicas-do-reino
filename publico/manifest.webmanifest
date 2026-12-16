@@ -1,0 +1,11 @@
+{
+  "name": "Crônicas do Reino",
+  "short_name": "Crônicas",
+  "description": "RPG de mesa online com Mestre de IA",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1c1430",
+  "theme_color": "#3b2a55",
+  "lang": "pt-BR",
+  "icons": [{ "src": "/icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
