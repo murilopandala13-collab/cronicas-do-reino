@@ -64,7 +64,7 @@ O projeto usa o Netlify para servir o front-end estático e um serviço Node/Doc
 - **Disco persistente:** monte um volume e aponte `DADOS` para ele (exemplo: `DADOS=/dados`). Sem isso, contas e mesas se perdem quando o serviço reinicia.
 - **HTTPS:** os serviços de hospedagem já dão. O login funciona melhor com https.
 
-O `Dockerfile` já configura o servidor. Configure `IA_CHAVE` como segredo no host do backend (ou no `.env` local); nunca a publique no front-end. Mantenha uma cópia de `dados/` antes de migrar e não sobrescreva o banco remoto sem conferir o backup.
+O `Dockerfile` já configura o servidor e respeita a variável de porta (`PORT`) fornecida pelo Railway. Configure o volume Railway no caminho `/dados` e defina `DADOS=/dados`. Configure `IA_CHAVE` como segredo no host do backend (ou no `.env` local); nunca a publique no front-end. Mantenha uma cópia de `dados/` antes de migrar e não sobrescreva o banco remoto sem conferir o backup.
 
 ### Front-end Netlify
 
