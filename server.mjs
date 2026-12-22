@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { criarTTSProvider, obterTTSProviderId, obterVozNarrador } from './tts.mjs';
+import { criarTTSProvider, obterTTSProviderId, obterVozNarrador, resolverVoz, prepararTextoVoz, descreverTTS, HUMORES_VALIDOS, NARRADORES_VALIDOS } from './tts.mjs';
+import { musicaInfo, servirMusica } from './musica.mjs';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 carregarEnv(path.join(RAIZ, '.env'));
@@ -120,26 +121,32 @@ const filasVoz = new Map();
 const sessoesVoz = new Map();
 const vozUso = new Map();
 
-function validarVoiceId(voiceId) {
-  const voz = String(voiceId || obterVozNarrador()).slice(0, 100);
-  const provider = obterTTSProviderId();
-  const valido = provider === 'edge'
-    ? /^pt-BR-[A-Za-z0-9]+Neural$/.test(voz)
-    : provider === 'openai'
-      ? /^(alloy|ash|ballad|coral|echo|fable|onyx|nova|sage|shimmer|verse|marin|cedar)$/.test(voz)
-      : provider === 'elevenlabs' && /^[A-Za-z0-9_-]{8,100}$/.test(voz);
-  if (!valido) throw new Error('voiceId inválido para o provedor de voz configurado.');
-  return voz;
+const ESPECIES_VALIDAS = new Set(['humano', 'raposa', 'lobo', 'urso', 'coruja', 'gato', 'texugo', 'cervo', 'coelho', 'rato', 'corvo', 'dragao', 'ave', 'sapo', 'cavalo']);
+/** Perfil de quem fala (o servidor escolhe a voz exata): sanitiza o que vem do navegador. */
+function resolverPerfil(b) {
+  const p = b?.perfil && typeof b.perfil === 'object' ? b.perfil : {};
+  return {
+    papel: p.papel === 'npc' ? 'npc' : 'narrador',
+    nome: String(p.nome || '').slice(0, 40),
+    genero: p.genero === 'f' || p.genero === 'm' ? p.genero : undefined,
+    idade: ['crianca', 'jovem', 'adulto', 'idoso'].includes(p.idade) ? p.idade : 'adulto',
+    especie: ESPECIES_VALIDAS.has(p.especie) ? p.especie : 'humano',
+    tracos: (Array.isArray(p.tracos) ? p.tracos : []).slice(0, 3).map((t) => String(t).slice(0, 20)),
+    humor: HUMORES_VALIDOS.includes(p.humor) ? p.humor : undefined,
+    voz: NARRADORES_VALIDOS.includes(p.voz) ? p.voz : undefined,
+    excluir: NARRADORES_VALIDOS.includes(p.excluir) ? p.excluir : undefined,
+  };
 }
 
-function sessaoVoz(mesaId, sessionId, voiceId) {
+function sessaoVoz(mesaId, sessionId, perfil) {
   const key = `${mesaId}\0${sessionId}`;
+  const perfilKey = JSON.stringify(perfil);
   let state = sessoesVoz.get(key);
   if (!state) {
-    state = { key, mesaId, sessionId, voiceId, recebidas: new Set(), pendentes: 0, encerrada: false, finalizada: false, cancelada: false, corrente: null, seqAtivo: null, pularSeq: null };
+    state = { key, mesaId, sessionId, perfil, perfilKey, recebidas: new Set(), pendentes: 0, encerrada: false, finalizada: false, cancelada: false, corrente: null, seqAtivo: null, pularSeq: null };
     sessoesVoz.set(key, state);
   }
-  if (state.voiceId !== voiceId) throw new Error('A voz desta sessão já foi definida.');
+  if (state.perfilKey !== perfilKey) throw new Error('A voz desta sessão já foi definida.');
   return state;
 }
 
@@ -152,13 +159,14 @@ function concluirSessaoVoz(state) {
   }
 }
 
-function cacheVoz(text, voiceId) {
-  const id = crypto.createHash('sha256').update(`${obterTTSProviderId()}\0${voiceId}\0${text}`).digest('hex');
-  return path.join(PASTA_VOZ, id + '.mp3');
+const extDe = (formato) => (formato === 'audio/wav' ? '.wav' : '.mp3');
+function cacheVoz(text, voz, formato) {
+  const id = crypto.createHash('sha256').update(`${voz.chave}\0${text}`).digest('hex');
+  return path.join(PASTA_VOZ, id + extDe(formato));
 }
 
-function enfileirarFrase({ mesaId, sessionId, seq, text, voiceId }) {
-  const state = sessaoVoz(mesaId, sessionId, voiceId);
+function enfileirarFrase({ mesaId, sessionId, seq, text, perfil }) {
+  const state = sessaoVoz(mesaId, sessionId, perfil);
   if (state.encerrada || state.cancelada || state.recebidas.has(seq)) return false;
   state.recebidas.add(seq);
   state.pendentes++;
@@ -179,6 +187,35 @@ async function emitirAudioCache(state, seq, buffer) {
   }
 }
 
+/** Toca uma frase com um provedor: usa o cache se existir; senão transmite o áudio e grava o cache. Devolve true se emitiu áudio. */
+async function falarFrase(state, seq, text, voz, anunciar) {
+  const mesaId = state.mesaId;
+  const formato = ttsProvider.formato(voz);
+  const cached = cacheVoz(text, voz, formato);
+  if (fs.existsSync(cached)) { anunciar(formato); await emitirAudioCache(state, seq, fs.readFileSync(cached)); return true; }
+  const partes = [];
+  const iterator = ttsProvider.stream(text, voz)[Symbol.asyncIterator]();
+  state.corrente = iterator;
+  while (!state.cancelada && state.pularSeq !== seq) {
+    const item = await iterator.next();
+    if (item.done) break;
+    if (state.cancelada || state.pularSeq === seq) break;
+    const chunk = Buffer.from(item.value);
+    if (!chunk.length) continue;
+    if (!partes.length) anunciar(formato);
+    partes.push(chunk);
+    enviarSala(mesaId, 'voice', { type: 'chunk', sessionId: state.sessionId, seq, audio: chunk.toString('base64') });
+  }
+  if (state.cancelada || state.pularSeq === seq) await iterator.return?.();
+  state.corrente = null;
+  if (!state.cancelada && state.pularSeq !== seq && partes.length) {
+    const tmp = cached + '.' + crypto.randomBytes(6).toString('hex') + '.tmp';
+    fs.writeFileSync(tmp, Buffer.concat(partes));
+    try { fs.renameSync(tmp, cached); } catch (e) { fs.rmSync(tmp, { force: true }); if (!fs.existsSync(cached)) throw e; }
+  }
+  return partes.length > 0;
+}
+
 async function processarFilaVoz(mesaId, fila) {
   if (fila.ativa) return;
   fila.ativa = true;
@@ -190,32 +227,19 @@ async function processarFilaVoz(mesaId, fila) {
       continue;
     }
     state.seqAtivo = seq;
-    enviarSala(mesaId, 'voice', { type: 'phrase', sessionId: state.sessionId, seq, format: 'audio/mpeg' });
+    let anunciada = false;
+    // O formato só é anunciado quando o primeiro áudio chega (o provedor pode cair para o Edge no meio do caminho).
+    const anunciar = (formato) => { if (anunciada) return; anunciada = true; enviarSala(mesaId, 'voice', { type: 'phrase', sessionId: state.sessionId, seq, format: formato }); };
     try {
-      const cached = cacheVoz(text, state.voiceId);
-      if (fs.existsSync(cached)) {
-        await emitirAudioCache(state, seq, fs.readFileSync(cached));
-      } else {
-        const partes = [];
-        const iterator = ttsProvider.stream(text, state.voiceId)[Symbol.asyncIterator]();
-        state.corrente = iterator;
-        while (!state.cancelada && state.pularSeq !== seq) {
-          const item = await iterator.next();
-          if (item.done) break;
-          if (state.cancelada || state.pularSeq === seq) break;
-          const chunk = Buffer.from(item.value);
-          if (!chunk.length) continue;
-          partes.push(chunk);
-          enviarSala(mesaId, 'voice', { type: 'chunk', sessionId: state.sessionId, seq, audio: chunk.toString('base64') });
-        }
-        if (state.cancelada || state.pularSeq === seq) await iterator.return?.();
-        state.corrente = null;
-        if (!state.cancelada && state.pularSeq !== seq && partes.length) {
-          const tmp = cached + '.' + crypto.randomBytes(6).toString('hex') + '.tmp';
-          fs.writeFileSync(tmp, Buffer.concat(partes));
-          try { fs.renameSync(tmp, cached); } catch (e) { fs.rmSync(tmp, { force: true }); if (!fs.existsSync(cached)) throw e; }
-        }
-        if (!state.cancelada && state.pularSeq !== seq && !partes.length) throw new Error('O provedor de voz não retornou áudio.');
+      const falado = prepararTextoVoz(text);
+      if (!falado) throw new Error('texto vazio');
+      const principal = obterTTSProviderId();
+      try {
+        const ok = await falarFrase(state, seq, falado, resolverVoz(state.perfil, principal), anunciar);
+        if (!ok && !state.cancelada && state.pularSeq !== seq) throw Object.assign(new Error('O provedor de voz não retornou áudio.'), { tentarEdge: true });
+      } catch (e) {
+        if (!e.tentarEdge || anunciada || principal === 'edge' || state.cancelada || state.pularSeq === seq) throw e;
+        await falarFrase(state, seq, falado, resolverVoz(state.perfil, 'edge'), anunciar);
       }
     } catch (e) {
       if (!state.cancelada && state.pularSeq !== seq) {
@@ -227,7 +251,7 @@ async function processarFilaVoz(mesaId, fila) {
       state.seqAtivo = null;
       state.pularSeq = null;
       state.pendentes = Math.max(0, state.pendentes - 1);
-      enviarSala(mesaId, 'voice', { type: 'phrase-end', sessionId: state.sessionId, seq });
+      if (anunciada) enviarSala(mesaId, 'voice', { type: 'phrase-end', sessionId: state.sessionId, seq });
       concluirSessaoVoz(state);
     }
   }
@@ -260,7 +284,7 @@ function dividirFrases(text) {
 function limitarUsoVoz(uid) {
   const agora = Date.now();
   const usos = (vozUso.get(uid) || []).filter((t) => agora - t < 60000);
-  if (usos.length >= 12) return false;
+  if (usos.length >= 80) return false;
   vozUso.set(uid, [...usos, agora]);
   return true;
 }
@@ -381,7 +405,7 @@ async function chamarIAStream(prompt, onSentence) {
 
 // ---------- HTTP ----------
 const CAMINHO_OK = /^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*$/;
-const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
+const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.json': 'application/json', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.webp': 'image/webp' };
 const json = (res, cod, obj, extra = {}) => { res.writeHead(cod, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...extra }); res.end(JSON.stringify(obj)); };
 function corpo(req, max = 400000) {
   return new Promise((ok, falha) => { let t = ''; req.on('data', (c) => { t += c; if (t.length > max) { falha(new Error('grande')); req.destroy(); } }); req.on('end', () => { try { ok(t ? JSON.parse(t) : {}); } catch (e) { falha(e); } }); });
@@ -413,7 +437,7 @@ const srv = http.createServer(async (req, res) => {
       return json(res, 200, { id, nome: contas[id].nome }, { 'set-cookie': `cr_sessao=${tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000${seguro ? '; Secure' : ''}` });
     }
     if (p === '/api/sair' && req.method === 'POST') { sessoes.delete(cookie(req, 'cr_sessao')); return json(res, 200, { ok: true }, { 'set-cookie': 'cr_sessao=; Path=/; Max-Age=0' }); }
-    if (p === '/api/eu') { const id = usuario(req); return json(res, 200, id ? { id, nome: contas[id]?.nome, convite: Boolean(CODIGO), ia: IA, tts: obterTTSProviderId(), ttsVoice: obterVozNarrador() } : { id: null, convite: Boolean(CODIGO), ia: IA, tts: obterTTSProviderId(), ttsVoice: obterVozNarrador() }); }
+    if (p === '/api/eu') { const id = usuario(req); return json(res, 200, id ? { id, nome: contas[id]?.nome, convite: Boolean(CODIGO), ia: IA, tts: obterTTSProviderId(), ttsVoice: obterVozNarrador(), musica: musicaInfo() } : { id: null, convite: Boolean(CODIGO), ia: IA, tts: obterTTSProviderId(), ttsVoice: obterVozNarrador() }); }
 
     if (p.startsWith('/api/')) {
       const uid = usuario(req);
@@ -437,17 +461,16 @@ const srv = http.createServer(async (req, res) => {
         if (!/^[A-Za-z0-9_-]{1,60}$/.test(mesaId) || !/^[A-Za-z0-9_-]{8,100}$/.test(sessionId) || !text || text.length > 6000) return json(res, 400, { erro: 'Pedido de voz inválido.' });
         if (!membroDaMesa(uid, mesaId)) return json(res, 403, { erro: 'Você não participa desta mesa.' });
         if (!limitarUsoVoz(uid)) return json(res, 429, { erro: 'Muitas falas em pouco tempo. Aguarde um instante.' });
-        let voiceId;
-        try { voiceId = validarVoiceId(b.voiceId); } catch (e) { return json(res, 400, { erro: e.message }); }
+        const perfil = resolverPerfil(b);
         try {
           const existente = sessoesVoz.get(`${mesaId}\0${sessionId}`);
           if (existente) {
-            if (existente.voiceId !== voiceId) return json(res, 409, { erro: 'A voz desta sessão já foi definida.' });
+            if (existente.perfilKey !== JSON.stringify(perfil)) return json(res, 409, { erro: 'A voz desta sessão já foi definida.' });
             return json(res, 200, { ok: true, reused: true });
           }
           const frases = dividirFrases(text);
           if (!frases.length || frases.length > 40) return json(res, 400, { erro: 'A fala excede o limite de frases.' });
-          frases.forEach((frase, seq) => enfileirarFrase({ mesaId, sessionId, seq, text: frase, voiceId }));
+          frases.forEach((frase, seq) => enfileirarFrase({ mesaId, sessionId, seq, text: frase, perfil }));
           encerrarSessaoVoz(mesaId, sessionId);
           return json(res, 202, { ok: true, reused: false });
         } catch (e) { console.error('[voz]', e.message); return json(res, 502, { erro: 'Não foi possível iniciar a voz.' }); }
@@ -515,6 +538,26 @@ const srv = http.createServer(async (req, res) => {
         }
         gravar(); enviar('doc', { caminho, dados: banco.get(caminho) ?? null }); return json(res, 200, { ok: true });
       }
+      if (p === '/api/voz/amostra' && req.method === 'GET') {
+        const id = url.searchParams.get('voz') || 'homem';
+        if (!NARRADORES_VALIDOS.includes(id)) return json(res, 400, { erro: 'Narrador desconhecido.' });
+        if (!limitarUsoVoz(uid)) return json(res, 429, { erro: 'Muitas amostras em pouco tempo. Aguarde um instante.' });
+        try {
+          const voz = resolverVoz({ papel: 'narrador', voz: id, humor: 'exploracao' }, obterTTSProviderId());
+          const texto = 'Bem-vindos, aventureiros. A estrada é longa, a noite cai, e o destino do reino agora está em suas mãos.';
+          const formato = ttsProvider.formato(voz), arq = cacheVoz(texto, voz, formato);
+          let audio;
+          if (fs.existsSync(arq)) audio = fs.readFileSync(arq);
+          else {
+            const partes = []; for await (const c of ttsProvider.stream(texto, voz)) partes.push(Buffer.from(c));
+            if (!partes.length) throw new Error('sem áudio');
+            audio = Buffer.concat(partes); fs.writeFileSync(arq, audio);
+          }
+          res.writeHead(200, { 'content-type': formato, 'cache-control': 'private, max-age=3600', 'content-length': audio.length });
+          return res.end(audio);
+        } catch (e) { console.error('[amostra]', e.message); return json(res, 502, { erro: 'Não foi possível gerar a amostra agora.' }); }
+      }
+      if (p === '/api/musica' && req.method === 'GET') return servirMusica(req, res, url, uid, json);
       if (p === '/api/trava' && req.method === 'POST') {
         const { caminho, ttlMs = 3000 } = await corpo(req, 2000);
         const t = travas.get(caminho);
@@ -545,10 +588,10 @@ const srv = http.createServer(async (req, res) => {
         const mesaId = String(b.mesaId || ''), sessionId = String(b.sessionId || '');
         if (!/^[A-Za-z0-9_-]{1,60}$/.test(mesaId) || !membroDaMesa(uid, mesaId)) return json(res, 403, { erro: 'Você não participa desta mesa.' });
         const voiceEnabled = b.voiceEnabled === true;
-        let voiceId = null;
+        let perfil = null;
         if (voiceEnabled) {
           if (!/^[A-Za-z0-9_-]{8,100}$/.test(sessionId)) return json(res, 400, { erro: 'Sessão de voz inválida.' });
-          try { voiceId = validarVoiceId(b.voiceId); } catch (e) { return json(res, 400, { erro: e.message }); }
+          perfil = resolverPerfil(b);
           if (!limitarUsoVoz(uid)) return json(res, 429, { erro: 'Muitas falas em pouco tempo. Aguarde um instante.' });
         }
         ultimaChamada.set(uid, agora); ultimaChamadaGlobal = agora; usoDia.set(k, (usoDia.get(k) || 0) + 1);
@@ -559,7 +602,7 @@ const srv = http.createServer(async (req, res) => {
         try {
           const answer = await chamarIAStream(prompt, async (sentence) => {
             event('sentence', { text: sentence });
-            if (voiceEnabled && seq < 40) enfileirarFrase({ mesaId, sessionId, seq: seq++, text: sentence, voiceId });
+            if (voiceEnabled && seq < 40) enfileirarFrase({ mesaId, sessionId, seq: seq++, text: sentence, perfil });
           });
           if (!answer || typeof answer !== 'object' || !answer.narracao) throw new Error('sem JSON narrativo');
           if (voiceEnabled) encerrarSessaoVoz(mesaId, sessionId);

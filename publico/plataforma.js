@@ -171,9 +171,17 @@ ${eu.convite ? '<label for="lgCod">Código de convite (só para contas novas)</l
     let atual = null, habilitada = true;
     try { habilitada = localStorage.getItem('cr-autovoz') !== '0'; } catch {}
     const chave = (sessionId, seq) => `${sessionId}:${seq}`;
+    let falandoFim = null, falando = false;
+    // Avisa o resto do jogo quando a narração começa e termina (a música abaixa enquanto alguém fala).
+    const marcarFala = () => {
+      const agora = Boolean(atual);
+      if (agora) { clearTimeout(falandoFim); falandoFim = null; if (!falando) { falando = true; window.dispatchEvent(new CustomEvent('cr-voz-estado', { detail: { falando: true } })); } }
+      else if (falando && !falandoFim) falandoFim = setTimeout(() => { falandoFim = null; if (!atual && falando) { falando = false; window.dispatchEvent(new CustomEvent('cr-voz-estado', { detail: { falando: false } })); } }, 700);
+    };
     const atualizarFila = () => {
-      if (atual || !habilitada) return;
+      if (atual || !habilitada) { marcarFala(); return; }
       atual = fila.shift() || null;
+      marcarFala();
       if (!atual) return;
       const audio = atual.audio;
       if (atual.fallback && atual.finalizado) tocarFallback(atual);
@@ -186,15 +194,16 @@ ${eu.convite ? '<label for="lgCod">Código de convite (só para contas novas)</l
       frases.delete(chave(item.sessionId, item.seq));
       atual = null;
       atualizarFila();
+      marcarFala();
     };
     const tocarFallback = (item) => {
       if (!item.finalizado || item.audio.src) return;
-      item.url = URL.createObjectURL(new Blob(item.partes, { type: 'audio/mpeg' }));
+      item.url = URL.createObjectURL(new Blob(item.partes, { type: item.formato || 'audio/mpeg' }));
       item.audio.src = item.url;
       item.audio.play().catch(() => {});
     };
     const prepararFrase = (data) => {
-      const item = { sessionId: data.sessionId, seq: data.seq, audio: new Audio(), partes: [], anexos: [], bytes: 0, fallback: !window.MediaSource || !MediaSource.isTypeSupported('audio/mpeg'), finalizado: false, url: null, media: null, source: null };
+      const item = { sessionId: data.sessionId, seq: data.seq, audio: new Audio(), partes: [], anexos: [], bytes: 0, formato: data.format || 'audio/mpeg', fallback: !window.MediaSource || (data.format || 'audio/mpeg') !== 'audio/mpeg' || !MediaSource.isTypeSupported('audio/mpeg'), finalizado: false, url: null, media: null, source: null };
       item.audio.preload = 'auto';
       item.audio.onended = () => avancar(item);
       item.audio.onerror = () => avancar(item);
@@ -308,6 +317,7 @@ ${eu.convite ? '<label for="lgCod">Código de convite (só para contas novas)</l
       setEnabled: (value) => { habilitada = Boolean(value); if (!habilitada) controlarLocal(null, 'stop'); else atualizarFila(); },
       hasSession: (sessionId) => sessoes.has(sessionId),
       get provider() { return eu?.tts || 'edge'; },
+      get musica() { return eu?.musica || { ativa: false }; },
       get narratorVoice() { return eu?.ttsVoice || 'pt-BR-AntonioNeural'; },
     };
   })();

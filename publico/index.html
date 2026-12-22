@@ -142,6 +142,9 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
       <select id="mVagas"><option value="1">1 jogador</option><option value="2" selected>2 jogadores</option><option value="3">3 jogadores</option><option value="4">4 jogadores</option><option value="5">5 jogadores</option><option value="6">6 jogadores</option><option value="7">7 jogadores</option><option value="8">8 jogadores</option></select>
       <label for="mTom">Tom</label>
       <select id="mTom"><option>Épico e encantado</option><option>Aventura</option><option>Mistério</option><option>Sombrio</option><option>Leve e bem-humorado</option></select>
+      <label for="mNarrador">Voz do narrador</label>
+      <select id="mNarrador"></select>
+      <button type="button" class="btn sec sm" data-amostra style="margin-top:.4rem">▶ Ouvir esta voz</button>
       <p style="margin:.8rem 0 0"><button class="btn" id="btnMesa">Abrir mesa</button></p>
     </form>
   </div>
@@ -410,6 +413,7 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
     <div id="teste" hidden></div>
     <button type="button" id="fecharVez">▾ Voltar à história</button>
     <div id="sug" aria-label="Sugestões de ação"></div>
+    <div id="barraCombate" hidden aria-label="Ações de combate"></div>
     <form id="acao">
       <div class="modo-fala" id="modoFala" role="group" aria-label="Tipo de ação"><button type="button" data-modo="agir" aria-pressed="true">Agir</button><button type="button" data-modo="falar" aria-pressed="false">Falar</button></div>
       <textarea id="txt" rows="1" maxlength="1200" placeholder="O que você faz ou diz?" aria-label="Sua ação"></textarea>
@@ -1393,7 +1397,19 @@ html[data-estilo=noite] .vez{border-radius:24px}
 .vols label{display:grid;grid-template-columns:70px 1fr;align-items:center;gap:.6rem;font-size:.9rem;color:var(--soft)}
 .vols input[type=range]{width:100%;accent-color:var(--ember);min-height:32px;padding:0}
 </style>
+<link rel="stylesheet" href="/tema-reino.css">
+<script>try{if(localStorage.getItem("cr-musica")===null)localStorage.setItem("cr-musica","1")}catch{}</script>
+<script src="/proc/nucleo.js"></script>
+<script src="/proc/mundos.js"></script>
+<script src="/proc/intencao.js"></script>
+<script src="/proc/npc.js"></script>
+<script src="/proc/combate.js"></script>
+<script src="/proc/manejo.js"></script>
+<script src="/proc/enredo.js"></script>
+<script src="/proc/mestre.js"></script>
+<script src="/som.js"></script>
 <script src="/plataforma.js"></script>
+<script>addEventListener("cr-voz-estado",(e)=>{document.body.classList.toggle("narrando",!!e.detail?.falando);try{CRSom.duck(!!e.detail?.falando)}catch{}});</script>
 <script>
 {
 const $ = (s) => document.querySelector(s);
@@ -1422,23 +1438,50 @@ const DC = { facil: 8, medio: 12, dificil: 16, muito_dificil: 20 };
 const DC_NOME = { facil: 'Fácil', medio: 'Médio', dificil: 'Difícil', muito_dificil: 'Muito difícil' };
 const CONDS = ['ferido', 'envenenado', 'assustado', 'exausto', 'inspirado', 'atordoado', 'caído'];
 const CENAS = ['taverna', 'vila', 'floresta', 'estrada', 'ruinas', 'caverna', 'pantano', 'cidade', 'santuario', 'mar', 'montanha', 'acampamento', 'submarino', 'espaco', 'metropole', 'castelo', 'navio'];
-const VOZES_NPC = ['pt-BR-FranciscaNeural', 'pt-BR-ThalitaNeural', 'pt-BR-DonatoNeural', 'pt-BR-BrendaNeural'];
-function vozIdNpc(nome) {
-  const hash = [...String(nome || '')].reduce((a, ch) => a + ch.charCodeAt(0), 0);
-  if (S.tts?.provider === 'openai') return ['nova', 'onyx', 'shimmer', 'fable'][hash % 4];
-  if (S.tts?.provider === 'elevenlabs') return S.tts.narratorVoice;
-  return VOZES_NPC[hash % VOZES_NPC.length];
+// Elenco de vozes: o navegador descreve QUEM fala (gênero, idade, espécie, traços, humor da cena); o servidor escolhe a voz exata do provedor.
+const GEN_FEM = /(^|[\s,])(a|rainha|dona|senhora|capit[ãa]|guardi[ãa]|mestra|princesa|bruxa|feiticeira|velha|menina|garota|m[ãa]e|irm[ãa]|tia|condessa|duquesa|sacerdotisa|cartógrafa|repórter|carangueja|raposa|loba|ursa|coruja|gata)([\s,.]|$)/i;
+function generoNpc(nome, npc) {
+  if (npc?.genero === 'f' || npc?.genero === 'm') return npc.genero;
+  const ref = String(nome || '') + ' ' + String(npc?.papel || '');
+  if (GEN_FEM.test(ref)) return 'f';
+  const p = String(nome || '').trim().split(/[\s,]/)[0].toLowerCase();
+  if (/(a|ia|ine|lis|ys)$/.test(p) && !/^(luca|nikita|saulo|jonas|elias|tobias|matias|barnabé|noé|jorge)$/.test(p)) return 'f';
+  return 'm';
 }
-function vozNpcAtual(nome, anterior) {
-  const provider = S.tts?.provider;
-  const valido = provider === 'openai'
-    ? /^(alloy|ash|ballad|coral|echo|fable|onyx|nova|sage|shimmer|verse|marin|cedar)$/.test(anterior || '')
-    : provider === 'elevenlabs'
-      ? /^[A-Za-z0-9_-]{8,100}$/.test(anterior || '')
-      : /^pt-BR-[A-Za-z0-9]+Neural$/.test(anterior || '');
-  return valido ? anterior : vozIdNpc(nome);
+const idadeNpc = (npc) => { const t = String(npc?.papel || '') + ' ' + String(npc?.jeito || ''); return /velh[oa]|anci[ãa]|idos[oa]|sábi[oa] antig/i.test(t) ? 'idoso' : /crian[çc]a|menin[oa]|pequen[oa]|filhote/i.test(t) ? 'crianca' : 'adulto'; };
+const TRACO_VOZ = /solene|formal|orgulh|nobre|frio|calcul|nervos|medros|t[ií]mid|assustad|brincalh|bem-humor|anim|curios|sonhad/i;
+const climaAtual = () => S.mesa?.clima || undefined;
+/** Narradores: dois clássicos e vozes de personagem. O personagem escolhido narra e deixa de aparecer entre os NPCs. */
+const NARRADORES = [['homem', 'Narrador (voz masculina)'], ['mulher', 'Narradora (voz feminina)'], ['mago_anciao', 'Personagem: O Mago Ancião'], ['rei_epico', 'Personagem: O Rei Épico'], ['cavaleiro_heroi', 'Personagem: O Cavaleiro Herói'], ['bardo_brincalhao', 'Personagem: O Bardo Brincalhão'], ['vilao_sombrio', 'Personagem: O Senhor Sombrio'], ['feiticeira_sombria', 'Personagem: A Feiticeira Sombria'], ['rainha_elfa', 'Personagem: A Rainha Élfica'], ['heroina_aventureira', 'Personagem: A Heroína Aventureira'], ['sabia_ancia', 'Personagem: A Sábia Anciã']];
+const vozNarrador = () => { const v = S.mesa?.narrador || localStorage.getItem('cr-narrador') || 'homem'; return NARRADORES.some((n) => n[0] === v) ? v : 'homem'; };
+document.addEventListener('change', async (e) => {
+  const s = e.target.closest?.('[data-narrador]'); if (!s) return;
+  localStorage.setItem('cr-narrador', s.value);
+  if (S.mesa && S.mesaId && S.mesa.criador === S.me && S.db) { try { await S.db.doc('mesas/' + S.mesaId).update({ narrador: s.value }); } catch {} }
+  else if (S.mesa && S.mesa.criador !== S.me) toast('Só quem abriu a mesa muda o narrador de todos. Sua escolha vale só para você.');
+  try { S.tts?.stop?.(); } catch {}
+  toast('Narrador: ' + (NARRADORES.find((n) => n[0] === s.value)?.[1] || s.value));
+});
+let amostraAudio = null;
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest?.('[data-amostra]'); if (!b) return;
+  const sel = b.parentElement.querySelector('select') || document.getElementById('mNarrador'); const id = sel?.value || 'homem';
+  try { amostraAudio?.pause(); } catch {}
+  const antes = b.textContent; b.disabled = true; b.textContent = 'Carregando…';
+  try {
+    const r = await fetch('/api/voz/amostra?voz=' + encodeURIComponent(id), { credentials: 'include' });
+    if (!r.ok) throw new Error(String(r.status));
+    amostraAudio = new Audio(URL.createObjectURL(await r.blob())); await amostraAudio.play();
+  } catch { toast('Não consegui tocar a amostra agora. Confira se está logado e tente de novo.'); }
+  finally { b.disabled = false; b.textContent = antes; }
+});
+const preencherNarradores = () => { const el = document.getElementById('mNarrador'); if (el) el.innerHTML = NARRADORES.map(([id, n]) => `<option value="${id}"${id === (localStorage.getItem('cr-narrador') || 'homem') ? ' selected' : ''}>${n}</option>`).join(''); };
+const narradorPersonagem = () => { const v = vozNarrador(); return v !== 'homem' && v !== 'mulher' ? v : undefined; };
+const perfilNarrador = (humor) => ({ papel: 'narrador', humor: humor || climaAtual(), voz: vozNarrador() });
+function perfilNpc(nome, npc, humor) {
+  const tr = [...(Array.isArray(npc?.tracos) ? npc.tracos : []), ...String(npc?.jeito || '').split(/[\s,;]+/).filter((w) => TRACO_VOZ.test(w))].slice(0, 3);
+  return { papel: 'npc', nome: String(nome || '').slice(0, 40), genero: generoNpc(nome, npc), idade: idadeNpc(npc), especie: npc?.especie || 'humano', tracos: tr, humor: humor || climaAtual(), excluir: narradorPersonagem() };
 }
-const vozNarradorAtual = () => S.tts?.narratorVoice || (S.tts?.provider === 'edge' ? 'pt-BR-AntonioNeural' : S.tts?.provider === 'openai' ? 'alloy' : '');
 const novoIdVoz = () => `voz-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
 
 /** Regiões fixas do mapa do reino (posições em % da imagem): rótulo, pontos onde cabem lugares e vizinhas. */
@@ -1662,7 +1705,7 @@ async function criarMesa(e) {
     const local = (MUNDOS[mundo] || MUNDOS.reino).local;
     const premissa = $('#mPremissa').value.trim();
     const nome = $('#mNome').value.trim() || 'Nova campanha';
-    await ref.set({ nome, premissa, tom: $('#mTom').value, enredo: gerarEnredoInicial({ nome, premissa, tom: $('#mTom').value, mundo, local }), codigo: novoCodigo(), aliados: [], vagas: clamp($('#mVagas').value, 1, 8), npcs: {}, mapa: [], inimigos: [], rodada: 0, formato: S.formato || 'trilogia', saga: (S.formato || 'trilogia') === 'trilogia' ? { livro: 1, capitulo: 0, titulos: [], arcos: [], tituloCapitulo: '', fim: false } : null, criador: S.me, jogadores: { [S.me]: true }, mundo, local, cena: (MUNDOS[mundo] || MUNDOS.reino).cena, missoes: [], resumo: '', teste: null, pensando: null, iniciada: false, criadaEm: Date.now(), atualizadaEm: Date.now() });
+    await ref.set({ nome, premissa, tom: $('#mTom').value, narrador: NARRADORES.some((n) => n[0] === $('#mNarrador')?.value) ? $('#mNarrador').value : 'homem', enredo: gerarEnredoInicial({ nome, premissa, tom: $('#mTom').value, mundo, local }), codigo: novoCodigo(), aliados: [], vagas: clamp($('#mVagas').value, 1, 8), npcs: {}, mapa: [], inimigos: [], rodada: 0, formato: S.formato || 'trilogia', saga: (S.formato || 'trilogia') === 'trilogia' ? { livro: 1, capitulo: 0, titulos: [], arcos: [], tituloCapitulo: '', fim: false } : null, criador: S.me, jogadores: { [S.me]: true }, mundo, local, cena: (MUNDOS[mundo] || MUNDOS.reino).cena, missoes: [], resumo: '', teste: null, pensando: null, iniciada: false, criadaEm: Date.now(), atualizadaEm: Date.now() });
     location.hash = 'm-' + ref.id;
   } catch (err) { const leitor = semEscrita(err) && S.podeEscrever !== true; if (leitor) ativarLeitura(); toast(leitor ? 'Sem permissão para salvar. Entre de novo na sua conta.' : 'Não foi possível abrir a mesa.'); }
   finally { b.disabled = false; }
@@ -2066,8 +2109,8 @@ function renderMesa() {
   const herois = Object.keys(m.jogadores || {}).map((id) => S.chars[id]).filter(Boolean);
   const ini = (m.inimigos || []).filter((e) => e.vida > 0);
   if (ini.length > 0 && S.lutaEm !== m.id) { S.lutaEm = m.id; if (S.msgs.length && Date.now() - S.loadT > 3000) efeito('combate'); } else if (!ini.length && S.lutaEm === m.id) S.lutaEm = null;
-  $('#cena').classList.toggle('luta', ini.length > 0);
-  $('#cena').innerHTML = cenaSVG(m.cena, 'm') + ambHTML(m) + `<div class="rotulo"><b></b><span></span></div><div class="hud" aria-label="Equipe">${hudHTML()}</div>` +
+  $('#cena').classList.toggle('luta', ini.length > 0); renderBarraCombate();
+  document.body.dataset.clima = m.clima || ''; $('#cena').innerHTML = cenaSVG(m.cena, 'm') + ambHTML(m) + '<div id="falando" aria-hidden="true"><span class="onda"><i></i><i></i><i></i><i></i><i></i></span><span>Narrando</span></div>' + `<div class="rotulo"><b></b><span></span></div><div class="hud" aria-label="Equipe">${hudHTML()}</div>` +
     (ini.length ? `<span class="combate">${svgI(SLOTS.arma.d, 16)} Combate · rodada ${esc(Math.max(1, m.rodada || 1))}</span><div class="inimigos">${ini.map((e) => `<div class="inimigo ${e.tipo === 'chefe' ? 'chefe' : ''}" title="${esc(e.nome)}: ${esc(e.vida)}/${esc(e.vidaMax)}">${inimigoSVG(e)}<b>${esc(e.nome)}</b><em class="nt" title="Nota para acertar">${notaInimigo(e)}</em><div class="mini-vida"><i style="width:${Math.round((e.vida / e.vidaMax) * 100)}%"></i></div></div>`).join('')}</div>` : '');
   renderGrupoCol(); musicaCena(m.cena); verEntradas();
   const eu2 = meuChar(); const br = $('#btnRetrato'); br.hidden = !eu2; if (eu2) br.innerHTML = avatarDe(eu2, 36);
@@ -2084,6 +2127,37 @@ function renderMesa() {
   renderTeste(); renderSug(); renderPainel(); renderLog();
 }
 
+/** Como reagir a um golpe: o jogador escolhe a perícia da defesa. */
+const OPC_REACAO = [['Acrobacia', 'Esquivar', '💨'], ['Defesa', 'Bloquear', '🛡'], ['Resistência', 'Aguentar o golpe', '💪'], ['Atletismo', 'Recuar', '🏃'], ['__contra', 'Contra-atacar', '⚔']];
+const reacaoEscolhida = (t) => (S.reacao && S.reacao.desde === t.desde ? S.reacao : null);
+function opcoesReacaoHTML(t, ch) {
+  if (!ch) return '';
+  const esc0 = reacaoEscolhida(t), padrao = HAB[t.pericia] ? t.pericia : 'Defesa', h = habDe(ch);
+  const btn = ([p, nome, ic]) => { const per = p === '__contra' ? periciaAtaque('') : p, m = modDe(h[per] ?? 6) + bonusPericia(ch, per).b, sel = (esc0?.chave || '') === p || (!esc0 && per === padrao && p !== '__contra'); return `<button type="button" class="opc-reacao" data-tp="${p}" aria-pressed="${sel}"><span>${ic}</span><b>${nome}</b><small>${per} ${fmtMod(m)}</small></button>`; };
+  return `<div class="opcoes-reacao" role="group" aria-label="Como reagir">${OPC_REACAO.map(btn).join('')}</div>${ch.postura ? '<small style="color:var(--soft)">Em guarda: +3 nesta defesa.</small>' : ''}`;
+}
+/** Barra com as ações de combate sempre à vista quando há inimigos. */
+function renderBarraCombate() {
+  const el = $('#barraCombate'); if (!el) return;
+  const m = S.mesa, c = meuChar(), ini = (m?.inimigos || []).filter((e) => e.vida > 0);
+  if (!m || !c || !ini.length || S.soLeitura || S.visao !== 'jogo' || m.teste) { el.hidden = true; el.innerHTML = ''; return; }
+  const b = (id, ic, nome, dica, extra = '') => `<button type="button" data-cb="${id}"${extra} title="${esc(dica)}"><span>${ic}</span>${nome}</button>`;
+  const alvos = S.cbAtacar && ini.length > 1 ? `<div class="cb-alvos">${ini.map((e) => `<button type="button" data-cb="atacar" data-alvo="${esc(e.nome)}">${esc(e.nome)} <small>${e.vida}/${e.vidaMax}</small></button>`).join('')}</div>` : '';
+  el.hidden = false;
+  el.innerHTML = `<div class="cb-linha"><b class="cb-tit">Combate</b>${b('atacar', '⚔', 'Atacar', 'Golpear um inimigo')}${b('esquivar', '💨', 'Esquivar', 'Acrobacia: se acertar, +3 na próxima defesa')}${b('defender', '🛡', 'Defender', 'Defesa: se acertar, +3 na próxima defesa')}${b('fugir', '🏃', 'Fugir', 'Atletismo: tentar sair da luta')}${c.sobrenatural ? b('magia', '✨', 'Magia', 'Lançar uma magia no inimigo') : ''}${b('item', '🧪', 'Item', 'Abrir a mochila')}</div>${alvos}`;
+}
+function acaoCombate(id, alvo) {
+  const ini = (S.mesa?.inimigos || []).filter((e) => e.vida > 0); if (!ini.length || S.mesa?.teste) return;
+  if (id === 'item') { document.querySelector('[data-t="ficha"]')?.click(); setTimeout(() => [...document.querySelectorAll('#painel button')].find((e) => /mochila/i.test(e.textContent))?.click(), 150); return; }
+  if (id === 'atacar' && !alvo && ini.length > 1) { S.cbAtacar = !S.cbAtacar; renderBarraCombate(); return; }
+  S.cbAtacar = false; renderBarraCombate();
+  const al = alvo || ini[0].nome;
+  const T = { atacar: [`Ataco ${al}`, periciaAtaque('')], esquivar: ['Me concentro em esquivar dos próximos ataques', 'Acrobacia'], defender: ['Levanto a guarda e me protejo dos golpes', 'Defesa'], fugir: ['Tento fugir da luta', 'Atletismo'], magia: [`Lanço uma magia em ${al}`, 'Magia ofensiva'] }[id];
+  if (!T) return;
+  S.pilula = { manual: true, pericia: T[1] };
+  S.modoFala = false;
+  agir(T[0]);
+}
 function renderTeste() {
   const t = S.mesa?.teste, el = $('#teste');
   if (!t) { el.hidden = true; return; }
@@ -2093,7 +2167,7 @@ function renderTeste() {
   const p = HAB[t.pericia] ? t.pericia : 'Defesa', dif = difOk(t.dificuldade) || 'complexa';
   const m = ch ? modDe(habDe(ch)[p] ?? 6) + bonusPericia(ch, p).b : 0;
   el.innerHTML = `<h3>Teste para ${esc(ch?.nome || 'alguém')}</h3><div>${esc(t.motivo)}: <b>${esc(p)}</b> <span class="${m >= 0 ? 'pos' : 'neg'}">${fmtMod(m)}</span> · Nota ${notaDe({ dif, nota: t.nota })} (${CD_NOME[dif]})${t.dano_se_falhar ? ` · se falhar: ${esc(t.dano_se_falhar)} de dano` : ''}</div>` +
-    (minha ? `<p style="margin:.5rem 0 0"><button class="btn" id="rolarTeste">Rolar D20</button></p>` : sentado() && Date.now() - (t.desde || 0) > 90000 ? `<p style="margin:.5rem 0 0"><small style="color:var(--soft)">${esc(ch?.nome || 'O jogador')} está demorando.</small> <button class="btn sec sm" id="rolarTeste">Rolar por ${esc(ch?.nome || 'ele')}</button></p>` : `<small style="color:var(--soft)">Aguardando ${esc(ch?.nome || 'o jogador')} rolar.</small>`);
+    (minha ? opcoesReacaoHTML(t, ch) + `<p style="margin:.5rem 0 0"><button class="btn" id="rolarTeste">Rolar D20</button></p>` : sentado() && Date.now() - (t.desde || 0) > 90000 ? `<p style="margin:.5rem 0 0"><small style="color:var(--soft)">${esc(ch?.nome || 'O jogador')} está demorando.</small> <button class="btn sec sm" id="rolarTeste">Rolar por ${esc(ch?.nome || 'ele')}</button></p>` : `<small style="color:var(--soft)">Aguardando ${esc(ch?.nome || 'o jogador')} rolar.</small>`);
   const log = $('#log'); log.scrollTop = log.scrollHeight;
 }
 const movel = () => matchMedia('(max-width:900px),(max-height:700px)').matches;   // tela estreita OU baixa: a leitura ocupa o palco e as opções abrem no botão "Sua vez"
@@ -2307,10 +2381,16 @@ function mochilaHTML(c) {
   const itens = (c.inventario || []).map((it, i) => { const sl = itemSlot(it), nome = itemNome(it), eq = ['arma', 'armadura', 'amuleto'].includes(sl); const usando = eq && equipado(c, sl) === nome; return `<div class="item" style="--cor:${SLOTS[sl].cor}"><span class="ic">${svgI(SLOTS[sl].d, 18)}</span><span><b>${esc(nome)}</b><small>${SLOTS[sl].nome}${eq ? ' · ' + SLOTS[sl].bonus : ''}</small></span>${eq ? `<button type="button" class="${usando ? 'tirar' : ''}" data-equipar="${i}">${usando ? 'Tirar' : 'Equipar'}</button>` : `<button type="button" data-usar="${i}">${ELIXIR.test(nome) ? 'Usar (PM)' : CURATIVO.test(nome) ? 'Usar (PV)' : 'Usar'}</button>`}</div>`; }).join('');
   return `<div class="moedas"><i></i>${esc(c.moedas)} moedas</div><div class="slots">${slots}</div><div class="itens">${itens || '<p class="vazio">A mochila está vazia.</p>'}</div><p class="dica">Poções, ervas e curativos curam na hora. Outros itens viram uma ação sua na história.</p>`;
 }
+function reputacaoHTML(m) {
+  const rs = Object.entries(m.reputacao || {}).filter(([, v]) => v); if (!rs.length) return '';
+  const total = rs.reduce((s, [, v]) => s + v, 0);
+  const tit = total <= -8 ? 'Flagelo do reino' : total <= -4 ? 'Temido' : total <= -1 ? 'Mal visto' : total >= 6 ? 'Herói do povo' : total >= 2 ? 'Bem quisto' : 'Neutro';
+  return `<div class="sec"><h4>Reputação do grupo <small style="font-weight:700;color:var(--soft)">${tit}</small></h4><ul class="lista">${rs.map(([g, v]) => `<li><b>${esc(g)}</b>: ${v > 0 ? '+' : ''}${v}</li>`).join('')}</ul></div>`;
+}
 function npcsHTML(m) {
   const ns = Object.values(m.npcs || {}).sort((a, b) => (b.vezes || 0) - (a.vezes || 0)).slice(0, 24);
   if (!ns.length) return '';
-  return `<div class="sec"><h4>Quem vocês conheceram</h4><div class="npc-lista">${ns.map((n) => `<div class="npc-item"><span class="ret">${npcSVG(n, 40)}</span><span><b>${esc(n.nome)}</b>${relacaoChip(n.relacao || 0)}${n.papel ? `<small class="papel">${esc(n.papel)}</small>` : ''}</span></div>`).join('')}</div></div>`;
+  return `<div class="sec"><h4>Quem vocês conheceram</h4><div class="npc-lista">${ns.map((n) => `<div class="npc-item"><span class="ret">${npcSVG(n, 40)}</span><span><b>${esc(n.nome)}</b>${relacaoChip(n.relacao || 0)}${n.morto ? '<small class="papel">✝ morto</small>' : n.papel ? `<small class="papel">${esc(n.papel)}</small>` : ''}</span></div>`).join('')}</div></div>`;
 }
 function missoesHTML(m) {
   const ab = (m.missoes || []).filter((q) => !q.feita), ft = (m.missoes || []).filter((q) => q.feita);
@@ -2320,7 +2400,7 @@ function relacoesHTML(m) {
   const al = (m.aliados || []);
   return (al.length ? `<div class="sec"><h4>Companheiros</h4><div class="npc-lista">${al.map((a) => `<button type="button" class="npc-item" data-hud="a:${esc(a.nome)}"><span class="ret">${npcSVG({ nome: a.nome, especie: a.especie }, 40)}</span><span><b>${esc(a.nome)}</b><small>${esc(subDe(a))} · Nv ${esc(a.nivel || 1)} · ${esc(a.vida)}/${esc(a.vidaMax)} PV</small></span></button>`).join('')}</div></div>` : '') + (npcsHTML(m) || (al.length ? '' : '<p class="vazio">Ninguém conhecido ainda. Converse com as pessoas e criaturas da história.</p>'));
 }
-const somHTML = () => `<div class="som-ctl"><button type="button" data-som="fx" aria-pressed="${SOM.fx}">Efeitos ${SOM.fx ? 'ligados' : 'desligados'}</button><button type="button" data-som="musica" aria-pressed="${SOM.musica}">Música ${SOM.musica ? 'ligada' : 'desligada'}</button></div>`;
+const somHTML = () => `<div class="som-ctl"><button type="button" data-som="fx" aria-pressed="${SOM.fx}">Efeitos ${SOM.fx ? 'ligados' : 'desligados'}</button><button type="button" data-som="musica" aria-pressed="${SOM.musica}">Música ${SOM.musica ? 'ligada' : 'desligada'}</button></div><label class="narr-sel"><span>Voz do narrador</span><select data-narrador>${NARRADORES.map(([id, n]) => `<option value="${id}"${id === vozNarrador() ? ' selected' : ''}>${n}</option>`).join('')}</select><button type="button" class="btn sec sm" data-amostra>▶ Ouvir esta voz</button></label>`;
 function renderGrupoCol() {
   const el = $('#grupoCol'); const m = S.mesa; if (!el || !m || innerWidth < 1200) return;
   const ids = Object.keys(m.jogadores || {});
@@ -2328,7 +2408,7 @@ function renderGrupoCol() {
   el.innerHTML = `<div class="gc-tit">Grupo <small>${ids.length}/${vagas(m)}</small></div>` + ids.map((id) => { const c = S.chars[id]; if (!c) return `<div class="vaga">Criando personagem…</div>`; return `<button type="button" class="membro ${id === S.me ? 'eu' : ''} ${vez === id ? 'vez' : ''}" data-verficha="${esc(id)}"><span class="ret">${avatarDe(c, 56)}<span class="on ${S.online.has(id) ? 'sim' : ''}"></span></span><span><b>${esc(c.nome)}</b><small>Nível ${esc(c.nivel)}${vez === id ? ' · vez de rolar' : ''}</small><div class="mini-vida"><i style="width:${Math.round((c.vida / c.vidaMax) * 100)}%"></i></div><div class="mini-vida pm"><i style="width:${Math.round((manaDe(c) / manaMaxDe(c)) * 100)}%"></i></div></span></button>`; }).join('') +
     Array.from({ length: Math.max(0, vagas(m) - ids.length) }, () => '<div class="vaga">Cadeira livre</div>').join('') +
     (m.aliados || []).map((a) => `<button type="button" class="membro aliado" data-hud="a:${esc(a.nome)}"><span class="ret">${npcSVG({ nome: a.nome, especie: a.especie }, 56)}</span><span><b>${esc(a.nome)}</b><small>Companheiro · Nv ${esc(a.nivel || 1)}</small><div class="mini-vida"><i style="width:${Math.round((a.vida / a.vidaMax) * 100)}%"></i></div><div class="mini-vida pm"><i style="width:${Math.round(((a.mana ?? a.manaMax) / (a.manaMax || 1)) * 100)}%"></i></div></span></button>`).join('') +
-    (Object.keys(m.npcs || {}).length ? npcsHTML(m) : '') + `<div class="sec"><h4>Som</h4>${somHTML()}</div>`;
+    reputacaoHTML(m) + (Object.keys(m.npcs || {}).length ? npcsHTML(m) : '') + `<div class="sec"><h4>Som</h4>${somHTML()}</div>`;
 }
 function mostrarAnterior() {
   const m = S.mesa; if (!m?.iniciada || !m.resumo || S.anteriorVisto?.has(m.id)) return;
@@ -2401,7 +2481,7 @@ async function rolarLivre(lados) {
 async function rolarTeste() {
   const t = S.mesa.teste; if (!t) return;
   if (t.uid !== S.me && !(sentado() && Date.now() - (t.desde || 0) > 90000)) return;
-  abrirRolagem({ origem: 'teste', uid: t.uid, texto: t.motivo || 'reagir', pericia: HAB[t.pericia] ? t.pericia : 'Defesa', dif: difOk(t.dificuldade) || 'complexa', nota: t.nota, dano_se_falhar: t.dano_se_falhar, alvo: t.alvo });
+  const esc1 = reacaoEscolhida(t); abrirRolagem({ origem: 'teste', uid: t.uid, texto: (t.motivo || 'reagir') + (esc1 ? ' (' + esc1.nome + ')' : ''), pericia: esc1 ? esc1.pericia : (HAB[t.pericia] ? t.pericia : 'Defesa'), dif: difOk(t.dificuldade) || 'complexa', nota: t.nota, dano_se_falhar: t.dano_se_falhar, alvo: t.alvo });
 }
 
 // ---------- Mestre IA ----------
@@ -2612,9 +2692,11 @@ function contexto(gatilho) {
   const hist = S.msgs.filter((x) => x.autor === 'capitulo' || x.autor === 'dado' || (x.texto && !(x.autor === 'sistema' && (x.xp || x.conquista || /ganha \d+ XP|conquistou/.test(x.texto))))).slice(-44).map((x) => x.autor === 'jogador' ? `[${x.nome}${x.fala ? ' diz' : ''}] ${x.texto}` : x.autor === 'npc' ? `[${x.nome}] ${x.texto}` : x.autor === 'mestre' ? `[Mestre] ${x.texto}` : x.autor === 'dado' ? `[Dado] ${x.nome}: ${x.motivo || x.expr} = ${x.total} ${x.grau || ''}` : x.autor === 'capitulo' ? `[${x.tipo === 'livro' ? 'Começa o Livro ' + ROMANO[(x.livro || 1) - 1] : x.tipo === 'fim' ? 'Epílogo' : 'Começa o Capítulo ' + x.capitulo}: ${x.titulo}]` : `[Sistema] ${x.texto}`).join('\n');
   const saga = m.saga ? { livro_atual: m.saga.livro, capitulo_atual: m.saga.capitulo, titulo_do_capitulo: m.saga.tituloCapitulo, capitulos_neste_livro: m.saga.capitulo, titulos_dos_livros: m.saga.titulos, arcos: m.saga.arcos, terminou: m.saga.fim, respostas_neste_capitulo: respostasCap(m), minimo_de_respostas_por_capitulo: CAP_MIN, plano_do_capitulo: m.saga.plano || '(sem plano: escreva um em "saga.plano")' } : undefined;
   const mundo = mundoDe(m);
-  return `${REGRAS_MESTRE.replace('@@MAPA@@', (mundo.mapa ? REGRA_MAPA : REGRA_LUGARES) + '\n' + REGRA_TEMA)}\n\n${REGRAS_MEMORIA}\n\n${REGRAS_ENREDO}${m.saga ? '\n\n' + REGRAS_SAGA : ''}\n\nMUNDO DA CAMPANHA: ${m.mundo ? mundo.nome + '. ' + (mundo.guia || 'Reino de fantasia medieval com magia, castelos, florestas antigas e animais que falam.') : 'definido pela PREMISSA. Ela diz a época, o lugar e o tom desta campanha: siga-a.'}\n\nCAMPANHA: ${JSON.stringify({ regiao_atual: regiaoDe((m.mapa || []).find((l) => l.nome === m.local)?.r, m.cena, m.local), recem_chegados: recemChegados(), objetivo: m.objetivo || {}, fase_do_capitulo: faseCap(respostasCap(m)), conversa_em_andamento: m.conversa || null, trocas_na_conversa: trocasConversa(m), fatos_estabelecidos: fatosRelevantes(m, gatilho), memoria_cenas: (m.memoriaCenas || []).slice(-6), enredo: m.enredo || gerarEnredoInicial(m), companheiros: (m.aliados || []).map((a) => ({ nome: a.nome, raca: RACAS[a.raca]?.nome, arquetipo: ARQ[a.arquetipo]?.nome, nivel: a.nivel, vida: `${a.vida}/${a.vidaMax}` })), nome: m.nome, premissa: m.premissa, tom: m.tom, jogadores: Object.keys(m.jogadores || {}).length, local: m.local, cena: m.cena, lugares_visitados: (m.mapa || []).map((l) => l.nome), missoes: m.missoes, inimigos_em_cena: (m.inimigos || []).map((e) => ({ nome: e.nome, tipo: e.tipo, vida: `${e.vida}/${e.vidaMax}` })), rodada_de_combate: m.rodada || 0, npcs_conhecidos: Object.values(m.npcs || {}).sort((x, y) => (y.visto || 0) - (x.visto || 0)).slice(0, 14).map((n) => ({ nome: n.nome, especie: n.especie, relacao: n.relacao || 0, papel: n.papel, quer: n.quer, jeito: n.jeito, segredo: n.segredo })), cronica_de_capitulos_anteriores: (m.cronica || []).slice(-8), resumo_ate_agora: m.resumo, saga })}\nPERSONAGENS: ${JSON.stringify(chars)}\nHISTÓRICO RECENTE:\n${hist || '(vazio)'}\n\nGATILHO DESTE TURNO:\n${gatilho}`;
+  let dicasProc = ''; try { dicasProc = globalThis.MestreProc?.dicas ? MestreProc.dicas(entradaProc(gatilho)) : ''; } catch {}
+  return `${dicasProc ? 'DICAS DE DIREÇÃO (estado vivo dos NPCs e da trama; use):\n' + dicasProc + '\n\n' : ''}INCLUA no JSON o campo "clima" (um de: ${CLIMAS_SOM.join(", ")}) com o clima emocional da cena, e "efeitos.npcs_mortos" (lista de nomes) quando alguém morrer por ação do grupo; NPCs reagem ao que o jogador diz com mente própria, nunca repetem falas e mudam de atitude.\n\n${REGRAS_MESTRE.replace('@@MAPA@@', (mundo.mapa ? REGRA_MAPA : REGRA_LUGARES) + '\n' + REGRA_TEMA)}\n\n${REGRAS_MEMORIA}\n\n${REGRAS_ENREDO}${m.saga ? '\n\n' + REGRAS_SAGA : ''}\n\nMUNDO DA CAMPANHA: ${m.mundo ? mundo.nome + '. ' + (mundo.guia || 'Reino de fantasia medieval com magia, castelos, florestas antigas e animais que falam.') : 'definido pela PREMISSA. Ela diz a época, o lugar e o tom desta campanha: siga-a.'}\n\nCAMPANHA: ${JSON.stringify({ regiao_atual: regiaoDe((m.mapa || []).find((l) => l.nome === m.local)?.r, m.cena, m.local), recem_chegados: recemChegados(), objetivo: m.objetivo || {}, fase_do_capitulo: faseCap(respostasCap(m)), conversa_em_andamento: m.conversa || null, trocas_na_conversa: trocasConversa(m), fatos_estabelecidos: fatosRelevantes(m, gatilho), memoria_cenas: (m.memoriaCenas || []).slice(-6), enredo: m.enredo || gerarEnredoInicial(m), companheiros: (m.aliados || []).map((a) => ({ nome: a.nome, raca: RACAS[a.raca]?.nome, arquetipo: ARQ[a.arquetipo]?.nome, nivel: a.nivel, vida: `${a.vida}/${a.vidaMax}` })), nome: m.nome, premissa: m.premissa, tom: m.tom, jogadores: Object.keys(m.jogadores || {}).length, local: m.local, cena: m.cena, lugares_visitados: (m.mapa || []).map((l) => l.nome), missoes: m.missoes, inimigos_em_cena: (m.inimigos || []).map((e) => ({ nome: e.nome, tipo: e.tipo, vida: `${e.vida}/${e.vidaMax}` })), rodada_de_combate: m.rodada || 0, npcs_conhecidos: Object.values(m.npcs || {}).sort((x, y) => (y.visto || 0) - (x.visto || 0)).slice(0, 14).map((n) => ({ nome: n.nome, especie: n.especie, relacao: n.relacao || 0, papel: n.papel, quer: n.quer, jeito: n.jeito, segredo: n.segredo })), cronica_de_capitulos_anteriores: (m.cronica || []).slice(-8), resumo_ate_agora: m.resumo, saga })}\nPERSONAGENS: ${JSON.stringify(chars)}\nHISTÓRICO RECENTE:\n${hist || '(vazio)'}\n\nGATILHO DESTE TURNO:\n${gatilho}`;
 }
 
+const CLIMAS_SOM = ['aventura', 'exploracao', 'tensao', 'desconfianca', 'tristeza', 'escolha', 'misterio', 'combate', 'boss', 'vitoria', 'calmo', 'taverna', 'romance', 'terror', 'comedia', 'epico', 'viagem', 'furtivo'];
 const clamp = (n, a, b) => Math.max(a, Math.min(b, Math.trunc(Number(n) || 0)));
 const txt = (s, n) => String(s ?? '').trim().slice(0, n);
 
@@ -2673,6 +2755,11 @@ async function aplicarEfeitos(ef, extrasXp, extrasConq) {
     if (n.relacao === 3 && antes < 3) for (const id of Object.keys(S.mesa.jogadores || {})) (extrasConq ||= []).push({ uid: id, id: 'amigo_leal' });
   }
   mesa.npcs = npcs;
+  // Mortes e reputação: matar alguém pesa. O povo da região passa a ver o grupo de outro jeito.
+  { const rep = { ...(S.mesa.reputacao || {}) }; let mexeu = false;
+    for (const nm of (Array.isArray(ef.npcs_mortos) ? ef.npcs_mortos : []).slice(0, 4)) { const k = chaveNpc(nm); if (!k) continue; const n = { nome: txt(nm, 40), relacao: -3, vezes: 0, ...(npcs[k] || {}), morto: true, relacao: -3 }; npcs[k] = n; linhas.push({ texto: `${n.nome} está morto. A notícia vai se espalhar.`, golpe: true }); }
+    if (ef.reputacao && typeof ef.reputacao === 'object') for (const [g, v] of Object.entries(ef.reputacao).slice(0, 4)) { const gk = txt(g, 40); const q = clamp(v, -5, 5); if (!gk || !q) continue; rep[gk] = clamp((rep[gk] || 0) + q, -20, 20); mexeu = true; linhas.push(`Reputação com ${gk}: ${q > 0 ? '+' : ''}${q} (agora ${rep[gk]}).`); }
+    if (mexeu) mesa.reputacao = rep; }
   // Mapa: novos lugares.
   const mapa = [...(S.mesa.mapa || [])];
   const novoLocal = mesa.local || S.mesa.local;
@@ -2760,15 +2847,15 @@ async function chamarMestre(gatilho) {
           mesaId: S.mesaId,
           sessionId: audioSessionId,
           voiceEnabled: Boolean(S.auto && S.tts),
-          voiceId: vozNarradorAtual(),
+          perfil: perfilNarrador(),
         });
         fluxoNarracao = true;
       } else r = await comTempo(S.sample.json(contexto(gatilho), { cache: false }), 12000);
       if (!r || typeof r !== 'object' || !r.narracao) throw { code: 'invalid_json' };
-    } catch { audioSessionId = novoIdVoz(); r = mestreReserva(); }
+    } catch { audioSessionId = novoIdVoz(); r = mestreReserva(gatilho); }
     r.audioSessionId = audioSessionId;
     if (!fluxoNarracao && S.auto && S.tts) {
-      S.tts.speak(String(r.narracao).slice(0, 6000), { mesaId: S.mesaId, sessionId: audioSessionId, voiceId: vozNarradorAtual() })
+      S.tts.speak(String(r.narracao).slice(0, 6000), { mesaId: S.mesaId, sessionId: audioSessionId, perfil: perfilNarrador(r.clima) })
         .catch((e) => { console.warn('[voz]', e); toast('Não foi possível iniciar a voz do Mestre.'); });
     }
     // Escolhas com recompensa: se o Mestre pediu teste para quem escolheu, o XP fica para depois do dado.
@@ -2789,13 +2876,12 @@ async function chamarMestre(gatilho) {
     if ((capVirou || (!S.mesa.saga && turnos % 20 === 0)) && S.mesa.resumo) mesa.cronica = [...(S.mesa.cronica || []), { titulo: capVirou ? `Livro ${ROMANO[(S.mesa.saga.livro || 1) - 1]}, Capítulo ${S.mesa.saga.capitulo}: ${S.mesa.saga.tituloCapitulo}` : `Parte ${turnos / 20}`, resumo: txt(S.mesa.resumo, 700) }].slice(-40);
     // NPCs que falaram entram na lista com espécie.
     const falasOk = (Array.isArray(r.falas) ? r.falas : []).slice(0, 3).filter((f) => f?.texto);
-    for (const f of falasOk) { const k = chaveNpc(f.npc); if (!k) continue; const n = { nome: txt(f.npc, 40), relacao: 0, vezes: 0, ...(mesa.npcs[k] || {}) }; n.vezes = (n.vezes || 0) + 1; if (!n.especie) n.especie = ESPECIES.includes(f.especie) ? f.especie : 'humano'; n.voiceId = vozNpcAtual(n.nome, n.voiceId); n.visto = turnos; if (Object.keys(mesa.npcs).length < 40 || mesa.npcs[k]) mesa.npcs[k] = n; }
+    for (const f of falasOk) { const k = chaveNpc(f.npc); if (!k) continue; const n = { nome: txt(f.npc, 40), relacao: 0, vezes: 0, ...(mesa.npcs[k] || {}) }; n.vezes = (n.vezes || 0) + 1; if (!n.especie) n.especie = ESPECIES.includes(f.especie) ? f.especie : 'humano'; n.visto = turnos; if (Object.keys(mesa.npcs).length < 40 || mesa.npcs[k]) mesa.npcs[k] = n; }
     // Direção da história: objetivo à vista, fatos que não mudam, fichas de NPC e conversa em andamento.
     for (const f of (Array.isArray(r.npcs_ficha) ? r.npcs_ficha : []).slice(0, 3)) {
       const k = chaveNpc(f?.nome); if (!k || (!mesa.npcs[k] && Object.keys(mesa.npcs).length >= 40)) continue;
       const n = { nome: txt(f.nome, 40), relacao: 0, vezes: 0, ...(mesa.npcs[k] || {}) };
       if (!n.especie) n.especie = ESPECIES.includes(f.especie) ? f.especie : 'humano';
-      n.voiceId = vozNpcAtual(n.nome, n.voiceId);
       for (const c of ['papel', 'jeito', 'segredo']) if (!n[c] && txt(f[c], 140)) n[c] = txt(f[c], 140);
       if (txt(f.quer, 140)) n.quer = txt(f.quer, 140);
       n.visto = turnos; mesa.npcs[k] = n;
@@ -2823,18 +2909,21 @@ async function chamarMestre(gatilho) {
     for (const f of (Array.isArray(r.fatos_novos) ? r.fatos_novos : []).slice(0, 4).map(normalizarFatoMemoria).filter(Boolean)) { const ft = f.texto; if (!fatos.some((x) => String(x).toLocaleLowerCase() === ft.toLocaleLowerCase())) fatos.push(ft); }
     mesa.fatos = fatos.slice(-24);
     const cv = chaveNpc(typeof r.conversa === 'string' ? r.conversa : '');
+    if (r.proc && typeof r.proc === 'object') mesa.proc = r.proc;
+    if (CLIMAS_SOM.includes(r.clima)) mesa.clima = r.clima;
+    for (const nm of (Array.isArray(r.efeitos?.npcs_mortos) ? r.efeitos.npcs_mortos : []).slice(0, 4)) { const k = chaveNpc(nm); if (k && mesa.npcs[k]) mesa.npcs[k] = { ...mesa.npcs[k], morto: true, relacao: -3 }; }
     mesa.conversa = cv && mesa.npcs[cv] ? mesa.npcs[cv].nome : (S.mesa.aliados || []).find((al) => chaveNpc(al.nome) === cv)?.nome || null;
     let t = Date.now();
     const col = S.db.collection(`mesas/${S.mesaId}/msgs`);
     if (sg.mesa) Object.assign(mesa, sg.mesa);
     for (const c of sg.cabecalhos) await col.add({ t: t++, ...c });
-    await col.add({ t: t++, autor: 'mestre', texto: txt(r.narracao, 3000), audioSessionId, voiceId: vozNarradorAtual(), sugestoes: (Array.isArray(r.sugestoes) ? r.sugestoes : []).slice(0, 3).map(normSug).filter(Boolean) });
+    await col.add({ t: t++, autor: 'mestre', texto: txt(r.narracao, 3000), audioSessionId, perfil: perfilNarrador(r.clima), sugestoes: (Array.isArray(r.sugestoes) ? r.sugestoes : []).slice(0, 3).map(normSug).filter(Boolean) });
     const falas = (Array.isArray(r.falas) ? r.falas : []).slice(0, 3);
     for (const f of falas) if (f?.texto) {
       const nome = txt(f.npc, 40) || 'Alguém';
       const npc = mesa.npcs[chaveNpc(nome)];
-      const voiceId = vozNpcAtual(nome, npc?.voiceId);
-      await col.add({ t: t++, autor: 'npc', nome, especie: ESPECIES.includes(f.especie) ? f.especie : 'humano', texto: txt(f.texto, 800), voiceId, audioSessionId: novoIdVoz() });
+      const especieF = ESPECIES.includes(f.especie) ? f.especie : 'humano';
+      await col.add({ t: t++, autor: 'npc', nome, especie: especieF, texto: txt(f.texto, 800), perfil: perfilNpc(nome, { ...(npc || {}), especie: npc?.especie || especieF }, r.clima), audioSessionId: novoIdVoz() });
     }
     for (const l of linhas) await col.add({ t: t++, autor: 'sistema', ...(typeof l === 'string' ? { texto: l } : l) });
     let teste = null;
@@ -2857,7 +2946,7 @@ async function agir(texto, sug) {
   if (sug && HAB[sug.pericia]) return abrirRolagem({ origem: 'sug', texto, pericia: sug.pericia, dif: sug.dif, nota: sug.nota, custo: sug.custo, fala });
   const pericia = S.pilula?.manual ? S.pilula.pericia : periciaDoTexto(texto);
   abrirRolagem({ origem: 'livre', livre: true, texto, pericia, dif: difDoTexto(texto, pericia), fala });
-  S.pilula = null; atualizarPilula();
+  S.pilula = null; S.modoManual = false; atualizarPilula();
 }
 
 // ---------- Voz ----------
@@ -2866,8 +2955,8 @@ async function falar(m, id, manual = false) {
   try {
     const baseId = m.audioSessionId || `msg-${m.id || id}`;
     const sessionId = manual ? `${baseId}-${novoIdVoz()}` : baseId;
-    const voiceId = m.autor === 'npc' ? vozNpcAtual(m.nome, m.voiceId || npcDe(m.nome).voiceId) : m.voiceId || vozNarradorAtual();
-    await S.tts.speak(String(m.texto).slice(0, 6000), { mesaId: S.mesaId, sessionId, voiceId, manual });
+    const perfil = m.perfil || (m.autor === 'npc' ? perfilNpc(m.nome, npcDe(m.nome)) : perfilNarrador());
+    await S.tts.speak(String(m.texto).slice(0, 6000), { mesaId: S.mesaId, sessionId, perfil, manual });
   } catch (e) {
     console.warn('[voz]', e);
     if (id) S.falados.delete(id);
@@ -3004,195 +3093,31 @@ function mapaSVG(m) {
   return s + `<g transform="translate(550 ${H - 50})" stroke="#2b1d14" stroke-width="3"><circle class="mp-no" r="34"/><path d="M0 -26L8 0L0 26L-8 0Z" fill="#c2410c"/><text y="-38" text-anchor="middle" font-family="Fredoka,sans-serif" font-size="18" class="mp-txt2" stroke="none">N</text></g></svg>`;
 }
 
-// ----- Som (Web Audio, tudo gerado na hora: trilha por tipo de cena e efeitos) -----
+// ----- Som: motor procedural CRSom (publico/som.js). Aqui fica só a cola com o jogo. -----
 const numLs = (k, pad) => { const v = Number(ls.get(k)); return ls.get(k) === null || !Number.isFinite(v) ? pad : Math.min(1, Math.max(0, v)); };
-const SOM = { ctx: null, fx: ls.get('cr-fx') !== '0', musica: ls.get('cr-musica') === '1', volFx: numLs('cr-volfx', 0.8), volMus: numLs('cr-volmus', 0.6), cena: null, tema: undefined, timer: null, prox: 0, passo: 0, semente: 1, mel: null };
-/** Monta a mesa de som em um contexto de áudio: compressor, canais de música e efeitos e um eco de sala. */
-function somMontar(c) {
-  const comp = c.createDynamicsCompressor(); comp.threshold.value = -18; comp.knee.value = 12; comp.ratio.value = 3.5; comp.attack.value = 0.005; comp.release.value = 0.2; comp.connect(c.destination);
-  SOM.busFx = c.createGain(); SOM.busFx.gain.value = SOM.volFx; SOM.busFx.connect(comp);
-  SOM.busMus = c.createGain(); SOM.busMus.gain.value = 0; SOM.busMus.connect(comp);
-  const n = Math.floor(c.sampleRate * 2.6), imp = c.createBuffer(2, n, c.sampleRate);
-  for (let ch = 0; ch < 2; ch++) { const d = imp.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2.8; }
-  const eco = c.createConvolver(); eco.buffer = imp; eco.connect(comp);
-  const em = c.createGain(); em.gain.value = 0.5; SOM.busMus.connect(em); em.connect(eco);
-  const ef = c.createGain(); ef.gain.value = 0.16; SOM.busFx.connect(ef); ef.connect(eco);
-  const rb = SOM.ruidoBuf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), rd = rb.getChannelData(0); for (let i = 0; i < rd.length; i++) rd[i] = Math.random() * 2 - 1;
-}
-function somCtx() {
-  try {
-    if (!SOM.ctx) { SOM.ctx = new (window.AudioContext || window.webkitAudioContext)(); somMontar(SOM.ctx); }
-    if (SOM.ctx.state === 'suspended') SOM.ctx.resume();
-  } catch {}
-  return SOM.ctx;
-}
-/** Uma nota: oscilador com envelope, filtro, vibrato e deslize opcionais. */
-function voz(f, t, dur, o = {}) {
-  const c = SOM.ctx; if (!c || !(f > 0)) return;
-  const { tipo = 'triangle', vol = 0.05, atk = 0.01, rel = 0.3, bus = SOM.busMus, corte = 0, desafina = 0, vib = 0, ate = 0 } = o;
-  const osc = c.createOscillator(), g = c.createGain(), fim = t + Math.max(atk, dur);
-  osc.type = tipo; osc.frequency.setValueAtTime(f, t); if (ate) osc.frequency.exponentialRampToValueAtTime(ate, fim); osc.detune.value = desafina;
-  if (vib) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = 5.2; lg.gain.value = vib; l.connect(lg); lg.connect(osc.detune); l.start(t); l.stop(fim + rel + 0.1); }
-  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + atk); g.gain.setValueAtTime(vol, fim); g.gain.exponentialRampToValueAtTime(0.0001, fim + rel);
-  let no = osc; if (corte) { const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = corte; fl.Q.value = 0.8; osc.connect(fl); no = fl; }
-  no.connect(g); g.connect(bus); osc.start(t); osc.stop(fim + rel + 0.06);
-}
-/** Um sopro de ruído filtrado (dados, páginas, vento, pratos). */
-function chiado(t, dur, o = {}) {
-  const c = SOM.ctx; if (!c) return;
-  const { vol = 0.05, tipo = 'bandpass', f = 1200, q = 1, bus = SOM.busFx, atk = 0.004, ate = 0 } = o, fim = t + Math.max(dur, atk + 0.01);
-  const s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
-  s.buffer = SOM.ruidoBuf; s.loop = true; fl.type = tipo; fl.frequency.setValueAtTime(f, t); if (ate) fl.frequency.exponentialRampToValueAtTime(ate, fim); fl.Q.value = q;
-  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + atk); g.gain.exponentialRampToValueAtTime(0.0001, fim);
-  s.connect(fl); fl.connect(g); g.connect(bus); s.start(t, Math.random() * 1.5); s.stop(fim + 0.05);
-}
-const INS = {
-  pad: (fs, t, dur, vol, corte = 1250) => fs.forEach((f0, i) => { const f = i ? f0 * 2 : f0; voz(f, t, dur - 0.9, { tipo: 'sawtooth', vol, atk: 1.1, rel: 1.7, corte, desafina: -7 }); voz(f, t, dur - 0.9, { tipo: 'sawtooth', vol, atk: 1.3, rel: 1.7, corte, desafina: 8 }); }),
-  pluck: (f, t, vol, bus) => { voz(f, t, 0.02, { vol: vol * 1.35, atk: 0.004, rel: 1.0, corte: Math.min(7000, f * 7), bus }); voz(f * 2, t, 0.01, { tipo: 'sine', vol: vol * 0.45, atk: 0.003, rel: 0.4, bus }); },
-  flauta: (f, t, dur, vol) => { voz(f, t, dur, { tipo: 'sine', vol: vol * 1.4, atk: 0.07, rel: 0.28, vib: 10 }); voz(f * 2, t, dur, { tipo: 'sine', vol: vol * 0.25, atk: 0.09, rel: 0.2 }); },
-  sino: (f, t, vol, bus) => { voz(f, t, 0.01, { tipo: 'sine', vol, atk: 0.003, rel: 2.4, bus }); voz(f * 2.76, t, 0.01, { tipo: 'sine', vol: vol * 0.38, atk: 0.003, rel: 1.0, bus }); voz(f * 5.4, t, 0.01, { tipo: 'sine', vol: vol * 0.14, atk: 0.002, rel: 0.35, bus }); },
-  baixo: (f, t, dur, vol) => { voz(f, t, dur, { vol: vol * 0.55, atk: 0.02, rel: 0.25, corte: 520 }); voz(f * 2, t, dur, { vol: vol * 0.28, atk: 0.02, rel: 0.2, corte: 900 }); },
-  tambor: (t, vol, f0 = 130, bus = SOM.busMus) => { voz(f0, t, 0.16, { tipo: 'sine', vol, atk: 0.002, rel: 0.14, ate: f0 * 0.38, bus }); chiado(t, 0.04, { vol: vol * 0.45, tipo: 'lowpass', f: 900, bus }); },
-  chocalho: (t, vol) => chiado(t, 0.05, { vol, tipo: 'highpass', f: 6500, bus: SOM.busMus }),
-  metal: (fs, t, dur, vol) => { for (const f of fs) voz(f, t, dur, { tipo: 'sawtooth', vol, atk: 0.02, rel: 0.2, corte: 1900 }); },
+const SOM = {
+  get fx() { return CRSom.fx; }, set fx(v) { CRSom.fx = !!v; },
+  get musica() { return CRSom.musica; }, set musica(v) { CRSom.musica = !!v; },
+  get volFx() { return CRSom.volFx; }, set volFx(v) { CRSom.volFx = v; },
+  get volMus() { return CRSom.volMus; }, set volMus(v) { CRSom.volMus = v; },
+  cena: null, tema: undefined,
 };
-const ESCALAS = { maior: [0, 2, 4, 5, 7, 9, 11], menor: [0, 2, 3, 5, 7, 8, 10], dorico: [0, 2, 3, 5, 7, 9, 10], frigio: [0, 1, 3, 5, 7, 8, 10], lidio: [0, 2, 4, 6, 7, 9, 11], mixo: [0, 2, 4, 5, 7, 9, 10] };
-/** Cada tipo de cena tem andamento, tom, modo, sequência de acordes e um estilo de arranjo. */
-const TEMAS = {
-  lobby: { bpm: 76, tom: 50, modo: 'dorico', prog: [0, 3, 6, 0], est: 'calmo' },
-  taverna: { bpm: 104, tom: 50, modo: 'dorico', prog: [0, 3, 4, 0, 0, 6, 4, 0], est: 'danca' },
-  vila: { bpm: 82, tom: 48, modo: 'maior', prog: [0, 5, 3, 4], est: 'calmo' },
-  cidade: { bpm: 84, tom: 53, modo: 'mixo', prog: [0, 6, 3, 0], est: 'nobre' },
-  estrada: { bpm: 92, tom: 50, modo: 'maior', prog: [0, 3, 5, 4], est: 'marcha' },
-  acampamento: { bpm: 68, tom: 45, modo: 'menor', prog: [0, 5, 2, 4], est: 'calmo' },
-  floresta: { bpm: 64, tom: 45, modo: 'dorico', prog: [0, 2, 5, 3], est: 'eterea' },
-  santuario: { bpm: 56, tom: 48, modo: 'lidio', prog: [0, 1, 4, 0], est: 'eterea' },
-  montanha: { bpm: 58, tom: 52, modo: 'lidio', prog: [0, 4, 1, 0], est: 'eterea' },
-  mar: { bpm: 72, tom: 50, modo: 'maior', prog: [0, 4, 5, 3], est: 'ondas' },
-  ruinas: { bpm: 54, tom: 45, modo: 'menor', prog: [0, 5, 3, 4], est: 'misterio' },
-  caverna: { bpm: 48, tom: 45, modo: 'frigio', prog: [0, 1, 0, 6], est: 'sombrio' },
-  pantano: { bpm: 52, tom: 47, modo: 'frigio', prog: [0, 1, 3, 0], est: 'sombrio' },
-  combate: { bpm: 138, tom: 50, modo: 'menor', prog: [0, 0, 5, 6, 0, 0, 3, 4], est: 'combate' },
-};
-/** Toca uma colcheia do tema: acordes, baixo, dedilhado, melodia e percussão conforme o estilo. */
-function tocarPasso(T, n, t, dt) {
-  const p = n % 8, comp = Math.floor(n / 8), grau = T.prog[comp % T.prog.length], E = ESCALAS[T.modo], barra = dt * 8, frase = comp % 4;
-  const N = (g, oit = 0) => 440 * 2 ** ((T.tom - 69 + E[((g % 7) + 7) % 7] + 12 * (Math.floor(g / 7) + oit)) / 12);
-  const r = (k) => { const x = Math.sin((n + 1) * 12.9898 + k * 78.233 + SOM.semente) * 43758.5453; return x - Math.floor(x); };
-  const mel = (prob) => { if (r(1) > prob) return 0; let g = SOM.mel ?? grau + 4; g += [-2, -1, -1, 1, 1, 2][Math.floor(r(2) * 6)]; if (p === 0) g = grau + [0, 2, 4, 7][Math.floor(r(3) * 4)]; g = Math.max(grau - 1, Math.min(grau + 9, g)); SOM.mel = g; return N(g, 2); };
-  let f;
-  switch (T.est) {
-    case 'calmo':
-      if (p === 0) { INS.pad([N(grau), N(grau + 2), N(grau + 4)], t, barra + 0.4, 0.022); INS.baixo(N(grau, -1), t, barra * 0.8, 0.07); }
-      if (p !== 1 && p !== 7) INS.pluck(N(grau + [0, 2, 4, 7, 4, 2, 4, 7][p], 1), t, p === 0 ? 0.055 : 0.04);
-      if (frase >= 2 && (f = mel(p % 2 === 0 ? 0.7 : 0.2))) INS.flauta(f, t, dt * (p % 2 === 0 ? 1.8 : 0.9), 0.04);
-      break;
-    case 'danca':
-      if (p === 0 || p === 4) INS.baixo(N(grau + (p ? 4 : 0), -1), t, dt * 1.5, 0.1);
-      if (p % 2 === 1) [0, 2, 4].forEach((k, i) => INS.pluck(N(grau + k, 1), t + i * 0.012, 0.03));
-      if (p % 2 === 0) INS.chocalho(t, 0.018);
-      if (p === 2 || p === 6) INS.tambor(t, 0.05, 190);
-      if ((f = mel(frase === 3 ? 0.85 : 0.65))) INS.pluck(f, t, 0.045);
-      break;
-    case 'nobre':
-      if (p === 0) { INS.pad([N(grau), N(grau + 4), N(grau + 7)], t, barra + 0.3, 0.024, 1300); INS.baixo(N(grau, -1), t, barra * 0.85, 0.08); }
-      if (p === 0 || p === 3 || p === 6) INS.pluck(N(grau + [0, 4, 2][p / 3], 1), t, 0.04);
-      if (frase !== 0 && (f = mel(p % 2 === 0 ? 0.6 : 0.15))) INS.flauta(f / 2, t, dt * 1.7, 0.045);
-      break;
-    case 'marcha':
-      if (p === 0 || p === 4) { INS.baixo(N(grau + (p ? 4 : 0), -1), t, dt * 1.6, 0.09); INS.tambor(t, 0.06, 110); }
-      if (p === 2 || p === 6) INS.chocalho(t, 0.02);
-      if (p === 0) INS.pad([N(grau), N(grau + 2), N(grau + 4)], t, barra + 0.2, 0.016);
-      if (p % 2 === 1) INS.pluck(N(grau + [2, 4, 7, 4][(p - 1) / 2], 1), t, 0.032);
-      if (frase >= 1 && (f = mel(p % 2 === 0 ? 0.65 : 0.2))) INS.flauta(f, t, dt * 1.6, 0.04);
-      break;
-    case 'eterea':
-      if (p === 0) INS.pad([N(grau), N(grau + 4), N(grau + 8)], t, barra + 1.2, 0.02, 800);
-      if (p === 0 && comp % 2 === 0) INS.baixo(N(grau, -1), t, barra * 1.6, 0.05);
-      if (r(4) < 0.3) INS.sino(N(grau + [0, 2, 4, 7, 9][Math.floor(r(5) * 5)], 2), t, 0.03);
-      if (frase === 2 && p % 4 === 0 && (f = mel(0.8))) INS.flauta(f, t, dt * 3.4, 0.035);
-      break;
-    case 'ondas':
-      if (p === 0) { INS.pad([N(grau), N(grau + 2), N(grau + 4)], t, barra + 0.5, 0.02); INS.baixo(N(grau, -1), t, barra * 0.8, 0.07); if (comp % 2 === 0) chiado(t, barra * 1.6, { vol: 0.018, tipo: 'lowpass', f: 300, ate: 1400, atk: barra * 0.7, bus: SOM.busMus }); }
-      if ([0, 1, 2, 4, 5, 6].includes(p)) INS.pluck(N(grau + [0, 2, 4, 0, 4, 7, 0, 0][p], 1), t, 0.034);
-      if (frase >= 2 && (f = mel(p === 0 || p === 4 ? 0.8 : 0.15))) INS.flauta(f, t, dt * 2.6, 0.04);
-      break;
-    case 'misterio':
-      if (p === 0) { INS.pad([N(grau), N(grau + 4)], t, barra + 1.0, 0.02, 700); if (comp % 2 === 0) INS.baixo(N(grau, -1), t, barra * 1.8, 0.06); }
-      if (r(4) < 0.22) INS.sino(N(grau + [0, 2, 3, 4, 6][Math.floor(r(5) * 5)], 2), t, 0.026);
-      if (p === 4 && r(6) < 0.5) INS.pluck(N(grau + 1, 0), t, 0.035);
-      break;
-    case 'sombrio':
-      if (p === 0 && comp % 2 === 0) { voz(N(0, 0), t, barra * 2, { tipo: 'sine', vol: 0.045, atk: 1.5, rel: 2 }); voz(N(0, 0) * 1.012, t, barra * 2, { tipo: 'sine', vol: 0.032, atk: 2, rel: 2 }); voz(N(4, 0), t, barra * 2, { tipo: 'triangle', vol: 0.016, atk: 2.2, rel: 2 }); }
-      if (p === 0) INS.pad([N(grau), N(grau + 3)], t, barra + 1.2, 0.016, 700);
-      if (r(4) < 0.18) voz(N([0, 1, 4, 5][Math.floor(r(5) * 4)], 3), t, 0.05, { tipo: 'sine', vol: 0.045, atk: 0.003, rel: 0.5, ate: N(0, 3) * 0.7 });
-      if (r(7) < 0.06) INS.sino(N(grau + 1, 1), t, 0.02);
-      break;
-    case 'combate':
-      if (p % 2 === 0) INS.tambor(t, p === 0 ? 0.085 : 0.06, 105);
-      if (p === 3 || p === 6 || p === 7) INS.tambor(t, 0.045, 160);
-      INS.chocalho(t, p % 2 ? 0.012 : 0.02);
-      voz(N(grau + (p === 5 ? 4 : 0), 0), t, dt * 0.55, { tipo: 'sawtooth', vol: 0.05, atk: 0.008, rel: 0.08, corte: 1100 });
-      if (p === 0 || p === 3) INS.metal([N(grau, 1), N(grau + 2, 1), N(grau + 4, 1)], t, dt * (p ? 0.8 : 1.6), 0.034);
-      if (frase >= 2 && (f = mel(0.75))) voz(f / 2, t, dt * 0.7, { tipo: 'square', vol: 0.03, atk: 0.006, rel: 0.12, corte: 2400 });
-      break;
-  }
-}
-function agendarMusica() {
-  const c = SOM.ctx; if (!c || !SOM.tema || c.state !== 'running' || document.hidden) return;
-  const T = TEMAS[SOM.tema], dt = 60 / T.bpm / 2;
-  if (SOM.prox < c.currentTime) SOM.prox = c.currentTime + 0.06;
-  while (SOM.prox < c.currentTime + 0.6) { tocarPasso(T, SOM.passo, SOM.prox, dt); SOM.passo++; SOM.prox += dt; }
-}
-/** Escolhe a trilha: combate quando há inimigos, senão o tema do tipo de cena. Troca com transição suave. */
+const somCtx = () => { try { CRSom.desbloquear(); } catch {} return true; };
+/** Trilha da situação: cena + clima do Mestre + mundo; combate quando há inimigos vivos. */
 function musicaCena(cena) {
   if (cena) SOM.cena = cena;
-  const luta = S.visao === 'jogo' && (S.mesa?.inimigos || []).some((e) => e.vida > 0);
-  const cs = { submarino: 'mar', navio: 'mar', espaco: 'santuario', metropole: 'cidade', castelo: 'cidade' }[SOM.cena] || SOM.cena;
-  const alvo = !SOM.musica ? null : luta && SOM.cena !== 'lobby' ? 'combate' : TEMAS[cs] ? cs : 'vila';
-  if (alvo === SOM.tema) return;
-  SOM.tema = alvo;
-  if (!alvo) { clearInterval(SOM.timer); SOM.timer = null; if (SOM.ctx) SOM.busMus.gain.setTargetAtTime(0, SOM.ctx.currentTime, 0.2); return; }
-  const c = somCtx(); if (!c) return;
-  SOM.busMus.gain.cancelScheduledValues(c.currentTime); SOM.busMus.gain.setTargetAtTime(0, c.currentTime, 0.15);
-  SOM.busMus.gain.setTargetAtTime(SOM.volMus, c.currentTime + 0.7, 0.6);
-  SOM.passo = 0; SOM.mel = null; SOM.prox = c.currentTime + 0.75; SOM.semente = hashN(alvo) % 1000;
-  if (!SOM.timer) SOM.timer = setInterval(agendarMusica, 180);
+  try {
+    const lobby = !SOM.cena || SOM.cena === 'lobby' || S.visao !== 'jogo';
+    const luta = !lobby && (S.mesa?.inimigos || []).some((e) => e.vida > 0);
+    const p = { cena: lobby ? 'lobby' : SOM.cena, mundo: lobby ? 'livre' : (S.mesa?.mundo || 'livre'), combate: luta };
+    if (lobby) p.humor = 'lobby'; else if (S.mesa?.clima) p.humor = S.mesa.clima;
+    CRSom.clima(p);
+  } catch (e) { console.warn('[som]', e); }
 }
-document.addEventListener('visibilitychange', () => { if (!SOM.ctx || !SOM.tema) return; SOM.busMus.gain.setTargetAtTime(document.hidden ? 0 : SOM.volMus, SOM.ctx.currentTime + 0.05, document.hidden ? 0.2 : 0.6); });
-function efeito(qual) {
-  if (!SOM.fx || !somCtx()) return;
-  const t = SOM.ctx.currentTime + 0.012, B = SOM.busFx, n = (st) => 440 * 2 ** (st / 12);
-  const fx = (f, d, dur, o) => voz(f, t + d, dur, { bus: B, ...o });
-  switch (qual) {
-    case 'toque': fx(1500, 0, 0.012, { vol: 0.04, atk: 0.002, rel: 0.05 }); break;
-    case 'rolar': for (let i = 0; i < 11; i++) { const d = i * 0.085 + Math.random() * 0.03; chiado(t + d, 0.045, { vol: 0.09 - i * 0.004, f: 1600 + Math.random() * 2400, q: 3 }); if (i % 3 === 0) fx(170 + Math.random() * 60, d, 0.03, { tipo: 'sine', vol: 0.07, atk: 0.002, rel: 0.06 }); } break;
-    case 'pousar': INS.tambor(t, 0.22, 140, B); chiado(t, 0.07, { vol: 0.1, f: 2400, q: 2 }); break;
-    case 'sucesso': [0, 4, 7].forEach((st, i) => INS.sino(n(st + 3), t + i * 0.07, 0.07, B)); break;
-    case 'critico': [0, 4, 7, 12].forEach((st, i) => fx(n(st - 9), i * 0.09, 0.12, { tipo: 'sawtooth', vol: 0.06, atk: 0.01, rel: 0.2, corte: 2600 })); [0, 4, 7].forEach((st) => fx(n(st + 3), 0.38, 0.7, { tipo: 'sawtooth', vol: 0.05, atk: 0.02, rel: 0.8, corte: 3000 })); for (let i = 0; i < 9; i++) INS.sino(n(15 + [0, 4, 7, 12][i % 4]), t + 0.4 + i * 0.06, 0.03, B); break;
-    case 'falha': fx(n(-14), 0, 0.2, { tipo: 'sawtooth', vol: 0.07, atk: 0.01, rel: 0.25, corte: 900, ate: n(-17) }); fx(n(-20), 0.22, 0.3, { tipo: 'sawtooth', vol: 0.07, atk: 0.01, rel: 0.4, corte: 700, ate: n(-24) }); break;
-    case 'falhacritica': [0, 1, 6].forEach((st) => fx(n(st - 21), 0, 0.5, { tipo: 'sawtooth', vol: 0.07, atk: 0.005, rel: 0.7, corte: 1300, ate: n(st - 27) })); INS.tambor(t, 0.22, 90, B); INS.tambor(t + 0.16, 0.16, 70, B); break;
-    case 'xp': INS.sino(n(14), t, 0.05, B); INS.sino(n(19), t + 0.08, 0.05, B); break;
-    case 'nivel': [0, 4, 7, 12, 16].forEach((st, i) => INS.pluck(n(st - 2), t + i * 0.085, 0.09, B)); [0, 4, 7, 12].forEach((st) => fx(n(st - 2), 0.5, 0.9, { tipo: 'sawtooth', vol: 0.045, atk: 0.04, rel: 1.1, corte: 2800 })); for (let i = 0; i < 12; i++) INS.sino(n(10 + [0, 4, 7, 12, 16][i % 5]), t + 0.55 + i * 0.07, 0.028, B); break;
-    case 'pagina': chiado(t, 0.3, { vol: 0.16, f: 900, ate: 3800, q: 0.8, atk: 0.05 }); chiado(t + 0.22, 0.12, { vol: 0.09, f: 4200, q: 1.5 }); break;
-    case 'golpe': chiado(t, 0.13, { vol: 0.2, tipo: 'lowpass', f: 1600 }); INS.tambor(t, 0.2, 110, B); fx(n(22), 0.01, 0.02, { tipo: 'square', vol: 0.025, atk: 0.002, rel: 0.25 }); break;
-    case 'dano': INS.tambor(t, 0.2, 90, B); fx(n(-16), 0, 0.14, { tipo: 'sawtooth', vol: 0.06, rel: 0.2, corte: 800, ate: n(-22) }); break;
-    case 'cura': [0, 4, 7, 11, 14].forEach((st, i) => INS.sino(n(st + 5), t + i * 0.09, 0.045, B)); break;
-    case 'mana': chiado(t, 0.45, { vol: 0.05, f: 500, ate: 5200, q: 2.5, atk: 0.12 }); fx(n(0), 0, 0.4, { tipo: 'sine', vol: 0.05, atk: 0.1, rel: 0.3, ate: n(12) }); break;
-    case 'item': INS.sino(n(10), t, 0.06, B); INS.sino(n(17), t + 0.11, 0.06, B); break;
-    case 'moeda': INS.sino(n(26), t, 0.04, B); INS.sino(n(31), t + 0.07, 0.045, B); break;
-    case 'aviso': INS.sino(n(7), t, 0.07, B); INS.sino(n(12), t + 0.16, 0.07, B); break;
-    case 'objetivo': INS.sino(n(-5), t, 0.09, B); INS.sino(n(7), t + 0.2, 0.06, B); INS.sino(n(14), t + 0.4, 0.05, B); break;
-    case 'viagem': chiado(t, 0.7, { vol: 0.06, tipo: 'lowpass', f: 300, ate: 2200, atk: 0.3 }); [0, 7].forEach((st, i) => fx(n(st - 14), i * 0.28, 0.4, { tipo: 'sawtooth', vol: 0.05, atk: 0.08, rel: 0.5, corte: 1200 })); break;
-    case 'chegou': [0, 5, 9].forEach((st, i) => fx(n(st - 9), i * 0.16, 0.2, { tipo: 'sawtooth', vol: 0.055, atk: 0.03, rel: 0.35, corte: 1700 })); break;
-    case 'combate': for (let i = 0; i < 6; i++) INS.tambor(t + i * 0.075, 0.08 + i * 0.022, 120 - i * 5, B); [0, 3, 7].forEach((st) => fx(n(st - 19), 0.5, 0.5, { tipo: 'sawtooth', vol: 0.06, atk: 0.01, rel: 0.6, corte: 1500 })); break;
-    case 'abrir': chiado(t, 0.16, { vol: 0.07, f: 1200, ate: 3000, q: 0.9, atk: 0.04 }); break;
-  }
-}
+function efeito(qual) { try { CRSom.efeito(qual); } catch {} }
 document.addEventListener('input', (e) => {
   const k = e.target?.dataset?.vol; if (!k) return; const v = Number(e.target.value) / 100;
-  if (k === 'mus') { SOM.volMus = v; ls.set('cr-volmus', String(v)); if (SOM.ctx && SOM.tema) SOM.busMus.gain.setTargetAtTime(v, SOM.ctx.currentTime, 0.05); }
-  else { SOM.volFx = v; ls.set('cr-volfx', String(v)); if (SOM.ctx) SOM.busFx.gain.setTargetAtTime(v, SOM.ctx.currentTime, 0.03); }
+  if (k === 'mus') CRSom.volMus = v; else if (k === 'amb') CRSom.volAmb = v; else CRSom.volFx = v;
 });
 document.addEventListener('change', (e) => { if (e.target?.dataset?.vol === 'fx') efeito('xp'); });
 document.addEventListener('click', (e) => { if (e.target.closest?.('button,.btn,[role=tab]')) efeito('toque'); }, true);
@@ -3460,7 +3385,48 @@ const PALAVRAS = [
   [/escal|sub[io]|pul[ao]|nad|corr|empurr|levant/i, 'Atletismo'], [/equilib|acrob|salt|rolar|cambalh/i, 'Acrobacia'], [/resist|aguent|suport|beber/i, 'Resistência'],
   [/procur|examin|investig|vasculh|analis|pista/i, 'Investigação'], [/olh|observ|ouv|vigi|not[ae]/i, 'Percepção'], [/lembr|ler|estud|decifr|histór|runa/i, 'Conhecimento'], [/cur|ferid|trat|curativ|remédio/i, 'Medicina'], [/rastr|acamp|ca[cç]a|trilha|comida|abrig/i, 'Sobrevivência'], [/animal|cavalo|bicho|urso|lobo|acalm|domar/i, 'Lidar com animais'], [/m[aá]quina|computador|celular|consert|hack|aparelho/i, 'Tecnologia'],
 ];
-const periciaDoTexto = (t) => (PALAVRAS.find(([re]) => re.test(t || '')) || [])[1] || 'Persuasão';
+const PER_INT = { saudar: 'Persuasão', despedir: 'Persuasão', elogiar: 'Persuasão', flertar: 'Persuasão', ofender: 'Intimidação', ameacar: 'Intimidação', subornar: 'Negociação', mentir: 'Enganação', prometer: 'Persuasão', oferecer_ajuda: 'Persuasão', pedir_ajuda: 'Persuasão', perguntar: 'Persuasão', recrutar: 'Persuasão', acusar: 'Intuição', aceitar: 'Persuasão', recusar: 'Persuasão', conversar: 'Persuasão', piada: 'Persuasão', performance: 'Persuasão', fugir: 'Atletismo', esconder: 'Furtividade', roubar: 'Prestidigitação', incendiar: 'Sobrevivência', quebrar: 'Atletismo', arrombar: 'Arrombamento', escalar: 'Atletismo', investigar: 'Investigação', observar: 'Percepção', curar: 'Medicina', descansar: 'Resistência', viajar: 'Sobrevivência', lidar_animal: 'Lidar com animais', rezar: 'Intuição', consertar: 'Tecnologia', proteger: 'Defesa', seguir: 'Furtividade', esperar: 'Percepção' };
+/** Melhor perícia de ataque do personagem, com dica do texto (arco, soco, adaga). */
+function periciaAtaque(t) {
+  const c = meuChar(), h = c ? habDe(c) : {};
+  if (/\b(arco|flecha|atiro|tiro|dispar\w+|pistola|rifle|besta|arremess\w+)\b/i.test(t)) return 'Pontaria';
+  if (/\b(soco|socar|chuto|chutar|cotovelada|mãos|maos|briga)\b/i.test(t)) return 'Briga';
+  if (/\b(adaga|faca|punhal|florete|lâmina|lamina)\b/i.test(t)) return 'Armas leves';
+  return ['Armas pesadas', 'Armas leves', 'Briga', 'Pontaria'].sort((a, b) => (h[b] ?? 6) - (h[a] ?? 6))[0];
+}
+/** Perícia sugerida pelo texto livre. Usa o mesmo analisador de intenção do Mestre. */
+function periciaDoTexto(t) {
+  t = String(t || '');
+  try {
+    const I = globalThis.MestreProc?.intencao?.analisar?.(t, false, {});
+    if (I) {
+      const c = meuChar(); let p = null;
+      if (I.int === 'atacar') p = periciaAtaque(t);
+      else if (I.int === 'magia') p = /\b(cur[oa]\w*|sar[oa]\w*|restaur\w+)\b/i.test(t) ? 'Cura mágica' : /\b(ilus[aã]o|disfar\w+|invis\w+)\b/i.test(t) ? 'Ilusão' : 'Magia ofensiva';
+      else if (I.int === 'usar_item') p = 'Conhecimento';
+      else p = PER_INT[I.int];
+      if (p && HAB[p] && (HAB[p] !== 'arcano' || c?.sobrenatural || (habDe(c || {})[p] || 0) > 0)) return p;
+    }
+  } catch {}
+  return (PALAVRAS.find(([re]) => re.test(t)) || [])[1] || 'Persuasão';
+}
+/** true = o jogador está falando; false = agindo; null = não dá para saber. */
+function detectarFala(t) {
+  t = String(t || '').trim(); if (t.length < 2) return null;
+  if (/^["“«—–-]/.test(t)) return true;
+  if (/^\(.*\)$/.test(t)) return false;
+  try {
+    const I = globalThis.MestreProc?.intencao?.analisar?.(t, false, {});
+    if (I) {
+      if (globalThis.MestreProc.intencao.INTENCOES_SOCIAIS.has(I.int) && I.int !== 'conversar') return true;
+      if (I.int !== 'explorar' && I.int !== 'conversar') return false;
+    }
+  } catch {}
+  if (/\?\s*$/.test(t)) return true;
+  if (/^(oi|ol[aá]|ei|bom dia|boa (tarde|noite)|obrigad[oa]|desculp\w+|por favor|voc[eê]|vc|me (diga|conte|fale)|quem|qual|quanto|onde|como|por ?que|sim|n[aã]o)\b/i.test(t)) return true;
+  if (/^(eu )?(vou|ando|sigo|corro|pego|abro|examino|olho|procuro|ataco|lan[cç]o|uso|entro|subo|desço|empurro|puxo|salto|pulo|me )/i.test(t)) return false;
+  return null;
+}
 const difDoTexto = (t, p) => (HAB[p] === 'combate' || HAB[p] === 'arcano' || (S.mesa?.inimigos || []).some((e) => e.vida > 0) ? 'complexa' : HAB[p] === 'social' ? 'simples' : 'media');
 function normSug(g) {
   if (!g) return null;
@@ -3564,7 +3530,7 @@ function ganharXP(c, q, grupo, linhas, motivo) {
   if (nv > (c.nivel || 1)) { const ganhos = PONTOS_NIVEL_HAB * (nv - c.nivel); c.pontos = (c.pontos || 0) + ganhos; c.vidaMax += 2 * (nv - c.nivel); c.vida = Math.min(c.vidaMax, c.vida + 2 * (nv - c.nivel)); c.manaMax = manaMaxDe(c) + 2 * (nv - c.nivel); c.mana = c.manaMax; c.nivel = nv; linhas.push(`${c.nome} sobe para o nível ${nv} e ganha ${ganhos} pontos de perícia!`); }
   conquistasAuto(c, linhas);
 }
-const camposChar = (c) => ({ mana: manaDe(c), manaMax: manaMaxDe(c), vida: c.vida, vidaMax: c.vidaMax, xp: c.xp, nivel: c.nivel, hab: c.hab || habDe(c), prat: c.prat || {}, pontos: c.pontos || 0, moedas: c.moedas, inventario: c.inventario, condicoes: c.condicoes, conquistas: c.conquistas || [], mortos: c.mortos || 0 });
+const camposChar = (c) => ({ postura: c.postura || null, rodadasLuta: c.rodadasLuta || 0, mana: manaDe(c), manaMax: manaMaxDe(c), vida: c.vida, vidaMax: c.vidaMax, xp: c.xp, nivel: c.nivel, hab: c.hab || habDe(c), prat: c.prat || {}, pontos: c.pontos || 0, moedas: c.moedas, inventario: c.inventario, condicoes: c.condicoes, conquistas: c.conquistas || [], mortos: c.mortos || 0 });
 
 // ----- Rolagem antes da narração -----
 let ROLAGEM = null;
@@ -3597,6 +3563,7 @@ async function executarRolagem() {
   let nat = rolar(20), extraDet = ''; const m = modDe(habDe(c)[a.pericia] ?? 6), bp = bonusPericia(c, a.pericia), cd = notaDe(a);
   if (hc?.vant) { const n2 = rolar(20); extraDet += ` · ${hc.nome}: dados ${nat} e ${n2}`; nat = Math.max(nat, n2); } else if (hc) extraDet += ` · ${hc.nome}`;
   if (hc?.mais) bp.b += hc.mais;
+  if (a.origem === 'teste' && c.postura) { bp.b += 3; bp.partes.push('em guarda +3'); }
   const chefeAlvo = ATAQUE.has(a.pericia) && (S.mesa.inimigos || []).some((e) => e.vida > 0 && e.tipo === 'chefe' && (!a.alvo || e.nome.toLowerCase() === String(a.alvo).toLowerCase() || (S.mesa.inimigos || []).filter((x) => x.vida > 0).every((x) => x.tipo === 'chefe')));
   let total = nat + m + bp.b, grau = grauDe(nat, total, cd, a.dif === 'impossivel' || chefeAlvo);
   if (!/Sucesso/.test(grau) && nat !== 1 && Math.random() < sorteDe(c) * 0.08) { const n2 = rolar(20); extraDet += ` · golpe de sorte: ${nat} virou ${Math.max(nat, n2)}`; nat = Math.max(nat, n2); total = nat + m + bp.b; grau = grauDe(nat, total, cd, a.dif === 'impossivel' || chefeAlvo); }
@@ -3617,6 +3584,8 @@ async function executarRolagem() {
   const ok = /Sucesso/.test(grau);
   const ini = (S.mesa.inimigos || []).map((e) => ({ ...e })); const vivos = ini.filter((e) => e.vida > 0);
   let mesaUpd = null, vitoria = 0;
+  if (a.origem === 'teste') cc.postura = null;
+  else if (vivos.length && ok && (a.pericia === 'Acrobacia' || a.pericia === 'Defesa')) { cc.postura = a.pericia; linhas.push(`${c.nome} se prepara para o próximo golpe (+3 na defesa).`); }
   if (vivos.length && ATAQUE.has(a.pericia) && ok) {
     const alvo = vivos.find((e) => a.alvo && e.nome.toLowerCase() === String(a.alvo).toLowerCase()) || vivos.find((e) => a.texto.toLowerCase().includes(e.nome.toLowerCase().split(' ')[0])) || vivos[0];
     const ajuda = Math.min(3, aliados.filter((x) => x.vida > 0).length);
@@ -3636,6 +3605,10 @@ async function executarRolagem() {
   { const [xo, xf] = XP_ACAO[a.dif] || XP_ACAO.simples; aliados = xpAliados(aliados, (ok ? xo : xf) * (/crítico/.test(grau) ? 2 : 1), linhas); }
   if (aliados.length && JSON.stringify(aliados) !== JSON.stringify(S.mesa.aliados || [])) mesaUpd = { ...(mesaUpd || {}), aliados };
   if (gasto) linhas.unshift(`${c.nome} gasta ${gasto} PM.`);
+  // Mana volta com o tempo: fora de combate, um pouco a cada ação que não gasta PM; em combate, 5 PM a cada duas rodadas. A vida só volta com poção, magia de cura ou descanso.
+  { const max = manaMaxDe(cc), luta = vivos.length > 0;
+    if (luta) { cc.rodadasLuta = (cc.rodadasLuta || 0) + 1; if (cc.rodadasLuta % 2 === 0 && cc.mana < max) { const g = Math.min(max - cc.mana, 5); cc.mana += g; linhas.push(`${c.nome} recupera ${g} PM com o fôlego da luta.`); } }
+    else { cc.rodadasLuta = 0; if (!gasto && cc.mana < max) { const g = Math.min(max - cc.mana, Math.max(1, Math.round(max * 0.1))); cc.mana += g; linhas.push(`${c.nome} recupera ${g} PM.`); } } }
   setTimeout(async () => {
     try {
       const col = S.db.collection(`mesas/${S.mesaId}/msgs`); let t = Date.now();
@@ -3925,7 +3898,21 @@ function opcoesReserva({ npc, objetivo, conversa, inimigos, intento, turno, clim
   }
   return opcoes.slice(0, 3);
 }
-function mestreReserva() {
+/** Entrada do motor procedural a partir do estado da mesa. */
+function entradaProc(gatilho) {
+  const ult = [...S.msgs].reverse().find((x) => x.autor === 'jogador');
+  return { mesa: S.mesa, chars: Object.values(S.chars).filter((c) => S.mesa.jogadores?.[c.uid]), msgs: S.msgs, gatilho: gatilho || '', ultima: ult?.texto || '', mundo: S.mesa.mundo || 'reino', regioes: REGIOES, cenas: CENAS, agora: Date.now(), semente: S.mesaId || S.mesa.id || 'mesa' };
+}
+/** Mestre sem IA externa: motor procedural com NPCs com memória, humor e reação (publico/proc). */
+function mestreReserva(gatilho) {
+  try {
+    if (!globalThis.MestreProc?.responder) throw new Error('motor ausente');
+    const r = MestreProc.responder(entradaProc(gatilho));
+    if (r && r.narracao && !r.erroInterno) return r;
+    throw new Error(r?.erroInterno || 'resposta vazia');
+  } catch (e) { console.warn('[mestre] motor novo falhou, usando o antigo:', e); return mestreReservaAntigo(); }
+}
+function mestreReservaAntigo() {
   const ult = [...S.msgs].reverse().find((x) => x.autor === 'jogador');
   const mundo = mundoDe(S.mesa), chave = S.mesa.mundo || 'reino';
   const turnos = S.mesa.turnos || 0;
@@ -4026,6 +4013,7 @@ function escolherPericia() {
   el.onclick = (ev) => { const b = ev.target.closest('[data-pp]'); if (ev.target === el) { el.onclick = null; fecharModal(); return; } if (!b) return; S.pilula = b.dataset.pp === 'auto' ? null : { manual: true, pericia: b.dataset.pp }; el.onclick = null; fecharModal(); atualizarPilula(); };
 }
 // ---------- Eventos ----------
+preencherNarradores();
 $('#formMesa').addEventListener('submit', criarMesa);
 renderSementes(); $('#mNome').addEventListener('input', renderSementes);
 $('#formChar').addEventListener('submit', (e) => { e.preventDefault(); avancar(); });
@@ -4039,7 +4027,7 @@ document.addEventListener('click', (e) => {
   else if (b.dataset.vg) mudarVagas(b);
   else if (b.dataset.sl) acaoSalao(b);
   else if (b.dataset.lobby) abaLobby(b.dataset.lobby);
-  else if (b.dataset.modo) { S.modoFala = b.dataset.modo === 'falar'; renderModoFala(); $('#txt').focus(); }
+  else if (b.dataset.modo) { S.modoFala = b.dataset.modo === 'falar'; S.modoManual = true; renderModoFala(); $('#txt').focus(); }
   else if (b.dataset.mz) { const el = b.closest('.mapa-cx'), z = b.dataset.mz; if (z === 'g') abrirMapaGrande(); else if (z === '0') { const a = lugaresDoMapa(S.mesa).find((l) => l.aqui); mapaCentrar(el, a?.x ?? MAPA_W / 2, a?.y ?? MAPA_H / 2); if (a) mapaInfo(el, a.i); } else mapaZoom(el, z === '1' ? 1.5 : 1 / 1.5); }
   else if (b.dataset.ir) { const el = $('#painel .mapa-cx'), l = lugaresDoMapa(S.mesa)[Number(b.dataset.ir)]; if (el && l) { mapaCentrar(el, l.x, l.y, Math.max(MAPAS.p?.f || 0, 0.7)); mapaInfo(el, l.i); el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }
   else if (b.id === 'querJogar') { S.assistir = false; renderMesa(); }
@@ -4104,6 +4092,8 @@ document.addEventListener('click', (e) => {
   else if (b.dataset.hx) { const q = b.dataset.hx; C.extra[q] = Math.max(0, (C.extra[q] || 0) + Number(b.dataset.d)); renderCriar(); }
   else if (b.dataset.dado) rolarLivre(Number(b.dataset.dado)).catch(() => toast('Não foi possível rolar.'));
   else if (b.dataset.ouvir) { const m = S.msgs.find((x) => x.id === b.dataset.ouvir); if (m) falar(m, m.id, true); }
+  else if (b.dataset.tp) { const t = S.mesa?.teste, ch = t && S.chars[t.uid]; if (t) { const p = b.dataset.tp, per = p === '__contra' ? periciaAtaque('') : p; S.reacao = { desde: t.desde, chave: p, pericia: per, nome: OPC_REACAO.find((o) => o[0] === p)?.[1] || per }; renderTeste(); } }
+  else if (b.dataset.cb) acaoCombate(b.dataset.cb, b.dataset.alvo || '');
   else if (b.id === 'rolarTeste') rolarTeste();
   else if (b.id === 'sentar') { S.assistir = false; renderMesa(); }
   else if (b.id === 'virar') virarPagina(b);
@@ -4114,7 +4104,7 @@ document.addEventListener('click', (e) => {
 });
 $('#veu').addEventListener('click', () => abrirAba(null));
 { let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (S.visao === 'jogo' && S.mesa) { renderLog(); renderSug(); } }, 180); }); }   // a janela mudou de tamanho: o modo de leitura pode ter mudado
-$('#txt').addEventListener('input', () => { if (!S.pilula?.manual) S.pilula = null; atualizarPilula(); crescerTxt(); });
+$('#txt').addEventListener('input', () => { if (!S.pilula?.manual) S.pilula = null; const v = $('#txt').value; if (!v.trim()) S.modoManual = false; else if (!S.modoManual) { const f = detectarFala(v); if (f !== null && f !== modoFalaAtivo()) { S.modoFala = f; renderModoFala(); } } atualizarPilula(); crescerTxt(); });
 document.addEventListener('change', (e) => { if (e.target.id === 'tabPericia') { S.tabPericia = e.target.value; renderPainel(); } });
 $('#formCodigo').addEventListener('submit', (e) => { e.preventDefault(); entrarComCodigo($('#inCodigo').value); });
 // Arrastar o dado para rolar
@@ -4134,8 +4124,8 @@ $('#arqFoto').addEventListener('change', (e) => { carregarFoto(e.target.files?.[
 $('#rolo').addEventListener('click', (e) => { if ($('#rolo').dataset.modo === 'escolha') { if (e.target === $('#rolo') && ROLAGEM?.origem !== 'teste') { ROLAGEM = null; $('#rolo').hidden = true; } return; } $('#rolo').hidden = true; });
 document.addEventListener('change', (e) => { if (e.target.id === 'rolPericia' && ROLAGEM) { ROLAGEM.pericia = e.target.value; desenharRolagem(); } });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('#anterior').hidden = true; if (ROLAGEM?.origem !== 'teste') { ROLAGEM = null; $('#rolo').hidden = true; } if (!$('#modal').hidden) fecharModal(); else if (innerWidth <= 900) abrirAba(null); } });
-document.addEventListener('pointerdown', () => { if (SOM.fx || SOM.musica) somCtx(); }, { once: true });
-document.addEventListener('keydown', () => { if (SOM.fx || SOM.musica) somCtx(); }, { once: true });
+document.addEventListener('pointerdown', () => { if (SOM.fx || SOM.musica) { somCtx(); setTimeout(() => musicaCena(), 150); } }, { once: true });
+document.addEventListener('keydown', () => { if (SOM.fx || SOM.musica) { somCtx(); setTimeout(() => musicaCena(), 150); } }, { once: true });
 addEventListener('resize', () => { clearTimeout(renderGrupoCol.t); renderGrupoCol.t = setTimeout(renderGrupoCol, 200); });
 document.addEventListener('change', (e) => { if (e.target.id === 'autovoz') { S.auto = e.target.checked; ls.set('cr-autovoz', S.auto ? '1' : '0'); S.tts?.setEnabled?.(S.auto); } });
 $('#acao').addEventListener('submit', (e) => { e.preventDefault(); const t = $('#txt').value; if (!t.trim()) return; $('#txt').value = ''; $('#txt').style.height = ''; agir(t, false); });
@@ -4463,7 +4453,7 @@ function mapaHTML(m, k) {
   const ls = lugaresDoMapa(m);
   const trilha = ls.length > 1 ? `<path class="mapa-trilha" vector-effect="non-scaling-stroke" d="M${ls.map((l) => `${l.x.toFixed(0)} ${l.y.toFixed(0)}`).join(' L')}"/>` : '';
   const regs = Object.entries(REGIOES).map(([key, r]) => `<g class="mapa-reg${ls.some((l) => l.r === key) ? ' vista' : ''}" data-x="${r.rot[0] * MAPA_W / 100}" data-y="${r.rot[1] * MAPA_H / 100}"><text text-anchor="middle">${esc(r.nome.toUpperCase())}</text></g>`).join('');
-  const pinos = ls.map((l) => `<g class="pino${l.aqui ? ' aqui' : ''}" data-pino="${l.i}" data-x="${l.x.toFixed(1)}" data-y="${l.y.toFixed(1)}">${l.aqui ? '<circle class="onda" r="15"/><circle class="onda o2" r="15"/>' : ''}<circle class="base" r="${l.aqui ? 16 : 13}"/><g class="ico" transform="translate(-9.6 -9.6) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${ICO_LUGAR[l.cena] || ICO_LUGAR.estrada}</g><text class="nome" y="${l.aqui ? 33 : 28}" text-anchor="middle">${esc(l.nome.length > 22 ? l.nome.slice(0, 21) + '…' : l.nome)}</text></g>`).join('');
+  const pinos = ls.map((l) => { const nm = l.nome.length > 24 ? l.nome.slice(0, 23) + '…' : l.nome, w = Math.round(nm.length * 7.4 + 22); return `<g class="pino${l.aqui ? ' aqui' : ''}" data-pino="${l.i}" data-x="${l.x.toFixed(1)}" data-y="${l.y.toFixed(1)}">${l.aqui ? '<ellipse class="onda" rx="16" ry="7"/><ellipse class="onda o2" rx="16" ry="7"/>' : ''}<ellipse class="sombra" cx="0" cy="1" rx="9" ry="3.5"/><g class="salta"><path class="gota" d="M0 0C-5-11-19-17-19-31A19 19 0 1 1 19-31C19-17 5-11 0 0Z"/><circle class="miolo" cx="0" cy="-31" r="13"/><g class="ico" transform="translate(-10 -41) scale(.84)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${ICO_LUGAR[l.cena] || ICO_LUGAR.estrada}</g></g><rect class="rotulo" x="${-w / 2}" y="7" width="${w}" height="22" rx="11"/><text class="nome" y="22.5" text-anchor="middle">${esc(nm)}</text></g>`; }).join('');
   const sg = m.saga?.capitulo ? [`LIVRO ${ROMANO[(m.saga.livro || 1) - 1]}`, `CAP. ${m.saga.capitulo}`] : [String(ls.length), ls.length === 1 ? 'LUGAR' : 'LUGARES'];
   return `<div class="mapa-cx" data-mapa="${k}"><svg class="mapa-svg" role="img" aria-label="Mapa do reino com ${ls.length} ${ls.length === 1 ? 'lugar visitado' : 'lugares visitados'}"><g class="mapa-g"><rect width="${MAPA_W}" height="${MAPA_H}" fill="#3f7fb3"/><image href="${MAPA_IMG}" width="${MAPA_W}" height="${MAPA_H}" preserveAspectRatio="none"/><text class="mapa-faixa" x="620" y="75" text-anchor="middle">CRÔNICAS</text><text class="mapa-faixa" x="981" y="75" text-anchor="middle">DO REINO</text><text class="mapa-rolo" x="1424" y="832" text-anchor="middle">${esc(sg[0])}</text><text class="mapa-rolo" x="1424" y="855" text-anchor="middle">${esc(sg[1])}</text>${regs}${trilha}${pinos}</g></svg><div class="mapa-ctl"><button type="button" data-mz="1" aria-label="Aproximar">+</button><button type="button" data-mz="-1" aria-label="Afastar">−</button><button type="button" data-mz="0" aria-label="Centralizar onde vocês estão" title="Onde vocês estão">◎</button>${k === 'p' ? '<button type="button" data-mz="g" aria-label="Ampliar o mapa" title="Ampliar">⤢</button>' : ''}</div></div>`;
 }
@@ -4610,6 +4600,7 @@ function celebrar(titulo, sub) {
 const modoFalaAtivo = () => (S.modoFala ?? Boolean(S.mesa?.conversa));
 function renderModoFala() {
   const f = modoFalaAtivo(), m = S.mesa, t = $('#txt');
+  $('#modoFala').dataset.auto = S.modoManual ? '' : '1';
   document.querySelectorAll('#modoFala button').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.modo === 'falar') === f)));
   $('#acao').classList.toggle('falando', f);
   if (m?.iniciada && !t.disabled) t.placeholder = f ? (m.conversa ? `O que você diz a ${m.conversa}?` : 'O que seu personagem diz?') : 'O que seu personagem faz?';
@@ -4617,7 +4608,7 @@ function renderModoFala() {
 function crescerTxt() { const t = $('#txt'); t.style.height = 'auto'; t.style.height = Math.min(140, Math.max(48, t.scrollHeight)) + 'px'; }
 $('#log').addEventListener('click', (e) => { const r = e.target.closest('.m-mestre[data-rev]'); if (r && !e.target.closest('button')) { S.viva.set(r.dataset.rev, -1e7); renderLog(); } });
 
-window.__cr = { avatar, rodada, testeGrupo, notaDe, bonusPericia, chance, S, PONTE, MAPAS, SOM, TEMAS, somMontar, tocarPasso, efeito, hostsDaMesa, meuChar, lugaresDoMapa, mesaDe, souLiderDe };   // só para depuração e testes
+window.__cr = { avatar, rodada, testeGrupo, notaDe, bonusPericia, chance, S, PONTE, MAPAS, SOM, efeito, hostsDaMesa, meuChar, lugaresDoMapa, mesaDe, souLiderDe };   // só para depuração e testes
 // ---------- Início ----------
 mostrar('lobby');
 try { if (ls.get('cr-versao') !== String(VERSAO)) $('#btnNovidades').classList.add('nova'); } catch {}
