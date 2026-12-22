@@ -103,7 +103,7 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
     <div class="txt">
       <h1>Crônicas do Reino</h1>
       <p>Puxe uma cadeira. De 1 a 8 aventureiros, um Mestre que narra tudo, um dado de vinte faces e uma história que continua de onde vocês pararam.</p>
-      <button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 19.1</button>
+      <button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 19.2</button>
     </div>
   </div>
   <div class="lobby-abas" role="tablist" aria-label="Seções da taverna"><button type="button" role="tab" data-lobby="mesas" aria-selected="true">Mesas</button><button type="button" role="tab" data-lobby="novo" aria-selected="false">Sou convidado</button><button type="button" role="tab" data-lobby="abrir" aria-selected="false">Abrir mesa</button></div>
@@ -620,7 +620,8 @@ header.top .marca{font-family:var(--title);font-weight:700;font-size:1.15rem;col
 .inimigo{width:92px;border:3px solid var(--contorno);border-radius:16px;background:var(--panel);box-shadow:0 4px 0 #000a;overflow:hidden;text-align:center;animation:surge .5s cubic-bezier(.2,1.6,.4,1)}
 .inimigo svg{display:block;width:100%;height:62px}
 .inimigo b{display:block;font-family:var(--title);font-weight:700;font-size:.72rem;line-height:1.1;padding:.15rem .25rem 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.inimigo .mini-vida{margin:.2rem .35rem .3rem;height:9px}
+.inimigo .mini-vida{margin:.2rem .35rem .1rem;height:10px}
+.inimigo .pv-num{display:block;text-align:center;font-weight:800;font-size:.72rem;margin:0 0 .3rem;color:var(--soft)}
 .inimigo.chefe{width:116px;border-color:#8f2f2f}
 .inimigo.chefe svg{height:80px}
 @keyframes surge{from{transform:scale(.4) translateY(-20px);opacity:0}}
@@ -2285,7 +2286,7 @@ function renderMesa() {
   if (ini.length > 0 && S.lutaEm !== m.id) { S.lutaEm = m.id; if (S.msgs.length && Date.now() - S.loadT > 3000) efeito('combate'); } else if (!ini.length && S.lutaEm === m.id) S.lutaEm = null;
   $('#cena').classList.toggle('luta', ini.length > 0); renderBarraCombate();
   document.body.dataset.clima = m.clima || ''; $('#cena').innerHTML = cenaSVG(m.cena, 'm') + ambHTML(m) + '<div id="falando" aria-hidden="true"><span class="onda"><i></i><i></i><i></i><i></i><i></i></span><span>Narrando</span></div>' + `<div class="rotulo"><b></b><span></span></div><div class="hud" aria-label="Equipe">${hudHTML()}</div>` +
-    (ini.length ? `<span class="combate">${svgI(SLOTS.arma.d, 16)} Combate · rodada ${esc(Math.max(1, m.rodada || 1))}</span><div class="inimigos">${ini.map((e) => `<div class="inimigo ${e.tipo === 'chefe' ? 'chefe' : ''}" title="${esc(e.nome)}: ${esc(e.vida)}/${esc(e.vidaMax)}">${inimigoSVG(e)}<b>${esc(e.nome)}</b><em class="nt" title="Nota para acertar">${notaInimigo(e)}</em><div class="mini-vida"><i style="width:${Math.round((e.vida / e.vidaMax) * 100)}%"></i></div></div>`).join('')}</div>` : '');
+    (ini.length ? `<span class="combate">${svgI(SLOTS.arma.d, 16)} Combate · rodada ${esc(Math.max(1, m.rodada || 1))}</span><div class="inimigos">${ini.map((e) => `<div class="inimigo ${e.tipo === 'chefe' ? 'chefe' : ''}" title="${esc(e.nome)}: ${esc(e.vida)}/${esc(e.vidaMax)}">${inimigoSVG(e)}<b>${esc(e.nome)}</b><em class="nt" title="Nota para acertar">${notaInimigo(e)}</em><div class="mini-vida"><i style="width:${Math.round((e.vida / e.vidaMax) * 100)}%"></i></div><small class="pv-num">${esc(e.vida)}/${esc(e.vidaMax)} PV</small></div>`).join('')}</div>` : '');
   renderGrupoCol(); musicaCena(m.cena); verEntradas();
   const eu2 = meuChar(); const br = $('#btnRetrato'); br.hidden = !eu2; if (eu2) br.innerHTML = avatarDe(eu2, 36);
   $('#btnConvidar').hidden = false; $('#btnVoz').hidden = !S.tts; $('#btnPularVoz').hidden = !S.tts; $('#btnPararVoz').hidden = !S.tts; $('#btnVoz').textContent = S.auto ? '🔊' : '🔈'; atualizarPilula();
@@ -2753,7 +2754,7 @@ REGRAS DO JOGO
 - Itens, XP, moedas, dano, cura e missões só existem se você os colocar em "efeitos". Seja comedido.
 - Dê voz a NPCs em "falas" (fala direta). Ofereça 3 sugestões curtas, específicas e de perícias DIFERENTES entre si (fora de conversa, misture fala, ação física e astúcia). Cada sugestão tem "pericia" (uma de: Persuasão, Negociação, Intimidação, Enganação, Intuição, Briga, Armas leves, Armas pesadas, Pontaria, Defesa, Atletismo, Acrobacia, Resistência, Furtividade, Prestidigitação, Arrombamento, Percepção, Investigação, Conhecimento, Medicina, Sobrevivência, Lidar com animais, Tecnologia, Magia ofensiva, Cura mágica, Ilusão) e "dificuldade" com "nota" (veja NOTAS DO DADO; varie as dificuldades entre as 3 sugestões quando fizer sentido). Quem tem "sobrenatural": false não recebe sugestões de perícias arcanas.
 - A página dá o XP pelas rolagens. Use "efeitos.xp" (5 a 20) só para marcos da história, como concluir uma missão.
-- COMBATE: quando surgirem inimigos, crie-os em "efeitos.inimigos_novos" (nome curto e único, tipo fera|humanoide|monstro|espirito|chefe, vida de 4 a 30, chefe até 60, e "nota" de 4 a 19: o quanto é difícil acertá-lo; um capanga vale 6 a 9, um guerreiro treinado 10 a 12, um chefe 13 a 17). Todo ataque contra ele usa essa nota. A página guarda a vida deles e rola o dano: um ataque com sucesso fere o inimigo citado na ação, e uma falha em combate faz o jogador levar um golpe. Ofereça sugestões de ataque que citem o nome do inimigo. Inimigos atacam pedindo testes de defesa com "dano_se_falhar". Use "efeitos.dano_inimigo" só para dano que não venha de um teste (armadilha, aliado). Se um inimigo fugir ou se render, coloque o nome em "efeitos.inimigos_saem". Não declare um inimigo morto: a página avisa quando a vida dele chega a 0.
+- COMBATE: quando surgirem inimigos, crie-os em "efeitos.inimigos_novos" (nome curto e único, tipo animal|fera|humanoide|monstro|espirito|chefe; "animal" é bicho comum não hostil, "humanoide" é gente comum, "fera", "monstro" e "espirito" são criaturas perigosas e "chefe" é o grande adversário. Pode omitir "vida": a página define pela categoria e pelo nível do grupo (no nível 1: animal 1 a 5, humanoide 1 a 10, criaturas 11 a 20, chefe 40 a 100). Informe "nota" de 4 a 19: o quanto é difícil acertá-lo; um capanga vale 6 a 9, um guerreiro treinado 10 a 12, um chefe 13 a 17). Todo ataque contra ele usa essa nota. A página guarda a vida deles e rola o dano: um ataque com sucesso fere o inimigo citado na ação, e uma falha em combate faz o jogador levar um golpe. Ofereça sugestões de ataque que citem o nome do inimigo. Inimigos atacam pedindo testes de defesa com "dano_se_falhar". Use "efeitos.dano_inimigo" só para dano que não venha de um teste (armadilha, aliado). Se um inimigo fugir ou se render, coloque o nome em "efeitos.inimigos_saem". Não declare um inimigo morto: a página avisa quando a vida dele chega a 0.
 - NPCs: em cada fala informe a "especie" (humano, raposa, lobo, urso, coruja, gato, texugo, cervo, coelho, rato, corvo, dragao). Use sempre o mesmo nome para o mesmo NPC. Quando os jogadores melhorarem ou piorarem a relação com alguém, use "efeitos.relacao" com delta 1 ou -1 (a relação vai de -3 a 3). Faça os NPCs reagirem de acordo com a relação.
 - ITENS: em "itens_ganhos" diga o "tipo" do item: arma, armadura, amuleto, consumivel ou outro. Seja comedido com equipamentos bons.
 - MANA (PM): magias e manobras especiais gastam Mana; a página desconta. Em sugestões de magia ou manobra você pode informar "custoMana" (0 a 8). Use "efeitos.mana" (qtd de -10 a 10) para fontes de Mana da história.
@@ -2901,11 +2902,12 @@ async function aplicarEfeitos(ef, extrasXp, extrasConq) {
   for (const e of (Array.isArray(ef.inimigos_novos) ? ef.inimigos_novos : []).slice(0, 4)) {
     const nome = txt(e?.nome, 30); if (!nome || ini.length >= 6 || ini.some((x) => x.nome.toLowerCase() === nome.toLowerCase())) continue;
     const tipo = TIPOS_INIMIGO.includes(e.tipo) ? e.tipo : 'monstro';
-    const v = clamp(e.vida, 4, tipo === 'chefe' ? 60 : 30) || 8;
+    const v = vidaInimigo(tipo, e.vida);
     ini.push({ nome, tipo, vida: v, vidaMax: v, nota: notaInimigo({ nota: e.nota, tipo }) }); linhas.push({ texto: `${nome} entra no combate!`, golpe: true });
   }
   for (const d of (Array.isArray(ef.dano_inimigo) ? ef.dano_inimigo : []).slice(0, 3)) { const e = ini.find((x) => x.nome.toLowerCase() === String(d?.nome || '').toLowerCase()); const rr = rolarExpr(d?.dados); if (!e || !rr) continue; e.vida = Math.max(0, e.vida - rr.total); linhas.push(`${e.nome} sofre ${rr.total} de dano${e.vida ? '' : ' e cai'}.`); }
   for (const n of (Array.isArray(ef.inimigos_saem) ? ef.inimigos_saem : []).slice(0, 6)) { const i = ini.findIndex((x) => x.nome.toLowerCase() === String(n).toLowerCase()); if (i >= 0) { linhas.push(`${ini[i].nome} sai do combate.`); ini.splice(i, 1); } }
+  const caidos = ini.filter((e) => e.vida <= 0).map((e) => e.nome);
   ini = ini.filter((e) => e.vida > 0);
   if (JSON.stringify(ini) !== antesIni) mesa.inimigos = ini;
   mesa.rodada = ini.length ? (S.mesa.rodada || 0) + 1 : 0;
@@ -2930,6 +2932,7 @@ async function aplicarEfeitos(ef, extrasXp, extrasConq) {
     if (n.relacao !== antes) linhas.push(`${n.nome}: ${RELACOES[String(n.relacao)][0]}.`);
     if (n.relacao === 3 && antes < 3) for (const id of Object.keys(S.mesa.jogadores || {})) (extrasConq ||= []).push({ uid: id, id: 'amigo_leal' });
   }
+  for (const nm of caidos) { const k = chaveNpc(nm); if (k && npcs[k] && !npcs[k].morto) npcs[k] = { ...npcs[k], morto: true, relacao: -3 }; }
   mesa.npcs = npcs;
   // Mortes e reputação: matar alguém pesa. O povo da região passa a ver o grupo de outro jeito.
   { const rep = { ...(S.mesa.reputacao || {}) }; let mexeu = false;
@@ -3204,13 +3207,20 @@ function conquistasAuto(c, linhas) {
 }
 
 // ----- Inimigos (combate visual) -----
-const TIPOS_INIMIGO = ['fera', 'humanoide', 'monstro', 'espirito', 'chefe'];
+const TIPOS_INIMIGO = ['animal', 'fera', 'humanoide', 'monstro', 'espirito', 'chefe'];
+// Vida dos adversários: [mínimo, máximo, base, passo por nível] no nível 1; a faixa cresce junto com o nível médio do grupo.
+const VIDA_CAT = { animal: [1, 5, 3, 0.45], comum: [1, 10, 6, 0.8], monstro: [11, 20, 16, 1.3], chefe: [40, 100, 70, 5] };
+const CAT_TIPO = { animal: 'animal', humanoide: 'comum', fera: 'monstro', monstro: 'monstro', espirito: 'monstro', chefe: 'chefe' };
+function faixaVida(tipo, nivel = 1) { const [mn, mx, b, p] = VIDA_CAT[CAT_TIPO[tipo] || 'monstro']; const k = (b + p * (Math.max(1, nivel) - 1)) / b; return [Math.max(1, Math.round(mn * k)), Math.max(1, Math.round(mx * k)), Math.round(b * k)]; }
+function nivelDoGrupo() { const cs = Object.values(S.chars || {}).filter((c) => !S.mesa?.jogadores || S.mesa.jogadores[c.uid]); return Math.max(1, Math.round(cs.reduce((x, c) => x + (c.nivel || 1), 0) / Math.max(1, cs.length))); }
+/** Vida de quem entra em combate: respeita o valor pedido pelo Mestre quando ele cabe na faixa da categoria; senão sorteia perto da base. */
+function vidaInimigo(tipo, pedida) { const [lo, hi, base] = faixaVida(tipo, nivelDoGrupo()); const v = Math.round(Number(pedida)); if (Number.isFinite(v) && v >= lo && v <= hi) return v; return Math.max(lo, Math.min(hi, Math.round(base * (0.75 + Math.random() * 0.5)))); }
 function inimigoSVG(e, s = 64) {
   const cor = pickH(['#6b8f3a', '#8a5a3b', '#5a6b8f', '#8f3a5a', '#4f7f7a', '#9a7a2a'], e.nome);
   const OL = 'stroke="#2b1d14" stroke-width="3" stroke-linejoin="round"';
   const olhos = (y = 46, c = '#ffe14d') => `<g ${OL}><ellipse cx="40" cy="${y}" rx="6" ry="5" fill="${c}"/><ellipse cx="60" cy="${y}" rx="6" ry="5" fill="${c}"/></g><circle cx="41" cy="${y + 1}" r="2.4" fill="#1b120c"/><circle cx="61" cy="${y + 1}" r="2.4" fill="#1b120c"/>`;
   let corpo;
-  switch (e.tipo) {
+  switch (e.tipo === 'animal' ? 'fera' : e.tipo) {
     case 'fera': corpo = `<g ${OL}><path d="M24 30L32 8L44 26Z M76 30L68 8L56 26Z" fill="${cor}"/><ellipse cx="50" cy="50" rx="30" ry="27" fill="${cor}"/><path d="M36 58Q50 86 64 58Q58 66 50 66Q42 66 36 58Z" fill="${escurece(cor, 1.3)}"/></g>${olhos()}<g ${OL}><ellipse cx="50" cy="60" rx="5" ry="3.6" fill="#1b120c"/></g><path d="M44 69l3 6 3-6 3 6 3-6" stroke="#2b1d14" stroke-width="2" fill="#fff"/>`; break;
     case 'humanoide': corpo = `<g ${OL}><path d="M18 100Q20 72 50 70Q80 72 82 100Z" fill="${escurece(cor, .8)}"/><ellipse cx="50" cy="48" rx="20" ry="23" fill="#c9a37a"/><path d="M28 46Q28 18 50 17Q72 18 72 46L72 40Q50 32 28 40Z" fill="#7a7f87"/><path d="M30 44h40v6H30z" fill="#5a6169"/></g>${olhos(54, '#fff')}<path d="M42 64Q50 60 58 64" stroke="#2b1d14" stroke-width="2.5" fill="none"/>`; break;
     case 'espirito': corpo = `<g ${OL}><path d="M22 92V46Q22 16 50 16Q78 16 78 46V92L70 84L62 92L54 84L46 92L38 84L30 92Z" fill="#dff4ff" opacity=".92"/></g><g ${OL}><ellipse cx="40" cy="48" rx="6" ry="8" fill="#1b2a3a"/><ellipse cx="60" cy="48" rx="6" ry="8" fill="#1b2a3a"/></g><ellipse cx="50" cy="68" rx="6" ry="8" fill="#1b2a3a"/>`; break;
@@ -3380,8 +3390,11 @@ function abrirAjustes() {
   };
 }
 // ---------- Notas de atualização ----------
-const VERSAO = 19.1;
+const VERSAO = 19.2;
 const NOVIDADES = [
+  { v: 19.2, data: '22/12/2026', titulo: 'Vida dos adversários e roupa no lugar',
+    novo: ['Todo adversário em combate mostra a barra de vida com os pontos.', 'Vida por categoria e por nível do grupo: animais 1 a 5, gente comum 1 a 10, monstros 11 a 20 e chefes 40 a 100 no nível 1.'],
+    corrigido: ['Quem é derrotado em combate passa a aparecer como morto na lista de conhecidos.', 'A roupa agora sempre cobre o pescoço.', 'Meio-orcs: orelha e presas redesenhadas.'] },
   { v: 19.1, data: '22/12/2026', titulo: 'Retrato no lugar certo',
     novo: [],
     corrigido: ['Maquiagem, faixa nos olhos, marcas, barbas, bigodes, acessórios de rosto e traços de raça agora ficam na posição certa do rosto.'] },
@@ -3778,6 +3791,7 @@ async function executarRolagem() {
     linhas.push({ texto: `${c.nome} acerta ${alvo.nome}: ${dano} de dano${ajuda ? ` (com ajuda de ${ajuda} ${ajuda === 1 ? 'companheiro' : 'companheiros'})` : ''}${alvo.vida ? ` (restam ${alvo.vida})` : '. Derrotado!'}`, golpe: true });
     if (!alvo.vida) { cc.mortos = (cc.mortos || 0) + 1; conquistasAuto(cc, linhas); }
     mesaUpd = { inimigos: ini.filter((e) => e.vida > 0) };
+    if (!alvo.vida) { const k = chaveNpc(alvo.nome), np = S.mesa.npcs || {}; if (k && np[k] && !np[k].morto) mesaUpd.npcs = { ...np, [k]: { ...np[k], morto: true, relacao: -3 } }; }
     if (!mesaUpd.inimigos.length) { mesaUpd.rodada = 0; vitoria = Math.min(60, ini.reduce((s2, e) => s2 + Math.ceil(e.vidaMax / 2), 0)); linhas.push({ texto: `Vitória! Todos os inimigos foram derrotados (+${vitoria} XP para o grupo).`, golpe: true }); }
   }
   const danoFalha = a.dano_se_falhar || (vivos.length && !ok && HAB[a.pericia] !== 'social' ? (vivos.some((e) => e.tipo === 'chefe') ? '1d6' : '1d4') : null);

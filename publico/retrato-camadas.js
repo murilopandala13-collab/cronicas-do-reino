@@ -124,7 +124,7 @@ const TIPO_ORELHA = { raposa: 'ponta', lobo: 'ponta', gato: 'ponta', tigre: 'pon
 const BIGODES_FERA = `<path d="M62 60l10-2.4M62 62.4l10 .6M40 61l-9-1.6M40 63.4l-9 1.4" ${TRACO('#000', .7)}/>`;
 const RACA_FRENTE = {
   elfo: (p) => OR(`<path d="M26.4 48.4Q14 41 7 29Q10.6 47 17.6 60Q23 64.4 27 60Z" fill="${p}" ${OL}/><path d="M24 51Q17 46.4 12.6 39.6" ${TRACO(esc(p, .35), .9)}/>`),
-  meioorc: (p) => OR(`<path d="M26.4 49Q17.4 44 12.6 37Q15.6 50 19 59.6Q23 63 27 60Z" fill="${p}" ${OL}/>`) + FX(`<path d="M42.6 67.6L44.4 60.4L46.8 67.6ZM54 67.6L55.8 60.4L58 67.6Z" fill="#fffbe9" ${FINO}/>`, -1) + FX(`<path d="M31 39.6Q37 36.4 43.6 39.6M54.6 39.6Q60 37 65.6 39.2" ${TRACO(esc(p, .5), 1.5)}/>`),
+  meioorc: (p) => `<path d="M35 50Q25 46 16.5 39Q19 52 26.5 62Q31 65.5 35.5 61Z" fill="${p}" ${OL}/><path d="M31.5 53Q25.5 50 21.5 45.5" ${TRACO(esc(p, .4), .9)}/><path d="M52.2 66.2L53.6 60.6L55.2 66.2ZM60.8 66.2L62.2 61L63.7 66.2Z" fill="#fffbe9" ${FINO}/>`,
   pequenino: (p) => OR(`<path d="M25.6 49.4Q19 45.4 16.6 40.6Q18 50.4 20 56.6Z" fill="${p}" ${OL}/>`),
   anao: () => '',
   humano: () => '',
@@ -157,8 +157,8 @@ function camadas(o, cores, raca, especie) {
   for (const k of lista(o.maq)) if (MAQ[k]) frente += FX(MAQ[k](mq));
   if (RACA_FRENTE[raca]) frente += RACA_FRENTE[raca](pele, especie, cab);
   if (BARBAS[o.barba]) frente += BARBAS[o.barba](cab);
-  frente += (ROUPAS[o.roupa] || ROUPAS.tunica)(roupa, pele);
-  if (PESCOCO[o.pescoco]) frente += PESCOCO[o.pescoco](ac);
+  // A roupa sobe e alarga para sempre cobrir a base do pescoço, em qualquer formato de rosto.
+  frente += `<g transform="translate(50 101) scale(1.14 1.3) translate(-50 -101)">${(ROUPAS[o.roupa] || ROUPAS.tunica)(roupa, pele)}${PESCOCO[o.pescoco] ? PESCOCO[o.pescoco](ac) : ""}</g>`;
   if (FACE[o.face]) frente += FACE[o.face](ac);
   if (CABECA[o.cabeca]) frente += CABECA[o.cabeca](o.cabeca === 'faixa' || o.cabeca === 'bandana' || o.cabeca === 'laco' || o.cabeca === 'pena' || o.cabeca === 'flores' || o.cabeca === 'mago' || o.cabeca === 'aventureiro' ? hex(cores.acess, '#b3412f') : ac);
   return { fundo, frente, escala: ESCALA[raca] || '' };
