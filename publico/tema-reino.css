@@ -185,3 +185,26 @@ body[data-clima="tristeza"] .cena::after{inset:-24px -12px 0 0!important;will-ch
 #log{contain:layout paint}
 .mesas .mesa{content-visibility:auto;contain-intrinsic-size:auto 220px}
 @media (prefers-reduced-motion:reduce){.cena::before,.cena::after,body[data-clima] .cena{animation:none!important}}
+
+/* ===== Atualização 19.4: celular. A barra do topo não pode alargar a página, e os efeitos pesados ficam de fora. ===== */
+html{-webkit-text-size-adjust:100%}
+@media (max-width:700px){
+  header.top{gap:.3rem;padding:.45rem .5rem;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;max-width:100vw}
+  header.top::-webkit-scrollbar{display:none}
+  header.top > *{flex:none}
+  header.top .marca{flex:1 1 auto}
+  header.top .voltar:not([hidden]){margin-right:auto;font-size:1.6rem;padding:0 .5rem}
+  header.top .voltar:not([hidden]) ~ .marca,header.top .voltar:not([hidden]) ~ #sairConta,header.top .voltar:not([hidden]) ~ #instalar,header.top .voltar:not([hidden]) ~ #btnConvidar{display:none!important}
+  .topo-btn{min-width:34px;height:34px}
+  .topo-retrato{width:34px;height:34px}
+  #instalar{padding:.3rem .55rem;font-size:.8rem;white-space:nowrap}
+  #modal .cx{max-width:calc(100vw - 20px);max-height:calc(100dvh - 24px);overflow:auto}
+  #avisos,#pedidos{max-width:calc(100vw - 16px)}
+  body{overscroll-behavior-y:none}
+  /* leve: sem partículas, nuvens, tremor nem desfoque em tela pequena */
+  .cena::before,.cena::after,body[data-clima] .cena,body[data-clima] #jogo{animation:none!important}
+  *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  .msg,.m-dado,.m-sis{animation-duration:.15s!important}
+  .mesa,.caixa,.cx,.bloco{box-shadow:0 2px 8px #0005!important}
+}
+@media (pointer:coarse){button,.btn,select{touch-action:manipulation}}

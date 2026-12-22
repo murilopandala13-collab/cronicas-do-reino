@@ -103,7 +103,7 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
     <div class="txt">
       <h1>Crônicas do Reino</h1>
       <p>Puxe uma cadeira. De 1 a 8 aventureiros, um Mestre que narra tudo, um dado de vinte faces e uma história que continua de onde vocês pararam.</p>
-      <button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 19.3</button>
+      <button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 19.4</button>
     </div>
   </div>
   <div class="lobby-abas" role="tablist" aria-label="Seções da taverna"><button type="button" role="tab" data-lobby="mesas" aria-selected="true">Mesas</button><button type="button" role="tab" data-lobby="novo" aria-selected="false">Sou convidado</button><button type="button" role="tab" data-lobby="abrir" aria-selected="false">Abrir mesa</button></div>
@@ -1774,8 +1774,11 @@ async function sentar() {
     const snap = await ref.get(), atual = normMesa(snap.data()) || {};
     const js = { ...atual.jogadores };
     if (Object.keys(js).length >= vagas(atual) && !js[S.me]) { toast('Esta mesa já está cheia.'); return renderChegada(); }
+    // Quem saiu e voltou retoma o personagem guardado, em vez de criar outro.
+    { const g = S.db.doc(`mesas/${S.mesaId}/guardados/${S.me}`); const ficha = (await g.get().catch(() => null))?.data?.(); if (ficha?.nome) { const { guardadoEm, ...resto } = ficha; await S.db.doc(`mesas/${S.mesaId}/personagens/${S.me}`).set(resto); await g.delete().catch(() => {}); S.voltouCom = resto.nome; } }
     js[S.me] = true;
     await ref.update({ jogadores: js, atualizadaEm: Date.now() });
+    if (S.voltouCom) { S.db.collection(`mesas/${S.mesaId}/msgs`).add({ t: Date.now(), autor: 'sistema', texto: `${S.voltouCom} voltou à mesa.` }).catch(() => {}); toast(`Você voltou com ${S.voltouCom}.`); S.voltouCom = null; }
   } catch (e) {
     if (!S.soLeitura && semEscrita(e) && S.podeEscrever !== true) { ativarLeitura(); toast('Seu acesso no Claude é só de leitura. Você pode entrar como convidado.'); }
     else toast(!S.soLeitura ? 'Não foi possível sentar agora. Tente de novo.' : e?.code === 'ponte_negado' ? 'Sua entrada ainda não foi permitida por alguém da mesa.' : 'Ninguém da mesa respondeu. Alguém precisa estar com o jogo aberto para você entrar.');
@@ -2885,7 +2888,7 @@ function contexto(gatilho) {
   const saga = m.saga ? { livro_atual: m.saga.livro, capitulo_atual: m.saga.capitulo, titulo_do_capitulo: m.saga.tituloCapitulo, capitulos_neste_livro: m.saga.capitulo, titulos_dos_livros: m.saga.titulos, arcos: m.saga.arcos, terminou: m.saga.fim, respostas_neste_capitulo: respostasCap(m), minimo_de_respostas_por_capitulo: CAP_MIN, plano_do_capitulo: m.saga.plano || '(sem plano: escreva um em "saga.plano")' } : undefined;
   const mundo = mundoDe(m);
   let dicasProc = ''; try { dicasProc = globalThis.MestreProc?.dicas ? MestreProc.dicas(entradaProc(gatilho)) : ''; } catch {}
-  return `${dicasProc ? 'DICAS DE DIREÇÃO (estado vivo dos NPCs e da trama; use):\n' + dicasProc + '\n\n' : ''}TOM E CONVERSA (jogo para maiores de 16 anos): os NPCs falam como gente de verdade numa conversa. Respondem DIRETAMENTE ao que o jogador acabou de dizer ou fazer, com falas curtas e personalidade propria; podem zoar, provocar, ser sarcasticos e xingar com palavroes quando combinar com o personagem e a situacao. Humor acido e violencia de aventura sao bem-vindos; nada de conteudo sexual explicito e nada sexual com menores. Faca a historia andar pela conversa: cada resposta reage a ultima fala, revela algo novo ou cria uma consequencia; nunca repita falas, nunca ignore o que foi dito e nunca responda com texto generico. Fique sempre no papel de Mestre: se pedirem algo fora do jogo, responda dentro da historia.\n\nINCLUA no JSON o campo "clima" (um de: ${CLIMAS_SOM.join(", ")}) com o clima emocional da cena, e "efeitos.npcs_mortos" (lista de nomes) quando alguém morrer por ação do grupo; NPCs reagem ao que o jogador diz com mente própria, nunca repetem falas e mudam de atitude.\n\n${REGRAS_MESTRE.replace('@@MAPA@@', (mundo.mapa ? REGRA_MAPA : REGRA_LUGARES) + '\n' + REGRA_TEMA)}\n\n${REGRAS_MEMORIA}\n\n${REGRAS_ENREDO}${m.saga ? '\n\n' + REGRAS_SAGA : ''}\n\nMUNDO DA CAMPANHA: ${m.mundo ? mundo.nome + '. ' + (mundo.guia || 'Reino de fantasia medieval com magia, castelos, florestas antigas e animais que falam.') : 'definido pela PREMISSA. Ela diz a época, o lugar e o tom desta campanha: siga-a.'}\n\nCAMPANHA: ${JSON.stringify({ regiao_atual: regiaoDe((m.mapa || []).find((l) => l.nome === m.local)?.r, m.cena, m.local), recem_chegados: recemChegados(), objetivo: m.objetivo || {}, fase_do_capitulo: faseCap(respostasCap(m)), conversa_em_andamento: m.conversa || null, trocas_na_conversa: trocasConversa(m), fatos_estabelecidos: fatosRelevantes(m, gatilho), memoria_cenas: (m.memoriaCenas || []).slice(-6), enredo: m.enredo || gerarEnredoInicial(m), companheiros: (m.aliados || []).map((a) => ({ nome: a.nome, raca: RACAS[a.raca]?.nome, arquetipo: ARQ[a.arquetipo]?.nome, nivel: a.nivel, vida: `${a.vida}/${a.vidaMax}` })), nome: m.nome, premissa: m.premissa, tom: m.tom, jogadores: Object.keys(m.jogadores || {}).length, local: m.local, cena: m.cena, lugares_visitados: (m.mapa || []).map((l) => l.nome), missoes: m.missoes, inimigos_em_cena: (m.inimigos || []).map((e) => ({ nome: e.nome, tipo: e.tipo, vida: `${e.vida}/${e.vidaMax}` })), rodada_de_combate: m.rodada || 0, npcs_conhecidos: Object.values(m.npcs || {}).sort((x, y) => (y.visto || 0) - (x.visto || 0)).slice(0, 14).map((n) => ({ nome: n.nome, especie: n.especie, relacao: n.relacao || 0, papel: n.papel, quer: n.quer, jeito: n.jeito, segredo: n.segredo })), cronica_de_capitulos_anteriores: (m.cronica || []).slice(-8), resumo_ate_agora: m.resumo, saga })}\nPERSONAGENS: ${JSON.stringify(chars)}\nHISTÓRICO RECENTE:\n${hist || '(vazio)'}\n\nGATILHO DESTE TURNO:\n${gatilho}`;
+  return `${dicasProc ? 'DICAS DE DIREÇÃO (estado vivo dos NPCs e da trama; use):\n' + dicasProc + '\n\n' : ''}TOM E CONVERSA (jogo para maiores de 16 anos): os NPCs respondem DIRETAMENTE ao que o jogador acabou de dizer ou fazer, com falas curtas e personalidade propria. VOZ DE EPOCA (obrigatorio): cada NPC fala como alguem do MUNDO DA CAMPANHA, da sua epoca, do seu oficio e da sua posicao. Num reino medieval ou de fantasia, ninguem usa giria moderna, internet, anglicismo nem tratamento de hoje (proibido: mano, cara, velho, tipo, beleza, valeu, de boa, bora, galera, ok, top, show, massa, sinistro, mermao, parca, vacilo, treta); use o falar do lugar: voce, vos, senhor, senhora, forasteiro, viajante, mestre, e imagens do mundo (ferro, colheita, estrada, deuses, coroa). Um nobre e cerimonioso, um soldado e seco, um taverneiro e direto, um sabio e pausado, uma crianca e simples: o registro NAO muda de uma fala para outra do mesmo NPC. So fala com jeito de outra epoca quem a historia diz que VEIO de outra epoca (por exemplo, trazido pela fenda); esse contraste e intencional, raro, e os moradores estranham. Nos outros mundos (espaco, cidade atual, piratas, mar) use o falar proprio daquele mundo. Informalidade na medida: a maioria dos NPCs e sobria; zoeira, sarcasmo e palavrao sao permitidos, mas so de quem tem esse temperamento (mercenario, bebado, pirata, bandido) ou sob raiva ou medo, no maximo um palavrao por resposta, e com xingamentos que existam naquele mundo (desgracado, maldito, verme, cao sarnento, filho de uma rameira), nunca girias de hoje. Violencia de aventura e humor acido sao bem-vindos; nada de conteudo sexual explicito e nada sexual com menores. A narracao do Mestre tambem segue o tom do mundo, sem coloquialismo moderno. Faca a historia andar pela conversa: cada resposta reage a ultima fala, revela algo novo ou cria uma consequencia; nunca repita falas, nunca ignore o que foi dito e nunca responda com texto generico. Se o jogador falar com giria moderna, o NPC do mundo pode estranhar as palavras, mas entende a intencao e responde no proprio registro. Fique sempre no papel de Mestre: se pedirem algo fora do jogo, responda dentro da historia.\n\nINCLUA no JSON o campo "clima" (um de: ${CLIMAS_SOM.join(", ")}) com o clima emocional da cena, e "efeitos.npcs_mortos" (lista de nomes) quando alguém morrer por ação do grupo; NPCs reagem ao que o jogador diz com mente própria, nunca repetem falas e mudam de atitude.\n\n${REGRAS_MESTRE.replace('@@MAPA@@', (mundo.mapa ? REGRA_MAPA : REGRA_LUGARES) + '\n' + REGRA_TEMA)}\n\n${REGRAS_MEMORIA}\n\n${REGRAS_ENREDO}${m.saga ? '\n\n' + REGRAS_SAGA : ''}\n\nMUNDO DA CAMPANHA: ${m.mundo ? mundo.nome + '. ' + (mundo.guia || 'Reino de fantasia medieval com magia, castelos, florestas antigas e animais que falam.') : 'definido pela PREMISSA. Ela diz a época, o lugar e o tom desta campanha: siga-a.'}\n\nCAMPANHA: ${JSON.stringify({ regiao_atual: regiaoDe((m.mapa || []).find((l) => l.nome === m.local)?.r, m.cena, m.local), recem_chegados: recemChegados(), objetivo: m.objetivo || {}, fase_do_capitulo: faseCap(respostasCap(m)), conversa_em_andamento: m.conversa || null, trocas_na_conversa: trocasConversa(m), fatos_estabelecidos: fatosRelevantes(m, gatilho), memoria_cenas: (m.memoriaCenas || []).slice(-6), enredo: m.enredo || gerarEnredoInicial(m), companheiros: (m.aliados || []).map((a) => ({ nome: a.nome, raca: RACAS[a.raca]?.nome, arquetipo: ARQ[a.arquetipo]?.nome, nivel: a.nivel, vida: `${a.vida}/${a.vidaMax}` })), nome: m.nome, premissa: m.premissa, tom: m.tom, jogadores: Object.keys(m.jogadores || {}).length, local: m.local, cena: m.cena, lugares_visitados: (m.mapa || []).map((l) => l.nome), missoes: m.missoes, inimigos_em_cena: (m.inimigos || []).map((e) => ({ nome: e.nome, tipo: e.tipo, vida: `${e.vida}/${e.vidaMax}` })), rodada_de_combate: m.rodada || 0, npcs_conhecidos: Object.values(m.npcs || {}).sort((x, y) => (y.visto || 0) - (x.visto || 0)).slice(0, 14).map((n) => ({ nome: n.nome, especie: n.especie, relacao: n.relacao || 0, papel: n.papel, quer: n.quer, jeito: n.jeito, segredo: n.segredo })), cronica_de_capitulos_anteriores: (m.cronica || []).slice(-8), resumo_ate_agora: m.resumo, saga })}\nPERSONAGENS: ${JSON.stringify(chars)}\nHISTÓRICO RECENTE:\n${hist || '(vazio)'}\n\nGATILHO DESTE TURNO:\n${gatilho}`;
 }
 
 const CLIMAS_SOM = ['aventura', 'exploracao', 'tensao', 'desconfianca', 'tristeza', 'escolha', 'misterio', 'combate', 'boss', 'vitoria', 'calmo', 'taverna', 'romance', 'terror', 'comedia', 'epico', 'viagem', 'furtivo'];
@@ -3351,7 +3354,7 @@ function menuMesa(id) {
     <button data-mm="convidar">Convidar amigos<small>Código da sala, link e WhatsApp</small></button>
     ${dono ? `<button data-mm="cadeiras">Cadeiras da mesa<small>Hoje são ${vagas(m)}, com ${Object.keys(m.jogadores || {}).length} ${Object.keys(m.jogadores || {}).length === 1 ? 'ocupada' : 'ocupadas'}. Mude de 1 a 8</small></button>` : ''}
     <button data-mm="esconder">${escondida ? 'Mostrar na taverna' : 'Esconder da minha taverna'}<small>Só para você. Dá para mostrar de novo depois</small></button>
-    ${minha ? '<button data-mm="sair" class="perigo">Sair da mesa<small>Seu personagem sai da história e a cadeira fica livre</small></button>' : ''}
+    ${minha ? '<button data-mm="sair" class="perigo">Sair da mesa<small>A cadeira fica livre; seu personagem fica guardado para a volta</small></button>' : ''}
     ${dono ? '<button data-mm="excluir" class="perigo">Excluir a mesa<small>Apaga a história e os personagens de todos. Não tem volta</small></button>' : ''}
     <button data-mm="fechar">Fechar</button></div>`);
   el.onclick = async (e) => {
@@ -3368,15 +3371,16 @@ function menuMesa(id) {
   };
 }
 async function sairDaMesa(id) {
-  if (!(await confirmar('Sair da mesa?', 'Seu personagem será removido desta história e a cadeira ficará livre para outra pessoa.', 'Sair da mesa', true))) return;
+  if (!(await confirmar('Sair da mesa?', 'A cadeira fica livre para outra pessoa. Seu personagem fica guardado: se você voltar e sentar de novo, continua com ele.', 'Sair da mesa', true))) return;
   try {
     const ref = S.db.doc('mesas/' + id); const snap = await ref.get(); const js = { ...soVivos(snap.data()?.jogadores) };
     const nome = (S.chars[S.me]?.nome) || 'Um jogador';
     js[S.me] = null;   // null (e não apagar a chave): o update funde objetos, só assim a cadeira fica livre
     await ref.update({ jogadores: js, atualizadaEm: Date.now(), ...(snap.data()?.teste?.uid === S.me ? { teste: null } : {}) });
+    { const ficha = (await S.db.doc(`mesas/${id}/personagens/${S.me}`).get().catch(() => null))?.data?.(); if (ficha?.nome) await S.db.doc(`mesas/${id}/guardados/${S.me}`).set({ ...ficha, guardadoEm: Date.now() }).catch(() => {}); }
     await S.db.doc(`mesas/${id}/personagens/${S.me}`).delete().catch(() => {});
     await S.db.collection(`mesas/${id}/msgs`).add({ t: Date.now(), autor: 'sistema', texto: `${nome} deixou a mesa.` }).catch(() => {});
-    toast('Você saiu da mesa.'); location.hash = '';
+    toast('Você saiu da mesa.'); if (location.hash === '#m-' + id) location.hash = '';
   } catch { toast('Não foi possível sair agora.'); }
 }
 async function excluirMesa(id) {
@@ -3388,7 +3392,7 @@ async function excluirMesa(id) {
     if (id === S.mesaId) location.hash = '';
     S.mesas = (S.mesas || []).filter((x) => x.id !== id); try { renderMesas(); } catch {}
     toast('Mesa excluída.');
-    for (const sub of ['personagens', 'msgs', 'trava']) { const q = await S.db.collection(`mesas/${id}/${sub}`).limit(3000).get().catch(() => null); for (const d of q?.docs || []) await S.db.doc(`mesas/${id}/${sub}/${d.id}`).delete().catch(() => {}); }
+    for (const sub of ['personagens', 'guardados', 'msgs', 'trava']) { const q = await S.db.collection(`mesas/${id}/${sub}`).limit(3000).get().catch(() => null); for (const d of q?.docs || []) await S.db.doc(`mesas/${id}/${sub}/${d.id}`).delete().catch(() => {}); }
   } catch { toast('Não foi possível excluir agora. A mesa continua como estava.'); }
   finally { excluirMesa.rodando = false; }
 }
@@ -3411,8 +3415,9 @@ function abrirAjustes() {
   };
 }
 // ---------- Notas de atualização ----------
-const VERSAO = 19.3;
+const VERSAO = 19.4;
 const NOVIDADES = [
+  { v: 19.4, data: '22/12/2026', titulo: 'Celular, volta à mesa e fala de época', novo: ['Celular: a partida cabe na tela, a barra do topo ficou enxuta e os efeitos pesados saem em tela pequena.', 'Saiu da mesa? Seu personagem fica guardado e volta com você ao sentar de novo.'], corrigido: ['Personagens do mundo falam como gente da sua época, sem gíria moderna; palavrão só de quem tem esse temperamento.', 'Sair da mesa não joga mais você de volta à taverna se você já entrou em outra.'] },
   { v: 19.3, data: '22/12/2026', titulo: 'Menos avisos, menos erros falsos',
     novo: ['NPCs animais e personagens do povo-fera no estilo novo do retrato.', 'Tons de pele naturais prontos ao lado da roda de cores.', 'Painel de som mostra o estado real de música, efeitos e voz.'],
     corrigido: ['Barbas ficam por cima da roupa e dos adereços.', 'Ganhos e perdas do turno (PV, PM, moedas, XP) aparecem em um aviso só, depois que a rolagem fecha.', 'Erro de voz não interrompe mais o turno: vira um botão discreto de tentar de novo.', 'Fim dos erros falsos ao salvar personagem, registrar jogada e excluir mesa.', 'A rolagem mostra a conta do dado, sem porcentagem.'] },
