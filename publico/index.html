@@ -103,7 +103,7 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
     <div class="txt">
       <h1>Crônicas do Reino</h1>
       <p>Puxe uma cadeira. De 1 a 8 aventureiros, um Mestre que narra tudo, um dado de vinte faces e uma história que continua de onde vocês pararam.</p>
-      <button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 19.4</button>
+      <button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 20</button>
     </div>
   </div>
   <div class="lobby-abas" role="tablist" aria-label="Seções da taverna"><button type="button" role="tab" data-lobby="mesas" aria-selected="true">Mesas</button><button type="button" role="tab" data-lobby="novo" aria-selected="false">Sou convidado</button><button type="button" role="tab" data-lobby="abrir" aria-selected="false">Abrir mesa</button></div>
@@ -2638,7 +2638,7 @@ function chance(mod, cd, semSupremo) { let n = 0; for (let f = 2; f <= 20; f++) 
 function tabelaDado(c) {
   const p = S.tabPericia && HAB[S.tabPericia] ? S.tabPericia : 'Persuasão', m = c ? modDe(habDe(c)[p] ?? 6) + bonusPericia(c, p).b : 0;
   return `<label class="tab-lab">Calcular com a perícia <select id="tabPericia">${Object.keys(HAB).map((k) => `<option ${k === p ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select> <b class="${m >= 0 ? 'pos' : 'neg'}">${fmtMod(m)}</b></label>
-  <table class="tab-dado"><thead><tr><th>Ação</th><th>Faixa</th><th>Nota padrão</th><th>Precisa tirar</th><th>Chance</th></tr></thead><tbody>${Object.keys(FAIXA).map((d) => { const x = chance(m, CD[d], d === 'impossivel'); return `<tr><td>${CD_NOME[d]}</td><td>${FAIXA[d][0]} a ${FAIXA[d][1]}</td><td>${CD[d]}</td><td>${x.minimo > 20 ? (d === 'impossivel' ? 'não alcança' : 'só o 20') : x.minimo + ' ou mais'}</td><td><b>${x.pct}%</b></td></tr>`; }).join('')}</tbody></table>`;
+  <table class="tab-dado"><thead><tr><th>Ação</th><th>Faixa</th><th>Nota padrão</th><th>Precisa tirar</th></tr></thead><tbody>${Object.keys(FAIXA).map((d) => { const x = chance(m, CD[d], d === 'impossivel'); return `<tr><td>${CD_NOME[d]}</td><td>${FAIXA[d][0]} a ${FAIXA[d][1]}</td><td>${CD[d]}</td><td>${x.minimo > 20 ? (d === 'impossivel' ? 'não alcança' : 'só o 20') : x.minimo + ' ou mais'}</td></tr>`; }).join('')}</tbody></table>`;
 }
 function animarDado(m) {
   const r = $('#rolo'); const lados = m.lados || 20; r.dataset.modo = 'anim';
@@ -2772,7 +2772,7 @@ REGRAS DO JOGO
 - Itens, XP, moedas, dano, cura e missões só existem se você os colocar em "efeitos". Seja comedido.
 - Dê voz a NPCs em "falas" (fala direta). Ofereça 3 sugestões curtas, específicas e de perícias DIFERENTES entre si (fora de conversa, misture fala, ação física e astúcia). Cada sugestão tem "pericia" (uma de: Persuasão, Negociação, Intimidação, Enganação, Intuição, Briga, Armas leves, Armas pesadas, Pontaria, Defesa, Atletismo, Acrobacia, Resistência, Furtividade, Prestidigitação, Arrombamento, Percepção, Investigação, Conhecimento, Medicina, Sobrevivência, Lidar com animais, Tecnologia, Magia ofensiva, Cura mágica, Ilusão) e "dificuldade" com "nota" (veja NOTAS DO DADO; varie as dificuldades entre as 3 sugestões quando fizer sentido). Quem tem "sobrenatural": false não recebe sugestões de perícias arcanas.
 - A página dá o XP pelas rolagens. Use "efeitos.xp" (5 a 20) só para marcos da história, como concluir uma missão.
-- COMBATE: quando surgirem inimigos, crie-os em "efeitos.inimigos_novos" (nome curto e único, tipo animal|fera|humanoide|monstro|espirito|chefe; "animal" é bicho comum não hostil, "humanoide" é gente comum, "fera", "monstro" e "espirito" são criaturas perigosas e "chefe" é o grande adversário. Pode omitir "vida": a página define pela categoria e pelo nível do grupo (no nível 1: animal 1 a 5, humanoide 1 a 10, criaturas 11 a 20, chefe 40 a 100). Informe "nota" de 4 a 19: o quanto é difícil acertá-lo; um capanga vale 6 a 9, um guerreiro treinado 10 a 12, um chefe 13 a 17). Todo ataque contra ele usa essa nota. A página guarda a vida deles e rola o dano: um ataque com sucesso fere o inimigo citado na ação, e uma falha em combate faz o jogador levar um golpe. Ofereça sugestões de ataque que citem o nome do inimigo. Inimigos atacam pedindo testes de defesa com "dano_se_falhar". Use "efeitos.dano_inimigo" só para dano que não venha de um teste (armadilha, aliado). Se um inimigo fugir ou se render, coloque o nome em "efeitos.inimigos_saem". Não declare um inimigo morto: a página avisa quando a vida dele chega a 0.
+- COMBATE: SEMPRE que alguém atacar ou for atacado (inclusive um NPC conhecido que o jogador resolveu agredir), o adversário TEM de estar em "efeitos.inimigos_novos" nesta mesma resposta, com o mesmo nome do NPC; sem isso não há barra de vida. Quando surgirem inimigos, crie-os em "efeitos.inimigos_novos" (nome curto e único, tipo animal|fera|humanoide|monstro|espirito|chefe; "animal" é bicho comum não hostil, "humanoide" é gente comum, "fera", "monstro" e "espirito" são criaturas perigosas e "chefe" é o grande adversário. Pode omitir "vida": a página define pela categoria e pelo nível do grupo (no nível 1: animal 1 a 5, humanoide 1 a 10, criaturas 11 a 20, chefe 40 a 100). Informe "nota" de 4 a 19: o quanto é difícil acertá-lo; um capanga vale 6 a 9, um guerreiro treinado 10 a 12, um chefe 13 a 17). Todo ataque contra ele usa essa nota. A página guarda a vida deles e rola o dano: um ataque com sucesso fere o inimigo citado na ação, e uma falha em combate faz o jogador levar um golpe. Ofereça sugestões de ataque que citem o nome do inimigo. Inimigos atacam pedindo testes de defesa com "dano_se_falhar". Use "efeitos.dano_inimigo" só para dano que não venha de um teste (armadilha, aliado). Se um inimigo fugir ou se render, coloque o nome em "efeitos.inimigos_saem". Não declare um inimigo morto: a página avisa quando a vida dele chega a 0.
 - NPCs: em cada fala informe a "especie" (humano, raposa, lobo, urso, coruja, gato, texugo, cervo, coelho, rato, corvo, dragao). Use sempre o mesmo nome para o mesmo NPC. Quando os jogadores melhorarem ou piorarem a relação com alguém, use "efeitos.relacao" com delta 1 ou -1 (a relação vai de -3 a 3). Faça os NPCs reagirem de acordo com a relação.
 - ITENS: em "itens_ganhos" diga o "tipo" do item: arma, armadura, amuleto, consumivel ou outro. Seja comedido com equipamentos bons.
 - MANA (PM): magias e manobras especiais gastam Mana; a página desconta. Em sugestões de magia ou manobra você pode informar "custoMana" (0 a 8). Use "efeitos.mana" (qtd de -10 a 10) para fontes de Mana da história.
@@ -2888,7 +2888,7 @@ function contexto(gatilho) {
   const saga = m.saga ? { livro_atual: m.saga.livro, capitulo_atual: m.saga.capitulo, titulo_do_capitulo: m.saga.tituloCapitulo, capitulos_neste_livro: m.saga.capitulo, titulos_dos_livros: m.saga.titulos, arcos: m.saga.arcos, terminou: m.saga.fim, respostas_neste_capitulo: respostasCap(m), minimo_de_respostas_por_capitulo: CAP_MIN, plano_do_capitulo: m.saga.plano || '(sem plano: escreva um em "saga.plano")' } : undefined;
   const mundo = mundoDe(m);
   let dicasProc = ''; try { dicasProc = globalThis.MestreProc?.dicas ? MestreProc.dicas(entradaProc(gatilho)) : ''; } catch {}
-  return `${dicasProc ? 'DICAS DE DIREÇÃO (estado vivo dos NPCs e da trama; use):\n' + dicasProc + '\n\n' : ''}TOM E CONVERSA (jogo para maiores de 16 anos): os NPCs respondem DIRETAMENTE ao que o jogador acabou de dizer ou fazer, com falas curtas e personalidade propria. VOZ DE EPOCA (obrigatorio): cada NPC fala como alguem do MUNDO DA CAMPANHA, da sua epoca, do seu oficio e da sua posicao. Num reino medieval ou de fantasia, ninguem usa giria moderna, internet, anglicismo nem tratamento de hoje (proibido: mano, cara, velho, tipo, beleza, valeu, de boa, bora, galera, ok, top, show, massa, sinistro, mermao, parca, vacilo, treta); use o falar do lugar: voce, vos, senhor, senhora, forasteiro, viajante, mestre, e imagens do mundo (ferro, colheita, estrada, deuses, coroa). Um nobre e cerimonioso, um soldado e seco, um taverneiro e direto, um sabio e pausado, uma crianca e simples: o registro NAO muda de uma fala para outra do mesmo NPC. So fala com jeito de outra epoca quem a historia diz que VEIO de outra epoca (por exemplo, trazido pela fenda); esse contraste e intencional, raro, e os moradores estranham. Nos outros mundos (espaco, cidade atual, piratas, mar) use o falar proprio daquele mundo. Informalidade na medida: a maioria dos NPCs e sobria; zoeira, sarcasmo e palavrao sao permitidos, mas so de quem tem esse temperamento (mercenario, bebado, pirata, bandido) ou sob raiva ou medo, no maximo um palavrao por resposta, e com xingamentos que existam naquele mundo (desgracado, maldito, verme, cao sarnento, filho de uma rameira), nunca girias de hoje. Violencia de aventura e humor acido sao bem-vindos; nada de conteudo sexual explicito e nada sexual com menores. A narracao do Mestre tambem segue o tom do mundo, sem coloquialismo moderno. Faca a historia andar pela conversa: cada resposta reage a ultima fala, revela algo novo ou cria uma consequencia; nunca repita falas, nunca ignore o que foi dito e nunca responda com texto generico. Se o jogador falar com giria moderna, o NPC do mundo pode estranhar as palavras, mas entende a intencao e responde no proprio registro. Fique sempre no papel de Mestre: se pedirem algo fora do jogo, responda dentro da historia.\n\nINCLUA no JSON o campo "clima" (um de: ${CLIMAS_SOM.join(", ")}) com o clima emocional da cena, e "efeitos.npcs_mortos" (lista de nomes) quando alguém morrer por ação do grupo; NPCs reagem ao que o jogador diz com mente própria, nunca repetem falas e mudam de atitude.\n\n${REGRAS_MESTRE.replace('@@MAPA@@', (mundo.mapa ? REGRA_MAPA : REGRA_LUGARES) + '\n' + REGRA_TEMA)}\n\n${REGRAS_MEMORIA}\n\n${REGRAS_ENREDO}${m.saga ? '\n\n' + REGRAS_SAGA : ''}\n\nMUNDO DA CAMPANHA: ${m.mundo ? mundo.nome + '. ' + (mundo.guia || 'Reino de fantasia medieval com magia, castelos, florestas antigas e animais que falam.') : 'definido pela PREMISSA. Ela diz a época, o lugar e o tom desta campanha: siga-a.'}\n\nCAMPANHA: ${JSON.stringify({ regiao_atual: regiaoDe((m.mapa || []).find((l) => l.nome === m.local)?.r, m.cena, m.local), recem_chegados: recemChegados(), objetivo: m.objetivo || {}, fase_do_capitulo: faseCap(respostasCap(m)), conversa_em_andamento: m.conversa || null, trocas_na_conversa: trocasConversa(m), fatos_estabelecidos: fatosRelevantes(m, gatilho), memoria_cenas: (m.memoriaCenas || []).slice(-6), enredo: m.enredo || gerarEnredoInicial(m), companheiros: (m.aliados || []).map((a) => ({ nome: a.nome, raca: RACAS[a.raca]?.nome, arquetipo: ARQ[a.arquetipo]?.nome, nivel: a.nivel, vida: `${a.vida}/${a.vidaMax}` })), nome: m.nome, premissa: m.premissa, tom: m.tom, jogadores: Object.keys(m.jogadores || {}).length, local: m.local, cena: m.cena, lugares_visitados: (m.mapa || []).map((l) => l.nome), missoes: m.missoes, inimigos_em_cena: (m.inimigos || []).map((e) => ({ nome: e.nome, tipo: e.tipo, vida: `${e.vida}/${e.vidaMax}` })), rodada_de_combate: m.rodada || 0, npcs_conhecidos: Object.values(m.npcs || {}).sort((x, y) => (y.visto || 0) - (x.visto || 0)).slice(0, 14).map((n) => ({ nome: n.nome, especie: n.especie, relacao: n.relacao || 0, papel: n.papel, quer: n.quer, jeito: n.jeito, segredo: n.segredo })), cronica_de_capitulos_anteriores: (m.cronica || []).slice(-8), resumo_ate_agora: m.resumo, saga })}\nPERSONAGENS: ${JSON.stringify(chars)}\nHISTÓRICO RECENTE:\n${hist || '(vazio)'}\n\nGATILHO DESTE TURNO:\n${gatilho}`;
+  return `${dicasProc ? 'DICAS DE DIREÇÃO (estado vivo dos NPCs e da trama; use):\n' + dicasProc + '\n\n' : ''}TOM E CONVERSA (jogo para maiores de 16 anos): os NPCs respondem DIRETAMENTE ao que o jogador acabou de dizer ou fazer, com falas curtas e personalidade propria. VOZ DE EPOCA (obrigatorio): cada NPC fala como alguem do MUNDO DA CAMPANHA, da sua epoca, do seu oficio e da sua posicao. Num reino medieval ou de fantasia, ninguem usa giria moderna, internet, anglicismo nem tratamento de hoje (proibido: mano, cara, velho, tipo, beleza, valeu, de boa, bora, galera, ok, top, show, massa, sinistro, mermao, parca, vacilo, treta); use o falar do lugar: voce, vos, senhor, senhora, forasteiro, viajante, mestre, e imagens do mundo (ferro, colheita, estrada, deuses, coroa). Um nobre e cerimonioso, um soldado e seco, um taverneiro e direto, um sabio e pausado, uma crianca e simples: o registro NAO muda de uma fala para outra do mesmo NPC. So fala com jeito de outra epoca quem a historia diz que VEIO de outra epoca (por exemplo, trazido pela fenda); esse contraste e intencional, raro, e os moradores estranham. Nos outros mundos (espaco, cidade atual, piratas, mar) use o falar proprio daquele mundo. Informalidade na medida: a maioria dos NPCs e sobria; zoeira, sarcasmo e palavrao sao permitidos, mas so de quem tem esse temperamento (mercenario, bebado, pirata, bandido) ou sob raiva ou medo, no maximo um palavrao por resposta, e com xingamentos que existam naquele mundo (desgracado, maldito, verme, cao sarnento, filho de uma rameira), nunca girias de hoje. Violencia de aventura e humor acido sao bem-vindos; nada de conteudo sexual explicito e nada sexual com menores. A narracao do Mestre tambem segue o tom do mundo, sem coloquialismo moderno. Faca a historia andar pela conversa: cada resposta reage a ultima fala, revela algo novo ou cria uma consequencia; nunca repita falas, nunca ignore o que foi dito e nunca responda com texto generico. Se o jogador falar com giria moderna, o NPC do mundo pode estranhar as palavras, mas entende a intencao e responde no proprio registro. Fique sempre no papel de Mestre: se pedirem algo fora do jogo, responda dentro da historia.\n\nMUNDO QUE LEMBRA: cada NPC em npcs_conhecidos pode trazer "lembra" (o que os jogadores ja fizeram com ele), "preco" e "informacao". Isso e permanente: ele cita o que lembra, muda o tom, o preco e o que aceita contar, e nao volta ao neutro sem um gesto concreto. NAO ajuste efeitos.moedas pela relacao (o jogo ja aplica o preco); apenas interprete a atitude. Quem esta com "morto" nao aparece mais. MARCOS DA MESA: quando o grupo descobrir uma pista importante ou um segredo, pegar um item unico, resolver um conflito pela conversa, fizer uma escolha com consequencia ou usar um item ou traco de forma criativa, registre "efeitos.marco": {"titulo": "frase curta", "tipo": "pista|segredo|item_unico|conflito|escolha|criativo"}. O que esta em marcos_da_mesa ja aconteceu para TODOS os jogadores: nunca ofereca de novo o mesmo segredo ou item, e mostre a marca que ficou no mundo. Marcos sao a principal fonte de XP: nao crie combates so para dar XP e nao de efeitos.xp por luta repetida. PULSO DO GRUPO: leia pulso_do_grupo e ajuste a atmosfera sem citar numeros (alguem ferido: tensao e uma chance de respiro; falhas seguidas: abra um caminho alternativo em vez de castigar de novo; grupo confiante: suba o desafio). TRACOS E ITENS: quando a acao combinar com um traco, mania, defeito ou item da ficha, reconheca isso na narracao; se o jogador propuser uma jogada diferente das opcoes justificando com um traco ou item, aceite quando fizer sentido. MESA COM VARIOS JOGADORES: de a cada personagem um pedaco diferente da pista, e crie decisoes que pedem acordo entre eles.\n\nINCLUA no JSON o campo "clima" (um de: ${CLIMAS_SOM.join(", ")}) com o clima emocional da cena, e "efeitos.npcs_mortos" (lista de nomes) quando alguém morrer por ação do grupo; NPCs reagem ao que o jogador diz com mente própria, nunca repetem falas e mudam de atitude.\n\n${REGRAS_MESTRE.replace('@@MAPA@@', (mundo.mapa ? REGRA_MAPA : REGRA_LUGARES) + '\n' + REGRA_TEMA)}\n\n${REGRAS_MEMORIA}\n\n${REGRAS_ENREDO}${m.saga ? '\n\n' + REGRAS_SAGA : ''}\n\nMUNDO DA CAMPANHA: ${m.mundo ? mundo.nome + '. ' + (mundo.guia || 'Reino de fantasia medieval com magia, castelos, florestas antigas e animais que falam.') : 'definido pela PREMISSA. Ela diz a época, o lugar e o tom desta campanha: siga-a.'}\n\nCAMPANHA: ${JSON.stringify({ regiao_atual: regiaoDe((m.mapa || []).find((l) => l.nome === m.local)?.r, m.cena, m.local), recem_chegados: recemChegados(), objetivo: m.objetivo || {}, fase_do_capitulo: faseCap(respostasCap(m)), conversa_em_andamento: m.conversa || null, trocas_na_conversa: trocasConversa(m), fatos_estabelecidos: fatosRelevantes(m, gatilho), memoria_cenas: (m.memoriaCenas || []).slice(-6), enredo: m.enredo || gerarEnredoInicial(m), companheiros: (m.aliados || []).map((a) => ({ nome: a.nome, raca: RACAS[a.raca]?.nome, arquetipo: ARQ[a.arquetipo]?.nome, nivel: a.nivel, vida: `${a.vida}/${a.vidaMax}` })), nome: m.nome, premissa: m.premissa, tom: m.tom, jogadores: Object.keys(m.jogadores || {}).length, local: m.local, cena: m.cena, lugares_visitados: (m.mapa || []).map((l) => l.nome), missoes: m.missoes, inimigos_em_cena: (m.inimigos || []).map((e) => ({ nome: e.nome, tipo: e.tipo, vida: `${e.vida}/${e.vidaMax}` })), rodada_de_combate: m.rodada || 0, npcs_conhecidos: Object.values(m.npcs || {}).sort((x, y) => (y.visto || 0) - (x.visto || 0)).slice(0, 14).map((n) => ({ nome: n.nome, especie: n.especie, relacao: n.relacao || 0, papel: n.papel, quer: n.quer, jeito: n.jeito, segredo: n.segredo, ...tratoNpc(n) })), marcos_da_mesa: (m.marcos || []).slice(-14).map((x) => x.titulo), pulso_do_grupo: pulsoGrupo(m), cronica_de_capitulos_anteriores: (m.cronica || []).slice(-8), resumo_ate_agora: m.resumo, saga })}\nPERSONAGENS: ${JSON.stringify(chars)}\nHISTÓRICO RECENTE:\n${hist || '(vazio)'}\n\nGATILHO DESTE TURNO:\n${gatilho}`;
 }
 
 const CLIMAS_SOM = ['aventura', 'exploracao', 'tensao', 'desconfianca', 'tristeza', 'escolha', 'misterio', 'combate', 'boss', 'vitoria', 'calmo', 'taverna', 'romance', 'terror', 'comedia', 'epico', 'viagem', 'furtivo'];
@@ -2904,7 +2904,7 @@ async function aplicarEfeitos(ef, extrasXp, extrasConq) {
   for (const d of (ef.dano || []).slice(0, 4)) { const c = pega(d.uid); const r = rolarExpr(d.dados); if (!c || !r) continue; const dn = reduzDano(c, r.total); c.vida = Math.max(0, c.vida - dn); linhas.push(`${c.nome} sofre ${dn} de dano (${r.expr}: ${r.vals.join('+')})${d.motivo ? ', ' + txt(d.motivo, 80) : ''}.`); if (c.vida === 0 && !c.condicoes.includes('caído')) { c.condicoes.push('caído'); linhas.push(`${c.nome} cai, sem forças.`); } }
   for (const d of (ef.cura || []).slice(0, 4)) { const c = pega(d.uid); const r = rolarExpr(d.dados); if (!c || !r) continue; const antes = c.vida; c.vida = Math.min(c.vidaMax, c.vida + r.total); if (c.vida > 0) c.condicoes = c.condicoes.filter((x) => x !== 'caído'); linhas.push(`${c.nome} recupera ${c.vida - antes} de vida.`); }
   for (const d of [...(ef.xp || []).slice(0, 2), ...(extrasXp || [])]) { const c = pega(d.uid); if (!c) continue; const q = clamp(d.qtd, 0, d.extra ? 60 : 20); if (!q) continue; ganharXP(c, q, d.tipo === 'combate' ? 'combate' : 'saber', linhas, d.motivo ? txt(d.motivo, 40) : 'história'); }
-  for (const d of (ef.moedas || []).slice(0, 2)) { const c = pega(d.uid); if (!c) continue; const q = clamp(d.qtd, -50, 50); if (!q) continue; c.moedas = Math.max(0, c.moedas + q); linhas.push(`${c.nome} ${q > 0 ? 'ganha' : 'gasta'} ${Math.abs(q)} moedas.`); }
+  for (const d of (ef.moedas || []).slice(0, 2)) { const c = pega(d.uid); if (!c) continue; let q = clamp(d.qtd, -50, 50); if (!q) continue; if (q < 0) { const nv = S.mesa.conversa && S.mesa.npcs?.[chaveNpc(S.mesa.conversa)]; const f = nv && !nv.morto ? PRECO_REL[String(clamp(nv.relacao || 0, -3, 3))] : 1; if (f !== 1) { q = -Math.max(1, Math.round(-q * f)); linhas.push(f > 1 ? `${nv.nome} cobra mais caro de quem não confia.` : `${nv.nome} faz um preço de amigo.`); } } c.moedas = Math.max(0, c.moedas + q); linhas.push(`${c.nome} ${q > 0 ? 'ganha' : 'gasta'} ${Math.abs(q)} moedas.`); }
   for (const d of (ef.itens_ganhos || []).slice(0, 3)) { const c = pega(d.uid); const it = txt(d.item, 40); if (!c || !it || c.inventario.length >= 20) continue; c.inventario.push({ nome: it, slot: SLOTS[d.tipo] ? d.tipo : 'outro' }); linhas.push(`${c.nome} recebe: ${it}.`); }
   for (const d of (ef.itens_perdidos || []).slice(0, 3)) { const c = pega(d.uid); if (!c) continue; const i = c.inventario.findIndex((x) => itemNome(x).toLowerCase() === String(d.item || '').toLowerCase()); if (i < 0) continue; linhas.push(`${c.nome} perde: ${itemNome(c.inventario[i])}.`); c.inventario.splice(i, 1); }
   for (const d of (ef.condicoes || []).slice(0, 4)) { const c = pega(d.uid); const k = String(d.condicao || ''); if (!c || !CONDS.includes(k) || k === 'caído') continue; if (d.remover) c.condicoes = c.condicoes.filter((x) => x !== k); else if (!c.condicoes.includes(k)) { c.condicoes.push(k); linhas.push(`${c.nome} fica ${k}.`); } }
@@ -2912,6 +2912,11 @@ async function aplicarEfeitos(ef, extrasXp, extrasConq) {
   const missoes = [...(S.mesa.missoes || [])];
   if (ef.missao_nova?.titulo && missoes.length < 12) { missoes.push({ titulo: txt(ef.missao_nova.titulo, 70), objetivo: txt(ef.missao_nova.objetivo, 200), feita: false }); linhas.push(`Nova missão: ${txt(ef.missao_nova.titulo, 70)}.`); mesa.missoes = missoes; }
   if (ef.missao_concluida) { const q = missoes.find((x) => !x.feita && x.titulo.toLowerCase() === String(ef.missao_concluida).toLowerCase()); if (q) { q.feita = true; linhas.push(`Missão concluída: ${q.titulo}.`); mesa.missoes = missoes; } }
+  // Marcos da mesa: o que o grupo descobre ou resolve muda a sala para todos e é a principal fonte de XP.
+  let xpMarcoAl = 0;
+  { const marcos = [...(S.mesa.marcos || [])]; const novoM = (tit, tipo) => { const t2 = txt(tit, 80); if (!t2 || marcos.length >= 60 || marcos.some((x) => semAc(x.titulo) === semAc(t2))) return; const tp = XP_MARCO[tipo] ? tipo : 'escolha', xpM = XP_MARCO[tp]; marcos.push({ titulo: t2, tipo: tp, t: Date.now() }); linhas.push({ texto: `Marco da mesa: ${t2}.`, golpe: true }); for (const id of Object.keys(S.mesa.jogadores || {})) { const cM = pega(id); if (cM) ganharXP(cM, xpM, 'saber', linhas, 'marco'); } xpMarcoAl += xpM; mesa.marcos = marcos; };
+    if (ef.marco?.titulo) novoM(ef.marco.titulo, ef.marco.tipo);
+    else if (ef.missao_concluida && mesa.missoes) novoM('Missão cumprida: ' + txt(ef.missao_concluida, 60), 'conflito'); }
   if (ef.local) mesa.local = txt(ef.local, 60);
   if (CENAS.includes(ef.cena)) mesa.cena = ef.cena;
   // Inimigos: a página guarda a vida.
@@ -2919,10 +2924,12 @@ async function aplicarEfeitos(ef, extrasXp, extrasConq) {
   const antesIni = JSON.stringify(ini);
   for (const e of (Array.isArray(ef.inimigos_novos) ? ef.inimigos_novos : []).slice(0, 4)) {
     const nome = txt(e?.nome, 30); if (!nome || ini.length >= 6 || ini.some((x) => x.nome.toLowerCase() === nome.toLowerCase())) continue;
+    if (S.mesa.npcs?.[chaveNpc(nome)]?.morto || S.mortosAgora?.has(chaveNpc(nome))) continue;   // quem já caiu não volta ao combate
     const tipo = TIPOS_INIMIGO.includes(e.tipo) ? e.tipo : 'monstro';
     const v = vidaInimigo(tipo, e.vida);
     ini.push({ nome, tipo, vida: v, vidaMax: v, nota: notaInimigo({ nota: e.nota, tipo }) }); linhas.push({ texto: `${nome} entra no combate!`, golpe: true });
   }
+  for (const d of (Array.isArray(ef.dano_inimigo) ? ef.dano_inimigo : []).slice(0, 3)) { const nm = txt(d?.nome, 30); if (nm && ini.length < 6 && !ini.some((x) => x.nome.toLowerCase() === nm.toLowerCase())) { const n = S.mesa.npcs?.[chaveNpc(nm)]; if (!n?.morto && !S.mortosAgora?.has(chaveNpc(nm))) { const novo = n ? inimigoDeNpc(n) : { nome: nm, tipo: 'monstro', vida: vidaInimigo('monstro'), nota: notaInimigo({ tipo: 'monstro' }) }; novo.vidaMax = novo.vida; ini.push(novo); linhas.push({ texto: `${novo.nome} entra no combate!`, golpe: true }); } } }
   for (const d of (Array.isArray(ef.dano_inimigo) ? ef.dano_inimigo : []).slice(0, 3)) { const e = ini.find((x) => x.nome.toLowerCase() === String(d?.nome || '').toLowerCase()); const rr = rolarExpr(d?.dados); if (!e || !rr) continue; e.vida = Math.max(0, e.vida - rr.total); linhas.push(`${e.nome} sofre ${rr.total} de dano${e.vida ? '' : ' e cai'}.`); }
   for (const n of (Array.isArray(ef.inimigos_saem) ? ef.inimigos_saem : []).slice(0, 6)) { const i = ini.findIndex((x) => x.nome.toLowerCase() === String(n).toLowerCase()); if (i >= 0) { linhas.push(`${ini[i].nome} sai do combate.`); ini.splice(i, 1); } }
   const caidos = ini.filter((e) => e.vida <= 0).map((e) => e.nome);
@@ -2932,7 +2939,7 @@ async function aplicarEfeitos(ef, extrasXp, extrasConq) {
   // Mana.
   for (const d of (Array.isArray(ef.mana) ? ef.mana : []).slice(0, 4)) { const c = pega(d.uid); if (!c) continue; const q = clamp(d.qtd, -10, 10); if (!q) continue; c.manaMax = manaMaxDe(c); c.mana = Math.max(0, Math.min(c.manaMax, manaDe(c) + q)); linhas.push(`${c.nome} ${q > 0 ? 'recupera' : 'perde'} ${Math.abs(q)} PM.`); }
   // Companheiros.
-  let aliados = (S.mesa.aliados || []).map((a) => ({ ...a })); const antesAl = JSON.stringify(aliados);
+  let aliados = (S.mesa.aliados || []).map((a) => ({ ...a })); const antesAl = JSON.stringify(aliados); if (xpMarcoAl) aliados = xpAliados(aliados, xpMarcoAl, linhas);
   const nivelMedio = Math.max(1, Math.round(Object.values(S.chars).reduce((x, c) => x + (c.nivel || 1), 0) / Math.max(1, Object.keys(S.chars).length)));
   const an = ef.aliado_novo && !Array.isArray(ef.aliado_novo) ? novoAliado(ef.aliado_novo, nivelMedio) : null;
   if (an && aliados.length < ALIADOS_MAX && !aliados.some((a) => a.nome.toLowerCase() === an.nome.toLowerCase())) { aliados.push(an); linhas.push({ texto: `${an.nome} (${RACAS[an.raca].nome}, ${ARQ[an.arquetipo].nome}) se junta ao grupo!`, golpe: true }); }
@@ -2946,6 +2953,8 @@ async function aplicarEfeitos(ef, extrasXp, extrasConq) {
     const k = chaveNpc(d?.npc); if (!k) continue;
     const n = { nome: txt(d.npc, 40), relacao: 0, vezes: 0, ...(npcs[k] || {}) };
     const delta = clamp(d.delta, -1, 1); if (!delta) continue;
+    if (S.atoTurno && S.atoTurno.k === k && Date.now() - S.atoTurno.t < 90000 && Math.sign(delta) !== Math.sign(S.atoTurno.d)) continue;   // o Mestre não desfaz, no mesmo turno, o que o ato do jogador causou
+    if (S.atoTurno && S.atoTurno.k === k && Date.now() - S.atoTurno.t < 90000 && Math.sign(delta) === Math.sign(S.atoTurno.d)) continue;   // nem conta o mesmo ato duas vezes
     const antes = n.relacao || 0; n.relacao = clamp(antes + delta, -3, 3); npcs[k] = n;
     if (n.relacao !== antes) linhas.push(`${n.nome}: ${RELACOES[String(n.relacao)][0]}.`);
     if (n.relacao === 3 && antes < 3) for (const id of Object.keys(S.mesa.jogadores || {})) (extrasConq ||= []).push({ uid: id, id: 'amigo_leal' });
@@ -3415,8 +3424,9 @@ function abrirAjustes() {
   };
 }
 // ---------- Notas de atualização ----------
-const VERSAO = 19.4;
+const VERSAO = 20;
 const NOVIDADES = [
+  { v: 20, data: '22/12/2026', titulo: 'Um mundo que lembra de você', novo: ['NPCs guardam o que você fez: agressão, roubo flagrado, ofensa, gentileza, ajuda e promessa mudam para sempre o tom, o preço e o que eles aceitam contar.', 'Marcos da mesa: segredos, itens únicos e conflitos resolvidos mudam a sala para todos e são a principal fonte de XP.', 'Traços, manias e defeitos da ficha valem no dado: agir de acordo com eles dá +1 e devolve um pouco de mana.', 'Itens da mochila citados numa jogada criativa dão +1.', 'Sinergia: o traço de um colega de mesa, ou a ajuda dele, soma na sua rolagem.', 'O Mestre ajusta o clima ao estado do grupo: feridos, sem mana ou numa sequência de falhas.'], corrigido: ['Atacar um personagem conhecido abre o combate com barra de vida.', 'Quem já foi derrotado não volta ao combate.', 'Tabela de dados sem porcentagem.'] },
   { v: 19.4, data: '22/12/2026', titulo: 'Celular, volta à mesa e fala de época', novo: ['Celular: a partida cabe na tela, a barra do topo ficou enxuta e os efeitos pesados saem em tela pequena.', 'Saiu da mesa? Seu personagem fica guardado e volta com você ao sentar de novo.'], corrigido: ['Personagens do mundo falam como gente da sua época, sem gíria moderna; palavrão só de quem tem esse temperamento.', 'Sair da mesa não joga mais você de volta à taverna se você já entrou em outra.'] },
   { v: 19.3, data: '22/12/2026', titulo: 'Menos avisos, menos erros falsos',
     novo: ['NPCs animais e personagens do povo-fera no estilo novo do retrato.', 'Tons de pele naturais prontos ao lado da roda de cores.', 'Painel de som mostra o estado real de música, efeitos e voz.'],
@@ -3719,8 +3729,75 @@ async function escolherClasse2(b) {
   catch { toast('Não foi possível salvar a segunda classe.'); }
 }
 /** Nota para acertar um inimigo (v17): a que o Mestre deu, senão pelo tipo. */
+/** Quem o ataque mira quando ainda não há combate aberto: um NPC conhecido citado no texto, ou aquele com quem se conversa. */
+function npcAlvoDoAtaque(a) {
+  const sem = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const t = ' ' + sem((a?.texto || '') + ' ' + (a?.alvo || '')) + ' ';
+  const vivos = Object.values(S.mesa?.npcs || {}).filter((n) => n?.nome && !n.morto);
+  const citado = vivos.find((n) => t.includes(sem(n.nome))) || vivos.find((n) => sem(n.nome).split(/\s+/).some((p) => p.length >= 4 && !/^(mestre|senhor|senhora|dona|capitao|velho|velha|guarda|irmao|irma)$/.test(p) && new RegExp('[^a-z]' + p.replace(/[^a-z]/g, '') + '[^a-z]').test(t)));
+  if (citado) return citado;
+  const conv = S.mesa?.conversa && S.mesa.npcs?.[chaveNpc(S.mesa.conversa)];
+  if (!conv || conv.morto) return null;
+  // Sem nome citado, só vale quem está na conversa se o texto aponta para a pessoa (ou não aponta para mais nada).
+  return a?.social || /[^a-z](nele|nela|ele|ela|voce|vc|te|lhe|contigo|o velho|a velha|o homem|a mulher|esse (cara|sujeito|homem)|essa mulher)[^a-z]/.test(t) || t.trim().split(/\s+/).length <= 3 ? conv : null;
+}
+/** Ficha de combate de um NPC que virou adversário, na faixa de vida da tabela. */
+function inimigoDeNpc(n) { const bicho = n.especie && n.especie !== 'humano' && !RACAS[n.especie]; const tipo = bicho ? 'animal' : 'humanoide'; const v = vidaInimigo(tipo); return { nome: txt(n.nome, 30), tipo, vida: v, vidaMax: v, nota: notaInimigo({ tipo }) }; }
 const notaInimigo = (e) => clamp(Number(e?.nota) || (e?.tipo === 'chefe' ? 15 : 10), 4, 19);
 function alvoDe(a) { const vivos = (S.mesa?.inimigos || []).filter((e) => e.vida > 0); if (!vivos.length || !ATAQUE.has(a?.pericia)) return null; return vivos.find((e) => a.alvo && e.nome.toLowerCase() === String(a.alvo).toLowerCase()) || vivos.find((e) => String(a.texto || '').toLowerCase().includes(e.nome.toLowerCase().split(' ')[0])) || vivos[0]; }
+// ===== Atualização 20: camada viva (memória de NPC, marcos da mesa, traços com peso, sinergia). Só estado e regras, sem tela nova. =====
+const semAc = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const TRACO_GATILHO = { corajoso: /enfrent|avanc|coragem|sem medo|encaro|desafi|na frente|arrisc/, curioso: /investig|examin|pergunt|vasculh|abro|leio|descubr|espio|curios|o que e isso|toco n/, sarcastico: /ironi|sarcas|deboch|zombo|provoc|piada|rio d/, leal: /proteg|defend|nao abandono|fico ao lado|pelo grupo|meu amigo|minha amiga|companheir/, desconfiado: /desconfi|duvid|nao confio|vigi|observo|testo|verifico|fico de olho|suspeit/, gentil: /ajud|consol|agradec|com calma|gentil|ofereco|cuido|acalm|por favor/, impulsivo: /sem pensar|de repente|pulo|avanco|ataco|corro|me jogo|agarro|interromp/, calculista: /plano|calcul|analis|estud|estrateg|com cuidado|espero o momento|meco/, 'bem-humorado': /piada|brinc|riso|gracej|faco graca|sorri/, orgulhoso: /exijo|nao aceito|minha honra|me recuso|orgulh|desafi|nao me curvo/, sonhador: /imagin|sonh|conto uma historia|canto|estrelas|poesia|desenho/, teimoso: /insist|de novo|outra vez|nao desisto|continuo|me recuso|tento novamente/, timido: /sussurr|baixinho|discret|de longe|evito|em silencio|hesit|me escond/, honrado: /palavra|promet|juro|honra|cumpr|devolv|a verdade|justo|poupo/, ganancioso: /ouro|moeda|pag|preco|tesouro|recompens|barganh|vend|lucro|cobr/, protetor: /proteg|defend|me coloco na frente|escudo|cuido|salvo|cubro/ };
+const TRACO_DEFEITO = new Set(['impulsivo', 'teimoso', 'timido', 'orgulhoso', 'ganancioso', 'desconfiado', 'sarcastico']);
+const DESV_GATILHO = { medroso: /fuj|recuo|me escond|tremo|com medo|hesit|grito|corro/, timido: /sussurr|baixinho|gaguej|evito|hesit|em silencio/, desajeitado: /tropec|derrub|esbarr|atrapalh|escorreg/, barulhento: /grit|berr|canto|chuto a porta|faco barulho|chamo atencao/, distraido: /distra|esquec|me perco|devaneio/, azarado: /arrisc|aposto|na sorte|de olhos fechados/ };
+/** O traço, mania ou defeito da ficha que combina com o que o jogador escreveu (ou null). */
+function tracoNaAcao(c, texto) {
+  const t = semAc(texto); if (!c || t.length < 4) return null;
+  for (const k of (c.desv || [])) if (DESV[k] && DESV_GATILHO[k]?.test(t)) return { nome: DESV[k][0], defeito: true };
+  for (const tr of (c.tracos || [])) { const k = semAc(tr); const raiz = k.replace(/[^a-z]/g, '').slice(0, 5); if (TRACO_GATILHO[k]?.test(t) || (raiz.length >= 5 && t.includes(raiz))) return { nome: tr, defeito: TRACO_DEFEITO.has(k) }; }
+  return null;
+}
+/** Item da mochila (fora a arma) citado na ação: é o álibi para uma jogada criativa. */
+function itemNaAcao(c, texto) { const t = semAc(texto); for (const it of (c?.inventario || [])) { const n = semAc(itemNome(it)); if (it?.slot === 'arma' || /espada|adaga|machad|arco|lanca|martelo|pistola|faca|cajado|rifle|sabre|besta|clava|maca |punhal|florete|revolver|cutelo|bastao/.test(n + ' ')) continue; const p = n.split(/\s+/).find((w) => w.length >= 5) || n; if (p.length >= 4 && t.includes(p)) return itemNome(it); } return null; }
+/** Bônus da perícia mais o peso dos traços, do item usado e da sinergia com os outros jogadores da mesa. */
+function bonusAcao(c, a) {
+  const bp = bonusPericia(c, a.pericia); const out = { b: bp.b, partes: [...bp.partes], traco: null, item: null };
+  if (!a || a.origem === 'teste') return out;
+  const tr = tracoNaAcao(c, a.texto); if (tr) { out.b += 1; out.partes.push(`${tr.nome} +1`); out.traco = tr; }
+  const it = itemNaAcao(c, a.texto); if (it) { out.b += 1; out.partes.push(`${it} +1`); out.item = it; }
+  let sin = 0; const ta = semAc(a.texto);
+  for (const o of Object.values(S.chars || {})) {
+    if (sin >= 2 || !o || o.uid === c.uid || !S.mesa?.jogadores?.[o.uid] || (o.condicoes || []).includes('caído')) continue;
+    const st = tracoNaAcao(o, a.texto), pn = semAc(o.nome).split(' ')[0], citado = pn.length >= 3 && new RegExp('(^|[^a-z])' + pn.replace(/[^a-z]/g, '') + '([^a-z]|$)').test(ta);
+    if (st || (citado && (habDe(o)[a.pericia] ?? 0) >= 14)) { sin++; out.b += 1; out.partes.push(`sinergia com ${o.nome.split(' ')[0]}${st ? ' (' + st.nome + ')' : ''} +1`); }
+  }
+  return out;
+}
+const ATOS = { atacar: ['agressão', -2], incendiar: ['agressão', -2], ameacar: ['ameaça', -1], ofender: ['ofensa', -1], acusar: ['acusação', -1], roubar: ['roubo', -2, 'falha'], mentir: ['mentira', -1, 'falha'], elogiar: ['gentileza', 1, 'sucesso'], oferecer_ajuda: ['ajuda', 1, 'sucesso'], curar: ['ajuda', 1, 'sucesso'], proteger: ['ajuda', 1, 'sucesso'], prometer: ['promessa', 0], subornar: ['suborno', 0] };
+/** Ato marcante contido na ação (agressão, roubo flagrado, gentileza, ajuda, promessa...) e quanto ele pesa na relação. */
+function atoDoTexto(texto, ok) { let I = null; try { I = globalThis.MestreProc?.intencao?.analisar?.(texto, false, {}); } catch {} const d = I && ATOS[I.int]; if (!d) return null; if (d[2] && (d[2] === 'falha') === ok) return null; return { id: d[0], d: d[1], int: I.int }; }
+const PRECO_REL = { '-3': 2, '-2': 1.5, '-1': 1.25, '0': 1, '1': 0.9, '2': 0.8, '3': 0.7 };
+/** O que o Mestre precisa saber de como este NPC trata o grupo hoje: memória, preço e disposição para falar. */
+function tratoNpc(n) {
+  if (n.morto) return { morto: true };
+  const r = clamp(n.relacao || 0, -3, 3), o = {};
+  if (n.memoria?.length) o.lembra = n.memoria.slice(-4).map((x) => `${x.ato} de ${x.por}`);
+  if (r <= -2) { o.preco = 'cobra o dobro ou se recusa a vender'; o.informacao = 'não conta nada e pode mentir'; }
+  else if (r === -1) { o.preco = 'cobra mais caro'; o.informacao = 'só fala por troca ou sob pressão'; }
+  else if (r === 1) { o.preco = 'faz um pequeno desconto'; o.informacao = 'fala com boa vontade'; }
+  else if (r >= 2) { o.preco = 'faz bom desconto ou dá algo de brinde'; o.informacao = r === 3 ? 'conta até o que não devia' : 'conta o que sabe e avisa dos perigos'; }
+  return o;
+}
+/** Como o grupo está agora, para o Mestre ajustar a atmosfera. */
+function pulsoGrupo(m) {
+  const cs = Object.values(S.chars || {}).filter((c) => m.jogadores?.[c.uid]), o = {};
+  if (cs.some((c) => (c.vida || 0) / Math.max(1, c.vidaMax || 1) <= 0.35)) o.vida = 'alguém está muito ferido';
+  if (cs.some((c) => manaMaxDe(c) > 0 && manaDe(c) / manaMaxDe(c) <= 0.25)) o.magia = 'magia quase esgotada';
+  if ((m.falhas || 0) >= 2) o.dados = `${m.falhas} falhas seguidas`;
+  if ((m.inimigos || []).length) o.combate = 'em combate';
+  return Object.keys(o).length ? o : 'grupo inteiro e confiante';
+}
+const XP_MARCO = { pista: 8, segredo: 12, item_unico: 12, conflito: 15, escolha: 10, criativo: 10 };
 function bonusPericia(c, p) {
   let b = 0; const partes = [];
   if (equipado(c, 'arma') && ATAQUE.has(p) && p !== 'Magia ofensiva') { b += 1; partes.push('arma +1'); }
@@ -3768,7 +3845,7 @@ function abrirRolagem(acao) {
 }
 function desenharRolagem() {
   const a = ROLAGEM; const c = S.chars[a.uid || S.me]; if (!a || !c) return;
-  const h = habDe(c), v = h[a.pericia] ?? 6, m = modDe(v), bp = bonusPericia(c, a.pericia), cd = notaDe(a);
+  const h = habDe(c), v = h[a.pericia] ?? 6, m = modDe(v), bp = bonusAcao(c, a), cd = notaDe(a);
   const g = GRUPOS[HAB[a.pericia]] || GRUPOS.social;
   const r = $('#rolo'); r.hidden = false; r.dataset.modo = 'escolha';
   const opcoesP = Object.keys(HAB).filter((p) => HAB[p] !== 'arcano' || c.sobrenatural || (h[p] || 0) > 0);
@@ -3784,7 +3861,7 @@ async function executarRolagem() {
   const a = ROLAGEM; if (!a || a.rolando) return; a.rolando = true; S.modoAcao = null;
   const uid = a.uid || S.me; const c = S.chars[uid]; if (!c) return;
   const hc = a.habc ? habClasse(c).find((x) => x.ok && x.t === 'a' && x.nome === a.habc && valeNo(x, a.pericia)) : null;
-  let nat = rolar(20), extraDet = ''; const m = modDe(habDe(c)[a.pericia] ?? 6), bp = bonusPericia(c, a.pericia), cd = notaDe(a);
+  let nat = rolar(20), extraDet = ''; const m = modDe(habDe(c)[a.pericia] ?? 6), bp = bonusAcao(c, a), cd = notaDe(a);
   if (hc?.vant) { const n2 = rolar(20); extraDet += ` · ${hc.nome}: dados ${nat} e ${n2}`; nat = Math.max(nat, n2); } else if (hc) extraDet += ` · ${hc.nome}`;
   if (hc?.mais) bp.b += hc.mais;
   if (a.origem === 'teste' && c.postura) { bp.b += 3; bp.partes.push('em guarda +3'); }
@@ -3799,6 +3876,7 @@ async function executarRolagem() {
   const cc = JSON.parse(JSON.stringify(c)); cc.hab = { ...habDe(c) };
   const linhas = [];
   const gasto = custoMana(a); cc.manaMax = manaMaxDe(c); cc.mana = Math.max(0, manaDe(c) - gasto);
+  if (bp.traco && cc.manaMax > 0 && cc.mana < cc.manaMax) { const g = Math.min(bp.traco.defeito ? 2 : 1, cc.manaMax - cc.mana); cc.mana += g; linhas.push(`${c.nome} age como ${bp.traco.nome}: recupera ${g} PM.`); }
   let aliados = (S.mesa.aliados || []).map((x) => ({ ...x }));
   if (nat === 20) conquistar(cc, 'sorte_grande', linhas);
   if (nat === 1) conquistar(cc, 'aprendeu_errando', linhas);
@@ -3808,6 +3886,7 @@ async function executarRolagem() {
   const ok = /Sucesso/.test(grau);
   const ini = (S.mesa.inimigos || []).map((e) => ({ ...e })); const vivos = ini.filter((e) => e.vida > 0);
   let mesaUpd = null, vitoria = 0;
+  if (!vivos.length && ATAQUE.has(a.pericia) && a.origem !== 'teste') { const n = npcAlvoDoAtaque(a); if (n) { const e = inimigoDeNpc(n); ini.push(e); vivos.push(e); a.alvo = e.nome; linhas.push({ texto: `${e.nome} entra no combate!`, golpe: true }); const k = chaveNpc(n.nome), np = S.mesa.npcs || {}; mesaUpd = { inimigos: ini.filter((x) => x.vida > 0), rodada: 1, ...(np[k] ? { npcs: { ...np, [k]: { ...np[k], relacao: Math.min(-2, Number(np[k].relacao) || 0) } } } : {}) }; } }
   if (a.origem === 'teste') cc.postura = null;
   else if (vivos.length && ok && (a.pericia === 'Acrobacia' || a.pericia === 'Defesa')) { cc.postura = a.pericia; linhas.push(`${c.nome} se prepara para o próximo golpe (+3 na defesa).`); }
   if (vivos.length && ATAQUE.has(a.pericia) && ok) {
@@ -3818,11 +3897,15 @@ async function executarRolagem() {
     const dano = grau === 'Sucesso crítico' ? base * 2 : base;
     alvo.vida = Math.max(0, alvo.vida - dano);
     linhas.push({ texto: `${c.nome} acerta ${alvo.nome}: ${dano} de dano${ajuda ? ` (com ajuda de ${ajuda} ${ajuda === 1 ? 'companheiro' : 'companheiros'})` : ''}${alvo.vida ? ` (restam ${alvo.vida})` : '. Derrotado!'}`, golpe: true });
-    if (!alvo.vida) { cc.mortos = (cc.mortos || 0) + 1; conquistasAuto(cc, linhas); }
-    mesaUpd = { inimigos: ini.filter((e) => e.vida > 0) };
-    if (!alvo.vida) { const k = chaveNpc(alvo.nome), np = S.mesa.npcs || {}; if (k && np[k] && !np[k].morto) mesaUpd.npcs = { ...np, [k]: { ...np[k], morto: true, relacao: -3 } }; }
+    if (!alvo.vida) { cc.mortos = (cc.mortos || 0) + 1; conquistasAuto(cc, linhas); (S.mortosAgora ||= new Set()).add(chaveNpc(alvo.nome)); }
+    mesaUpd = { ...(mesaUpd || {}), inimigos: ini.filter((e) => e.vida > 0) };
+    if (!alvo.vida) { const k = chaveNpc(alvo.nome), np = mesaUpd.npcs || S.mesa.npcs || {}; if (k && np[k] && !np[k].morto) mesaUpd.npcs = { ...np, [k]: { ...np[k], morto: true, relacao: -3 } }; }
     if (!mesaUpd.inimigos.length) { mesaUpd.rodada = 0; vitoria = Math.min(60, ini.reduce((s2, e) => s2 + Math.ceil(e.vidaMax / 2), 0)); linhas.push({ texto: `Vitória! Todos os inimigos foram derrotados (+${vitoria} XP para o grupo).`, golpe: true }); }
   }
+  // Memória comportamental: o que foi feito a um NPC fica com ele para sempre e pesa na relação.
+  { const ato = a.origem !== 'teste' && atoDoTexto(a.texto, ok); const alvoN = ato && npcAlvoDoAtaque({ ...a, social: !['atacar', 'incendiar', 'roubar'].includes(ato.int) }); const np = mesaUpd?.npcs || S.mesa.npcs || {}, k = alvoN && chaveNpc(alvoN.nome);
+    if (k && np[k]) { const n = { ...np[k] }; n.memoria = [...(n.memoria || []), { ato: ato.id, por: c.nome, t: Date.now() }].slice(-6); if (ato.d) S.atoTurno = { k, d: ato.d, t: Date.now() }; if (ato.d && !n.morto) { const antes = n.relacao || 0; n.relacao = clamp(antes + ato.d, -3, 3); if (n.relacao !== antes) linhas.push(`${n.nome}: ${RELACOES[String(n.relacao)][0]}.`); } mesaUpd = { ...(mesaUpd || {}), npcs: { ...np, [k]: n } }; } }
+  { const f = ok ? 0 : (S.mesa.falhas || 0) + 1; if (f !== (S.mesa.falhas || 0)) mesaUpd = { ...(mesaUpd || {}), falhas: f }; }
   const danoFalha = a.dano_se_falhar || (vivos.length && !ok && HAB[a.pericia] !== 'social' ? (vivos.some((e) => e.tipo === 'chefe') ? '1d6' : '1d4') : null);
   const protetor = !ok && danoFalha && aliados.filter((x) => x.vida > 0)[rolar(3) - 1];
   if (protetor) { const r = rolarExpr(danoFalha); protetor.vida = Math.max(0, protetor.vida - r.total); linhas.push(`${protetor.nome} se joga na frente de ${c.nome} e leva ${r.total} de dano${protetor.vida ? '' : ', ficando fora de combate'}.`); }
