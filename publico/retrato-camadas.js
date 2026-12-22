@@ -120,7 +120,8 @@ const ORELHA_FERA = {
   tufo: (c) => `<path d="M27 26L23 8L37 19Z" fill="${c}" ${OL}/><path d="M60 19L74 6L71.6 25Z" fill="${c}" ${OL}/>`,
   dragao: (c) => `<path d="M34 23Q25 14 28 2Q37 10 41 20Z" fill="#e9dcc0" ${OL}/><path d="M60 22Q70 13 67.6 1Q58 9 54 20Z" fill="#e9dcc0" ${OL}/><path d="M26 49L12 43L18 52L11 55L20 59Z" fill="${c}" ${OL}/>`,
 };
-const TIPO_ORELHA = { raposa: 'ponta', lobo: 'ponta', gato: 'ponta', tigre: 'ponta', urso: 'redonda', texugo: 'redonda', rato: 'redonda', coelho: 'longa', cervo: 'galhada', coruja: 'tufo', dragao: 'dragao' };
+ORELHA_FERA.nenhuma = () => '';
+const TIPO_ORELHA = { corvo: 'tufo', ave: 'tufo', cavalo: 'ponta', sapo: 'nenhuma', raposa: 'ponta', lobo: 'ponta', gato: 'ponta', tigre: 'ponta', urso: 'redonda', texugo: 'redonda', rato: 'redonda', coelho: 'longa', cervo: 'galhada', coruja: 'tufo', dragao: 'dragao' };
 const BIGODES_FERA = `<path d="M62 60l10-2.4M62 62.4l10 .6M40 61l-9-1.6M40 63.4l-9 1.4" ${TRACO('#000', .7)}/>`;
 const RACA_FRENTE = {
   elfo: (p) => OR(`<path d="M26.4 48.4Q14 41 7 29Q10.6 47 17.6 60Q23 64.4 27 60Z" fill="${p}" ${OL}/><path d="M24 51Q17 46.4 12.6 39.6" ${TRACO(esc(p, .35), .9)}/>`),
@@ -156,12 +157,13 @@ function camadas(o, cores, raca, especie) {
   for (const k of lista(o.marcas)) if (MARCAS[k]) frente += FX(MARCAS[k](pele));
   for (const k of lista(o.maq)) if (MAQ[k]) frente += FX(MAQ[k](mq));
   if (RACA_FRENTE[raca]) frente += RACA_FRENTE[raca](pele, especie, cab);
-  if (BARBAS[o.barba]) frente += BARBAS[o.barba](cab);
   // A roupa sobe e alarga para sempre cobrir a base do pescoço, em qualquer formato de rosto.
   frente += `<g transform="translate(50 101) scale(1.14 1.3) translate(-50 -101)">${(ROUPAS[o.roupa] || ROUPAS.tunica)(roupa, pele)}${PESCOCO[o.pescoco] ? PESCOCO[o.pescoco](ac) : ""}</g>`;
-  if (FACE[o.face]) frente += FACE[o.face](ac);
-  if (CABECA[o.cabeca]) frente += CABECA[o.cabeca](o.cabeca === 'faixa' || o.cabeca === 'bandana' || o.cabeca === 'laco' || o.cabeca === 'pena' || o.cabeca === 'flores' || o.cabeca === 'mago' || o.cabeca === 'aventureiro' ? hex(cores.acess, '#b3412f') : ac);
-  return { fundo, frente, escala: ESCALA[raca] || '' };
+  // Por cima da roupa e dos adereços de pescoço: barba, depois acessórios de rosto e de cabeça.
+  let topo = BARBAS[o.barba] ? BARBAS[o.barba](cab) : '';
+  if (FACE[o.face]) topo += FACE[o.face](ac);
+  if (CABECA[o.cabeca]) topo += CABECA[o.cabeca](o.cabeca === 'faixa' || o.cabeca === 'bandana' || o.cabeca === 'laco' || o.cabeca === 'pena' || o.cabeca === 'flores' || o.cabeca === 'mago' || o.cabeca === 'aventureiro' ? hex(cores.acess, '#b3412f') : ac);
+  return { fundo, frente, topo, escala: ESCALA[raca] || '' };
 }
 
 G.CRCamadas = {

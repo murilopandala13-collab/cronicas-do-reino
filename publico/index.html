@@ -103,7 +103,7 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
     <div class="txt">
       <h1>Crônicas do Reino</h1>
       <p>Puxe uma cadeira. De 1 a 8 aventureiros, um Mestre que narra tudo, um dado de vinte faces e uma história que continua de onde vocês pararam.</p>
-      <button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 19.2</button>
+      <button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 19.3</button>
     </div>
   </div>
   <div class="lobby-abas" role="tablist" aria-label="Seções da taverna"><button type="button" role="tab" data-lobby="mesas" aria-selected="true">Mesas</button><button type="button" role="tab" data-lobby="novo" aria-selected="false">Sou convidado</button><button type="button" role="tab" data-lobby="abrir" aria-selected="false">Abrir mesa</button></div>
@@ -621,6 +621,17 @@ header.top .marca{font-family:var(--title);font-weight:700;font-size:1.15rem;col
 .inimigo svg{display:block;width:100%;height:62px}
 .inimigo b{display:block;font-family:var(--title);font-weight:700;font-size:.72rem;line-height:1.1;padding:.15rem .25rem 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .inimigo .mini-vida{margin:.2rem .35rem .1rem;height:10px}
+.voz-falha{position:fixed;right:1rem;bottom:1rem;z-index:60;font:inherit;font-size:.8rem;font-weight:700;padding:.4rem .8rem;border-radius:999px;border:1px solid #ffffff33;background:#1c1430ee;color:#fff;cursor:pointer}
+.voz-falha[hidden]{display:none}
+.som-estado{list-style:none;margin:0 0 .6rem;padding:.5rem .7rem;border-radius:12px;background:light-dark(#00000010,#ffffff10);font-size:.82rem;display:grid;gap:.2rem}
+.som-estado b{display:inline-block;min-width:7.5em}
+.tons{display:inline-flex;gap:.3rem;flex-wrap:wrap;margin-left:.6rem;vertical-align:middle}
+.tons button{width:26px;height:26px;border-radius:50%;border:2px solid #0006;cursor:pointer}
+.tons button[aria-pressed="true"]{outline:3px solid var(--sol);outline-offset:1px}
+#log .m-dado,#log .m-alvo{position:relative}
+#log .m-dado::before{content:'ROLAGEM';display:block;font-size:.62rem;font-weight:800;letter-spacing:.12em;opacity:.6;margin-bottom:.15rem}
+#log .m-alvo::before{content:'COMBATE';display:block;font-size:.62rem;font-weight:800;letter-spacing:.12em;opacity:.6}
+#log .m-sis{border-left:3px solid light-dark(#0002,#fff3);padding-left:.6rem;text-align:left}
 .inimigo .pv-num{display:block;text-align:center;font-weight:800;font-size:.72rem;margin:0 0 .3rem;color:var(--soft)}
 .inimigo.chefe{width:116px;border-color:#8f2f2f}
 .inimigo.chefe svg{height:80px}
@@ -1591,7 +1602,7 @@ function dadoSVG(lados, valor, cls = '') {
 // ---------- Estado ----------
 const S = { db: null, user: null, room: null, sample: null, tts: null, dict: null, me: null, mesaId: null, mesa: null, chars: {}, msgs: [], mesas: [], subs: [], loadT: Date.now(), nomes: {}, aba: 'ficha', online: new Set(), visao: null, pend: false, auto: ls.get('cr-autovoz') !== '0', vistos: new Set() };
 const toast = (t) => { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 3800); };
-window.addEventListener('cr-voice-error', (e) => toast(e.detail || 'Não foi possível gerar o áudio.'));
+window.addEventListener('cr-voice-error', () => { let el = $('#vozFalha'); if (!el) { el = document.createElement('button'); el.id = 'vozFalha'; el.type = 'button'; el.className = 'voz-falha'; document.body.append(el); el.addEventListener('click', () => { el.hidden = true; [...document.querySelectorAll('#log [data-ouvir]')].pop()?.click(); }); } el.textContent = '🔈 Voz indisponível · tentar de novo'; el.hidden = false; S.vozFalhou = Date.now(); clearTimeout(el._t); el._t = setTimeout(() => (el.hidden = true), 6000); });
 const aviso = (html) => { const a = $('#aviso'); a.hidden = !html; a.innerHTML = html || ''; };
 const mostrar = (id) => { SOM.tela = id; if (id !== 'criar') for (const el of document.querySelectorAll('#passo0 .miniaturas')) el.innerHTML = ''; if (id !== 'jogo') musicaCena('lobby'); for (const s of ['lobby', 'chegada', 'salao', 'criar', 'jogo']) $('#' + s).hidden = s !== id; { const t = $('#' + id); t.classList.remove('tela-in'); void t.offsetWidth; t.classList.add('tela-in'); } if (id === 'lobby') { $('#btnRetrato').hidden = true; $('#btnConvidar').hidden = true; $('#btnVoz').hidden = true; $('#btnPularVoz').hidden = true; $('#btnPararVoz').hidden = true; } $('#voltar').hidden = id === 'lobby'; $('#btnMesaMenu').hidden = id === 'lobby'; if (id !== 'jogo') { $('#veu').hidden = true; $('#anterior').hidden = true; } scrollTo(0, 0); };
 const meuChar = () => S.chars[S.me];
@@ -1849,9 +1860,12 @@ function retratoNovo(a, s, raca = 'humano', especie = '') {
     frecklesColor: [h(escurece(pele, 0.62))], glassesColor: ['2b1d14'], earringsColor: [h(cor(a.corAcess, '#e0b040'))], hairAccessoriesColor: ['e0668a'],
   });
   const k = CRCamadas.camadas(o, { pele, cabelo: cab, roupa, acess: a.corAcess, maq }, raca, especie);
-  const face = rosto.replace('<svg ', '<svg x="3" y="3" width="94" height="94" ');
+  let barbaTopo = '', rostoSem = rosto;
+  { const uso = /<use transform="translate\(([-\d.]+) ([-\d.]+)\)" href="(#beard-[^"]+)"[^>]*\/>/.exec(rosto);
+    if (uso) { rostoSem = rosto.replace(uso[0], ''); barbaTopo = `<svg x="3" y="3" width="94" height="94" viewBox="0 0 980 980" fill="none"><use transform="translate(${207 + Number(uso[1])} ${171 + Number(uso[2])})" href="${uso[3]}"/></svg>`; } }
+  const face = rostoSem.replace('<svg ', '<svg x="3" y="3" width="94" height="94" ');
   return `<svg viewBox="0 0 100 100" width="${s}" height="${s}" aria-hidden="true"><rect width="100" height="100" fill="${fundo}"/><circle cx="50" cy="44" r="42" fill="#fff" opacity=".08"/>`
-    + k.fundo + (k.escala ? `<g transform="${k.escala}">${face}${k.frente}</g>` : face + k.frente) + '</svg>';
+    + k.fundo + (k.escala ? `<g transform="${k.escala}">${face}${k.frente}${barbaTopo}${k.topo}</g>` : face + k.frente + barbaTopo + k.topo) + '</svg>';
 }
 /** Fora da criação, o retrato vira uma imagem só (em vez de centenas de traços na página) e fica guardado: a mesa e a taverna ficam bem mais leves. */
 const RET_CACHE = new Map();
@@ -2018,7 +2032,7 @@ function avatar(a0, s = 64, raca = 'humano', especie = '') {
     + `<g ${OL}>${acc}</g></g></svg>`;
 }
 // Povo-fera: avatar de gente com as orelhas do animal. Só companheiros e NPCs sem visual próprio ainda usam o retrato de bicho.
-const avatarDe = (c, s) => (c?.raca === 'fera' && !c?.aparencia && ESPECIES.includes(c?.especie) && c.especie !== 'humano' ? animalSVG(c.especie, c.nome || 'x', s) : avatar(c?.aparencia || retratoPadrao(c), s, c?.raca, c?.especie));
+const avatarDe = (c, s) => (c?.raca === 'fera' && !c?.aparencia && ESPECIES.includes(c?.especie) && c.especie !== 'humano' ? feraSVG(c.especie, c.nome || 'x', s) : avatar(c?.aparencia || retratoPadrao(c), s, c?.raca, c?.especie));
 function descreverVisual(a) {
   if (FOTO_OK(a?.foto)) return 'retrato a partir de uma foto';
   a = { ...AV_PADRAO, ...(a || {}) };
@@ -2059,7 +2073,7 @@ function renderVisualNovo() {
   titulo('#pRoupa', 'Roupa', 'miniaturas'); $('#pRoupa').innerHTML = L.roupa.map((v) => `<button type="button" aria-pressed="${o.roupa === v}" data-av="roupa" data-v="${v}">${avatar({ ...C.av, foto: null, roupa: v }, 64, C.raca, C.especie)}<span>${R.roupa[v]}</span></button>`).join('');
   titulo('#pAcess', 'Acessório de cabeça e cabelo', 'miniaturas'); $('#pAcess').innerHTML = minisN('cabeca', o) + `<button type="button" aria-pressed="${Boolean(o.flor)}" data-av="n.flor" data-v="1">${avatar({ ...C.av, foto: null, n: { ...o, flor: true } }, 64, C.raca, C.especie)}<span>Flor</span></button>`;
   $('#pFace').innerHTML = minisN('face', o); $('#pOculos').innerHTML = minisN('oculos', o); $('#pBrinco').innerHTML = minisN('brinco', o); $('#pPescoco').innerHTML = minisN('pescoco', o);
-  for (const [id, k, pad] of [['#pPele', 'pele'], ['#pCorCabelo', 'corCabelo'], ['#pOlhos', 'olhos'], ['#pCorRoupa', 'corRoupa'], ['#pFundo', 'fundo'], ['#pCorAcess', 'corAcess', '#e0b040'], ['#pCorMaq', 'corMaq', '#c2325a']]) $(id).innerHTML = corBtn(/^#[0-9a-f]{6}$/i.test(C.av[k]) ? C.av[k] : pad || AV_PADRAO[k], k);
+  for (const [id, k, pad] of [['#pPele', 'pele'], ['#pCorCabelo', 'corCabelo'], ['#pOlhos', 'olhos'], ['#pCorRoupa', 'corRoupa'], ['#pFundo', 'fundo'], ['#pCorAcess', 'corAcess', '#e0b040'], ['#pCorMaq', 'corMaq', '#c2325a']]) $(id).innerHTML = corBtn(/^#[0-9a-f]{6}$/i.test(C.av[k]) ? C.av[k] : pad || AV_PADRAO[k], k) + (k === 'pele' ? `<span class="tons">${cores(PELES.slice(0, 8), C.av.pele, 'pele')}</span>` : '');
   for (const id of ['#pOlhoForma', '#pSobr', '#pNariz', '#pExpr', '#pBarba', '#pRoupa', '#pAcess', '#pDetalhe']) $(id).parentElement.classList.add('larga');
 }
 // ----- Roda de cores: matiz pelo ângulo, saturação pela distância do centro, brilho na barra -----
@@ -2181,8 +2195,8 @@ async function avancar() {
       conceito: $('#cConceito').value.trim(), historia: $('#cHist').value.trim(), tracos: [...C.tracos], aparencia: { ...C.av },
       raca: C.raca, especie: C.raca === 'fera' ? C.especie : 'humano', mana: manaMax, manaMax, arquetipo: C.arq, atrib, desv, hab, prat: {}, pontos: 0, sobrenatural: C.genero === 'fantastico' || Boolean(ARQ[C.arq].sobrenatural) || (Boolean(ARQ[C.arq].livre) && Object.keys(C.extra).some((q) => HAB[q] === 'arcano' && C.extra[q] > 0)), vida, vidaMax: vida, xp: 0, nivel: 1, moedas: g.moedas, inventario: g.kit.slice(), condicoes: [], criadoEm: Date.now(),
     });
-    await S.db.collection(`mesas/${S.mesaId}/msgs`).add({ t: Date.now(), autor: 'sistema', texto: `${nome} (${RACAS[C.raca].nome}, ${ARQ[C.arq].nome}, ${g.nome}) sentou-se à mesa.` });
-  } catch { toast('Não foi possível salvar o personagem.'); }
+    S.db.collection(`mesas/${S.mesaId}/msgs`).add({ t: Date.now(), autor: 'sistema', texto: `${nome} (${RACAS[C.raca].nome}, ${ARQ[C.arq].nome}, ${g.nome}) sentou-se à mesa.` }).catch(() => {});
+  } catch { S.recemChegado = false; toast('Não foi possível salvar o personagem. Nada foi gravado; tente de novo.'); }
   finally { $('#pAvancar').disabled = false; }
 }
 /** Reduz a foto para 220x220 (JPEG) para caber no registro da mesa. */
@@ -2575,7 +2589,8 @@ function relacoesHTML(m) {
   const al = (m.aliados || []);
   return (al.length ? `<div class="sec"><h4>Companheiros</h4><div class="npc-lista">${al.map((a) => `<button type="button" class="npc-item" data-hud="a:${esc(a.nome)}"><span class="ret">${npcSVG({ nome: a.nome, especie: a.especie }, 40)}</span><span><b>${esc(a.nome)}</b><small>${esc(subDe(a))} · Nv ${esc(a.nivel || 1)} · ${esc(a.vida)}/${esc(a.vidaMax)} PV</small></span></button>`).join('')}</div></div>` : '') + (npcsHTML(m) || (al.length ? '' : '<p class="vazio">Ninguém conhecido ainda. Converse com as pessoas e criaturas da história.</p>'));
 }
-const somHTML = () => `<div class="som-ctl"><button type="button" data-som="fx" aria-pressed="${SOM.fx}">Efeitos ${SOM.fx ? 'ligados' : 'desligados'}</button><button type="button" data-som="musica" aria-pressed="${SOM.musica}">Música ${SOM.musica ? 'ligada' : 'desligada'}</button></div><label class="narr-sel"><span>Voz do narrador</span><select data-narrador>${NARRADORES.map(([id, n]) => `<option value="${id}"${id === vozNarrador() ? ' selected' : ''}>${n}</option>`).join('')}</select><button type="button" class="btn sec sm" data-amostra>▶ Ouvir esta voz</button></label>`;
+const estadoSom = () => { let e = {}; try { e = window.CRSom?.estado?.() || {}; } catch {} const mus = !SOM.musica ? 'desligada' : e.tocando ? 'tocando' : 'em pausa (toque na página para começar)'; const voz = S.tts ? (S.vozFalhou && Date.now() - S.vozFalhou < 60000 ? 'indisponível agora (falhou há pouco)' : 'ativa') : 'indisponível neste servidor'; return `<ul class="som-estado"><li><b>Música</b> ${mus}</li><li><b>Efeitos</b> ${SOM.fx ? 'ligados' : 'desligados'}</li><li><b>Voz do Mestre</b> ${voz}</li></ul>`; };
+const somHTML = () => estadoSom() + `<div class="som-ctl"><button type="button" data-som="fx" aria-pressed="${SOM.fx}">Efeitos ${SOM.fx ? 'ligados' : 'desligados'}</button><button type="button" data-som="musica" aria-pressed="${SOM.musica}">Música ${SOM.musica ? 'ligada' : 'desligada'}</button></div><label class="narr-sel"><span>Voz do narrador</span><select data-narrador>${NARRADORES.map(([id, n]) => `<option value="${id}"${id === vozNarrador() ? ' selected' : ''}>${n}</option>`).join('')}</select><button type="button" class="btn sec sm" data-amostra>▶ Ouvir esta voz</button></label>`;
 function renderGrupoCol() {
   const el = $('#grupoCol'); const m = S.mesa; if (!el || !m || innerWidth < 1200) return;
   const ids = Object.keys(m.jogadores || {});
@@ -3243,10 +3258,13 @@ function animalSVG(esp, nome, s = 64) {
   const olhosA = esp === 'coruja' ? `<g ${OL}><circle cx="38" cy="44" r="10" fill="#fff8e0"/><circle cx="62" cy="44" r="10" fill="#fff8e0"/></g><circle cx="38" cy="45" r="5" fill="#1b120c"/><circle cx="62" cy="45" r="5" fill="#1b120c"/><circle cx="39.5" cy="43" r="1.6" fill="#fff"/><circle cx="63.5" cy="43" r="1.6" fill="#fff"/>` : `<g ${OL}><ellipse cx="39" cy="45" rx="5" ry="6" fill="#fff"/><ellipse cx="61" cy="45" rx="5" ry="6" fill="#fff"/></g><circle cx="40" cy="46" r="3" fill="#1b120c"/><circle cx="62" cy="46" r="3" fill="#1b120c"/><circle cx="41" cy="44.6" r="1.1" fill="#fff"/><circle cx="63" cy="44.6" r="1.1" fill="#fff"/>`;
   return `<svg viewBox="0 0 100 100" width="${s}" height="${s}" aria-hidden="true"><rect width="100" height="100" fill="${pickH(FUNDOS, nome)}"/><circle cx="50" cy="44" r="40" fill="#fff" opacity=".08"/><g ${OL}><path d="M22 100Q24 78 50 76Q76 78 78 100Z" fill="${escurece(c1, .8)}"/>${orelhas ? `<path d="${orelhas}" fill="${c1}"/>` : ''}<ellipse cx="50" cy="50" rx="27" ry="25" fill="${c1}"/></g>${extra}${olhosA}${focinho}</svg>`;
 }
+/** Bicho-gente no estilo novo do retrato: pelagem na cor da espécie, orelhas e focinho pelo traço de raça. */
+const PELO_FERA = { raposa: ['#e8752f', '#8a3a14'], lobo: ['#9aa0aa', '#4a4f58'], urso: ['#9a6a45', '#4a2e1a'], coruja: ['#b08552', '#5a3d20'], gato: ['#e0a050', '#7a4a1c'], texugo: ['#8a8e96', '#2b2926'], cervo: ['#c08a55', '#6b4423'], coelho: ['#e4dbd0', '#9a8a7a'], rato: ['#a8a8b2', '#5a5a64'], corvo: ['#4a4a5e', '#16161f'], dragao: ['#5fae6e', '#1f5a35'], ave: ['#e8c24a', '#a8541c'], sapo: ['#7fb25a', '#3a6a2a'], cavalo: ['#b07a50', '#3b2416'] };
+function feraSVG(esp, nome, s = 64) { const [pele, pelo] = PELO_FERA[esp] || PELO_FERA.lobo; return avatar({ ...retratoPadrao({ nome }), pele, corCabelo: pelo }, s, 'fera', esp); }
 function npcSVG(n, s = 48) {
   const nome = n?.nome || 'Alguém';
   const esp = especieDoNome(nome) || (ESPECIES.includes(n?.especie) ? n.especie : 'humano');
-  if (esp !== 'humano') return animalSVG(esp, nome, s);
+  if (esp !== 'humano') return feraSVG(esp, nome, s);
   return avatar(retratoPadrao({ nome }), s, RACAS[n?.raca] ? n.raca : 'humano');
 }
 const npcDe = (nome) => S.mesa?.npcs?.[chaveNpc(nome)] || { nome };
@@ -3364,12 +3382,15 @@ async function sairDaMesa(id) {
 async function excluirMesa(id) {
   const m = S.mesas.find((x) => x.id === id) || S.mesa;
   if (!(await confirmar('Excluir a mesa?', `"${m?.nome || 'Mesa'}" e toda a história, personagens e mapa serão apagados para todos os jogadores. Isso não pode ser desfeito.`, 'Excluir para sempre', true))) return;
+  if (excluirMesa.rodando) return; excluirMesa.rodando = true;
   try {
-    if (id === S.mesaId) location.hash = '';
     await S.db.doc('mesas/' + id).delete();
+    if (id === S.mesaId) location.hash = '';
+    S.mesas = (S.mesas || []).filter((x) => x.id !== id); try { renderMesas(); } catch {}
     toast('Mesa excluída.');
     for (const sub of ['personagens', 'msgs', 'trava']) { const q = await S.db.collection(`mesas/${id}/${sub}`).limit(3000).get().catch(() => null); for (const d of q?.docs || []) await S.db.doc(`mesas/${id}/${sub}/${d.id}`).delete().catch(() => {}); }
-  } catch { toast('Não foi possível excluir agora.'); }
+  } catch { toast('Não foi possível excluir agora. A mesa continua como estava.'); }
+  finally { excluirMesa.rodando = false; }
 }
 const AJ = { estilo: ['noite', 'cartum'].includes(ls.get('cr-estilo')) ? ls.get('cr-estilo') : 'noite', tema: ls.get('cr-tema') || 'auto', txt: ls.get('cr-txt') || 'n', anim: ls.get('cr-anim') !== '0' };
 function aplicarAjustes() {
@@ -3390,8 +3411,11 @@ function abrirAjustes() {
   };
 }
 // ---------- Notas de atualização ----------
-const VERSAO = 19.2;
+const VERSAO = 19.3;
 const NOVIDADES = [
+  { v: 19.3, data: '22/12/2026', titulo: 'Menos avisos, menos erros falsos',
+    novo: ['NPCs animais e personagens do povo-fera no estilo novo do retrato.', 'Tons de pele naturais prontos ao lado da roda de cores.', 'Painel de som mostra o estado real de música, efeitos e voz.'],
+    corrigido: ['Barbas ficam por cima da roupa e dos adereços.', 'Ganhos e perdas do turno (PV, PM, moedas, XP) aparecem em um aviso só, depois que a rolagem fecha.', 'Erro de voz não interrompe mais o turno: vira um botão discreto de tentar de novo.', 'Fim dos erros falsos ao salvar personagem, registrar jogada e excluir mesa.', 'A rolagem mostra a conta do dado, sem porcentagem.'] },
   { v: 19.2, data: '22/12/2026', titulo: 'Vida dos adversários e roupa no lugar',
     novo: ['Todo adversário em combate mostra a barra de vida com os pontos.', 'Vida por categoria e por nível do grupo: animais 1 a 5, gente comum 1 a 10, monstros 11 a 20 e chefes 40 a 100 no nível 1.'],
     corrigido: ['Quem é derrotado em combate passa a aparecer como morto na lista de conhecidos.', 'A roupa agora sempre cobre o pescoço.', 'Meio-orcs: orelha e presas redesenhadas.'] },
@@ -3746,7 +3770,7 @@ function desenharRolagem() {
   r.innerHTML = `<div class="p pre" style="--cor:${g.cor}"><div class="quem">${esc(a.texto.length > 90 ? a.texto.slice(0, 88) + '…' : a.texto)}</div>
     <div class="pericia-tit">${esc(a.pericia.toUpperCase())}</div>
     <div class="cd-linha"><b class="${m + bp.b >= 0 ? 'pos' : 'neg'}">${fmtMod(m + bp.b)}</b> · Nota <b>${cd}</b>${a.livre ? ` <span class="seg-dif">${['simples', 'media', 'complexa'].map((d) => `<button type="button" data-dif="${d}" aria-pressed="${a.dif === d}">${CD_NOME[d]}</button>`).join('')}</span>` : ` <small>${CD_NOME[a.dif] || ''}</small>`}</div>
-    <div class="det conta">${(() => { const x = chance(m + bp.b, cd, a.dif === 'impossivel'); return x.minimo > 20 ? (a.dif === 'impossivel' ? 'A soma não alcança a nota' : 'Só um 20 resolve') + ` · ${x.pct}% de chance` : `Precisa tirar <b>${x.minimo} ou mais</b> no dado · ${x.pct}% de chance`; })()}${alvoDe(a) ? ` · nota de ${esc(alvoDe(a).nome)}` : ''}</div><div class="det">Perícia ${v}/${HAB_MAX} (${fmtMod(m)})${bp.partes.length ? ' · ' + bp.partes.join(' · ') : ''}.</div>${custoMana(a) ? `<div class="custo-pm">Custo: ${custoMana(a)} PM · você tem ${manaDe(c)}</div>` : ''}
+    <div class="det conta">${(() => { const x = chance(m + bp.b, cd, a.dif === 'impossivel'); return x.minimo > 20 ? (a.dif === 'impossivel' ? 'A soma não alcança a nota' : 'Só um 20 resolve') : `Precisa tirar <b>${x.minimo} ou mais</b> no dado (d20 ${fmtMod(m + bp.b)} contra nota ${cd})`; })()}${alvoDe(a) ? ` · nota de ${esc(alvoDe(a).nome)}` : ''}</div><div class="det">Perícia ${v}/${HAB_MAX} (${fmtMod(m)})${bp.partes.length ? ' · ' + bp.partes.join(' · ') : ''}.</div>${custoMana(a) ? `<div class="custo-pm">Custo: ${custoMana(a)} PM · você tem ${manaDe(c)}</div>` : ''}
     ${habAtivas(c, a.pericia).length ? `<div class="habs-rol"><small>Habilidade de classe</small>${habAtivas(c, a.pericia).map((x) => `<button type="button" data-habc="${esc(x.nome)}" aria-pressed="${a.habc === x.nome}" ${a.habc !== x.nome && custoBase(a) + x.pm > manaDe(c) ? 'disabled' : ''} title="${esc(x.d)}"><b>${esc(x.nome)}</b> ${x.pm} PM<i>${esc(x.d)}</i></button>`).join('')}</div>` : ''}
     <button type="button" class="d dado-btn" id="rolarAgora" aria-label="Rolar o D20">${dadoSVG(20, 20)}</button><div class="dica-arraste">Arraste ou toque no dado para rolar</div>
     <div class="acoes-rol">${a.origem === 'teste' ? '' : '<button type="button" class="btn sec" id="rolCancelar">Cancelar</button>'}<button type="button" class="btn" id="rolarAgora2">Rolar D20</button></div></div>`;
@@ -3806,6 +3830,7 @@ async function executarRolagem() {
     if (luta) { cc.rodadasLuta = (cc.rodadasLuta || 0) + 1; if (cc.rodadasLuta % 2 === 0 && cc.mana < max) { const g = Math.min(max - cc.mana, 5); cc.mana += g; linhas.push(`${c.nome} recupera ${g} PM com o fôlego da luta.`); } }
     else { cc.rodadasLuta = 0; if (!gasto && cc.mana < max) { const g = Math.min(max - cc.mana, Math.max(1, Math.round(max * 0.1))); cc.mana += g; linhas.push(`${c.nome} recupera ${g} PM.`); } } }
   setTimeout(async () => {
+    let registrada = false;
     try {
       const col = S.db.collection(`mesas/${S.mesaId}/msgs`); let t = Date.now();
       if (a.origem !== 'teste') await col.add({ t: t++, autor: 'jogador', uid, nome: c.nome, texto: txt(a.texto, 1200), fala: Boolean(a.fala), sugestao: !a.livre, rol: { pericia: a.pericia, dif: a.dif, grau, total, cd }, respondida: false });
@@ -3819,8 +3844,9 @@ async function executarRolagem() {
       const gatilho = (a.origem === 'teste'
         ? `[RESULTADO OFICIAL DO TESTE, rolado pela página] ${c.nome} tentou: ${a.texto}. ${a.pericia}, ${CD_NOME[a.dif]}: ${grau} (${detalhe}). ${resumo} Narre a consequência coerente com esse resultado. Não peça o mesmo teste de novo.`
         : `[AÇÃO COM RESULTADO OFICIAL, rolado pela página] ${c.nome} ${a.fala ? 'diz' : 'tenta'}${S.mesa.conversa ? ' (em conversa com ' + S.mesa.conversa + ')' : ''}: "${txt(a.texto, 600)}".${a.livre ? ' Esta é uma ação LIVRE, escrita pelo jogador: aplique a regra do CÂNONE e não aceite fatos, itens, poderes ou resultados inventados por ele.' : ''} Perícia ${a.pericia}, ação ${(CD_NOME[a.dif] || 'complexa').toLowerCase()} (nota ${cd}). Resultado: ${grau} (${detalhe}). ${resumo} Narre exatamente esse desfecho: no sucesso a ação dá certo; na falha ela dá errado ou tem um custo; no crítico, algo extraordinário. Não peça teste para esta mesma ação.`);
+      registrada = true;
       if (a.origem === 'teste') await chamarMestre(gatilho); else await fecharRodada(gatilho);
-    } catch { toast('Não foi possível registrar a jogada.'); }
+    } catch (err) { if (!registrada) toast('Não foi possível registrar a jogada. Tente de novo.'); else console.warn('[mestre] resposta falhou depois da jogada registrada', err); }
   }, 1500);
   ROLAGEM = null;
 }
@@ -3867,25 +3893,27 @@ function avisar(titulo, sub = '', cor = 'var(--sol)') {
 }
 function proximoAviso() {
   const box = $('#avisos'); if (!box) return;
+  if (AVISOS.length && $('#rolo') && !$('#rolo').hidden) { avisar.ativo = true; return void setTimeout(proximoAviso, 450); }
   const a = AVISOS.shift();
   if (!a) { avisar.ativo = false; box.innerHTML = ''; return; }
   avisar.ativo = true;
   box.innerHTML = `<div class="aviso" style="--cor:${a.cor}"><b>${esc(a.titulo)}</b>${a.sub ? `<span>${esc(a.sub)}</span>` : ''}</div>`;
-  setTimeout(() => { box.firstElementChild?.classList.add('sai'); setTimeout(proximoAviso, 220); }, 1700);
+  setTimeout(() => { box.firstElementChild?.classList.add('sai'); setTimeout(proximoAviso, 220); }, AVISOS.length > 2 ? 1100 : 1900);
 }
 const nomesItens = (c) => (c?.inventario || []).map(itemNome);
 /** Compara o personagem antes e depois e enfileira os avisos de ganho e perda. */
 function avisosDe(antes, depois) {
   if (!antes || !depois) return;
-  const dv = (depois.vida ?? 0) - (antes.vida ?? 0); if (dv) efeito(dv > 0 ? 'cura' : 'dano'); if (dv) avisar(`${dv > 0 ? '+' : '−'} ${Math.abs(dv)} PV`, `${depois.vida}/${depois.vidaMax} vida`, dv > 0 ? '#22c55e' : '#ef4444');
-  const dm = manaDe(depois) - manaDe(antes); if (dm > 0) efeito('mana'); if (dm) avisar(`${dm > 0 ? '+' : '−'} ${Math.abs(dm)} PM`, `${manaDe(depois)}/${manaMaxDe(depois)} mana`, '#38bdf8');
-  const dmo = (depois.moedas ?? 0) - (antes.moedas ?? 0); if (dmo > 0) efeito('moeda'); if (dmo) avisar(`${dmo > 0 ? '+' : '−'} ${Math.abs(dmo)} moedas`, '', '#e7b53c');
+  { const dv = (depois.vida ?? 0) - (antes.vida ?? 0), dm = manaDe(depois) - manaDe(antes), dmo = (depois.moedas ?? 0) - (antes.moedas ?? 0), dx = (depois.xp ?? 0) - (antes.xp ?? 0);
+    if (dv) efeito(dv > 0 ? 'cura' : 'dano'); else if (dm > 0) efeito('mana'); if (dmo > 0) efeito('moeda');
+    const sinal = (n, r) => `${n > 0 ? '+' : '−'} ${Math.abs(n)} ${r}`, partes = [];
+    if (dv) partes.push(sinal(dv, 'PV')); if (dm) partes.push(sinal(dm, 'PM')); if (dmo) partes.push(sinal(dmo, 'moedas')); if (dx > 0) partes.push(sinal(dx, 'XP'));
+    if (partes.length) avisar(partes.join(' · '), `${depois.vida}/${depois.vidaMax} vida · ${manaDe(depois)}/${manaMaxDe(depois)} mana`, dv < 0 ? '#ef4444' : dv > 0 ? '#22c55e' : dm ? '#38bdf8' : dx > 0 ? '#a78bfa' : '#e7b53c'); }
   const a1 = nomesItens(antes); for (const n of nomesItens(depois)) { const i = a1.indexOf(n); if (i >= 0) a1.splice(i, 1); else { avisar(`+ ${n}`, 'guardado na mochila', '#e7b53c'); efeito('item'); } }
   for (const n of a1) avisar(`− ${n}`, 'saiu da mochila', '#a39cbd');
-  const dx = (depois.xp ?? 0) - (antes.xp ?? 0); if (dx > 0) avisar(`+ ${dx} XP`, '', '#a78bfa');
   const ha = habDe(antes), hd = habDe(depois);
   for (const k of Object.keys(HAB)) if ((hd[k] || 0) > (ha[k] || 0)) avisar(`${k} +${(hd[k] || 0) - (ha[k] || 0)}`, `agora ${hd[k]} (${fmtMod(modDe(hd[k]))})`, GRUPOS[HAB[k]].cor);
-  if ((depois.nivel || 1) > (antes.nivel || 1)) avisar(`Nível ${depois.nivel}!`, `+${PONTOS_NIVEL_HAB} pontos de perícia`, '#e7b53c');
+  if ((depois.nivel || 1) > (antes.nivel || 1)) { const dn = (depois.nivel || 1) - (antes.nivel || 1); avisar(`Nível ${depois.nivel}!`, `vida máxima ${antes.vidaMax} → ${depois.vidaMax} · +${PONTOS_NIVEL_HAB * dn} pontos de perícia`, '#e7b53c'); }
   for (const k of (depois.conquistas || []).filter((x) => !(antes.conquistas || []).includes(x))) avisar(`Conquista: ${CONQUISTAS[k]?.[0] || k}`, CONQUISTAS[k]?.[1] || '', '#e7b53c');
 }
 
