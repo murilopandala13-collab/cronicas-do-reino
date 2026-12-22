@@ -103,7 +103,7 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
     <div class="txt">
       <h1>Crônicas do Reino</h1>
       <p>Puxe uma cadeira. De 1 a 8 aventureiros, um Mestre que narra tudo, um dado de vinte faces e uma história que continua de onde vocês pararam.</p>
-      <button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 19</button>
+      <button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 19.1</button>
     </div>
   </div>
   <div class="lobby-abas" role="tablist" aria-label="Seções da taverna"><button type="button" role="tab" data-lobby="mesas" aria-selected="true">Mesas</button><button type="button" role="tab" data-lobby="novo" aria-selected="false">Sou convidado</button><button type="button" role="tab" data-lobby="abrir" aria-selected="false">Abrir mesa</button></div>
@@ -3380,8 +3380,11 @@ function abrirAjustes() {
   };
 }
 // ---------- Notas de atualização ----------
-const VERSAO = 19;
+const VERSAO = 19.1;
 const NOVIDADES = [
+  { v: 19.1, data: '22/12/2026', titulo: 'Retrato no lugar certo',
+    novo: [],
+    corrigido: ['Maquiagem, faixa nos olhos, marcas, barbas, bigodes, acessórios de rosto e traços de raça agora ficam na posição certa do rosto.'] },
   { v: 19, data: '22/12/2026', titulo: 'Retrato novo, roda de cores e Mestre com IA',
     novo: ['Criação de personagem: 15 roupas, 11 barbas e bigodes, acessórios de cabeça, rosto e pescoço, maquiagem, sardas, cicatrizes e marcas.', 'Roda de cores: escolha qualquer cor para pele, cabelo, olhos, roupa, acessórios, maquiagem e fundo.', 'A raça agora muda o retrato: orelhas de elfo, presas de meio-orc, anões mais largos, pequeninos menores e orelhas do povo-fera.', 'Mesas abertas e salas privadas com código.', 'Música própria para a entrada, a criação de mesa e a criação de personagem, com botão de mudo no topo.', 'Mestre com IA generativa: os personagens respondem ao que você diz, com linguagem para maiores de 16 anos.'],
     corrigido: ['Som mais baixo e mais leve.', 'Telas mais leves: menos travadas na criação de personagem e na mesa.', 'Retratos de NPCs no mesmo estilo dos jogadores.'] },
