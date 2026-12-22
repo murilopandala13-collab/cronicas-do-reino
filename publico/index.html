@@ -103,7 +103,7 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
     <div class="txt">
       <h1>Crônicas do Reino</h1>
       <p>Puxe uma cadeira. De 1 a 8 aventureiros, um Mestre que narra tudo, um dado de vinte faces e uma história que continua de onde vocês pararam.</p>
-      <button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 20</button>
+      <button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 20.1</button>
     </div>
   </div>
   <div class="lobby-abas" role="tablist" aria-label="Seções da taverna"><button type="button" role="tab" data-lobby="mesas" aria-selected="true">Mesas</button><button type="button" role="tab" data-lobby="novo" aria-selected="false">Sou convidado</button><button type="button" role="tab" data-lobby="abrir" aria-selected="false">Abrir mesa</button></div>
@@ -621,7 +621,7 @@ header.top .marca{font-family:var(--title);font-weight:700;font-size:1.15rem;col
 .inimigo svg{display:block;width:100%;height:62px}
 .inimigo b{display:block;font-family:var(--title);font-weight:700;font-size:.72rem;line-height:1.1;padding:.15rem .25rem 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .inimigo .mini-vida{margin:.2rem .35rem .1rem;height:10px}
-.voz-falha{position:fixed;right:1rem;bottom:1rem;z-index:60;font:inherit;font-size:.8rem;font-weight:700;padding:.4rem .8rem;border-radius:999px;border:1px solid #ffffff33;background:#1c1430ee;color:#fff;cursor:pointer}
+.voz-falha{position:fixed;right:.6rem;bottom:5.2rem;z-index:60;font:inherit;font-size:.8rem;font-weight:700;padding:.4rem .8rem;border-radius:999px;border:1px solid #ffffff33;background:#1c1430ee;color:#fff;cursor:pointer}
 .voz-falha[hidden]{display:none}
 .som-estado{list-style:none;margin:0 0 .6rem;padding:.5rem .7rem;border-radius:12px;background:light-dark(#00000010,#ffffff10);font-size:.82rem;display:grid;gap:.2rem}
 .som-estado b{display:inline-block;min-width:7.5em}
@@ -1450,15 +1450,8 @@ html[data-estilo=noite] .vez{border-radius:24px}
 <script src="/retrato-camadas.js"></script>
 <script src="/som.js"></script>
 <script src="/plataforma.js"></script>
-<script type="module">
-// Retratos no estilo Lorelei (DiceBear, hospedado aqui mesmo). Enquanto não carrega, o jogo usa o desenho clássico.
-import { Style, Avatar } from '/vendor/dicebear/lite.js';
-try {
-  const estilo = new Style(await (await fetch('/vendor/dicebear/lorelei.min.json')).json()), cache = new Map();
-  window.CRRetrato = { pronto: true, svg(o) { const k = JSON.stringify(o); let v = cache.get(k); if (!v) { v = new Avatar(estilo, o).toString(); if (cache.size > 800) cache.clear(); cache.set(k, v); } return v; } };
-  dispatchEvent(new Event('cr-retrato-pronto'));
-} catch (e) { console.warn('[retrato]', e); }
-</script>
+<!-- Retratos no estilo Lorelei (DiceBear), num arquivo só e sem módulos: carrega igual no computador e no celular. Se falhar, o jogo usa o desenho clássico e tenta de novo. -->
+<script src="/vendor/dicebear/retrato-lorelei.js" onerror="setTimeout(()=>{const s=document.createElement('script');s.src='/vendor/dicebear/retrato-lorelei.js?r='+Date.now();document.head.appendChild(s)},2500)"></script>
 <script>addEventListener("cr-voz-estado",(e)=>{document.body.classList.toggle("narrando",!!e.detail?.falando);try{CRSom.duck(!!e.detail?.falando)}catch{}});</script>
 <script>
 {
@@ -3166,7 +3159,7 @@ async function falar(m, id, manual = false) {
   } catch (e) {
     console.warn('[voz]', e);
     if (id) S.falados.delete(id);
-    toast('A voz não pôde começar. Toque em “Ouvir” novamente.');
+    window.dispatchEvent(new Event('cr-voice-error'));   // aviso discreto com botão de tentar de novo, sem cobrir a caixa de texto
   }
 }
 
@@ -3424,8 +3417,9 @@ function abrirAjustes() {
   };
 }
 // ---------- Notas de atualização ----------
-const VERSAO = 20;
+const VERSAO = 20.1;
 const NOVIDADES = [
+  { v: 20.1, data: '22/12/2026', titulo: 'Celular de verdade', novo: ['No celular a partida ocupa a tela inteira e as cinco abas cabem.', 'Ao escolher ou escrever, as opções ganham a tela.'], corrigido: ['Retrato novo igual no computador e no celular: carrega num arquivo só.', 'Site mais leve no 4G: arquivos comprimidos e sem baixar de novo o que não mudou.', 'Barra do topo cabe em telas estreitas.', 'Aviso de voz bloqueada não cobre mais a caixa de texto.'] },
   { v: 20, data: '22/12/2026', titulo: 'Um mundo que lembra de você', novo: ['NPCs guardam o que você fez: agressão, roubo flagrado, ofensa, gentileza, ajuda e promessa mudam para sempre o tom, o preço e o que eles aceitam contar.', 'Marcos da mesa: segredos, itens únicos e conflitos resolvidos mudam a sala para todos e são a principal fonte de XP.', 'Traços, manias e defeitos da ficha valem no dado: agir de acordo com eles dá +1 e devolve um pouco de mana.', 'Itens da mochila citados numa jogada criativa dão +1.', 'Sinergia: o traço de um colega de mesa, ou a ajuda dele, soma na sua rolagem.', 'O Mestre ajusta o clima ao estado do grupo: feridos, sem mana ou numa sequência de falhas.'], corrigido: ['Atacar um personagem conhecido abre o combate com barra de vida.', 'Quem já foi derrotado não volta ao combate.', 'Tabela de dados sem porcentagem.'] },
   { v: 19.4, data: '22/12/2026', titulo: 'Celular, volta à mesa e fala de época', novo: ['Celular: a partida cabe na tela, a barra do topo ficou enxuta e os efeitos pesados saem em tela pequena.', 'Saiu da mesa? Seu personagem fica guardado e volta com você ao sentar de novo.'], corrigido: ['Personagens do mundo falam como gente da sua época, sem gíria moderna; palavrão só de quem tem esse temperamento.', 'Sair da mesa não joga mais você de volta à taverna se você já entrou em outra.'] },
   { v: 19.3, data: '22/12/2026', titulo: 'Menos avisos, menos erros falsos',

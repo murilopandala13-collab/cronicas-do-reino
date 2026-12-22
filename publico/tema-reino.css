@@ -208,3 +208,24 @@ html{-webkit-text-size-adjust:100%}
   .mesa,.caixa,.cx,.bloco{box-shadow:0 2px 8px #0005!important}
 }
 @media (pointer:coarse){button,.btn,select{touch-action:manipulation}}
+
+/* ===== Atualização 20.1: celular de verdade (telas de 360px). A partida ocupa a tela inteira, sem rolagem da página; as abas cabem todas. ===== */
+@media (max-width:700px){
+  header.top{height:50px;box-sizing:border-box;position:sticky;top:0;gap:.25rem;padding:.4rem .4rem}
+  .topo-btn,.topo-retrato{min-width:32px;width:32px;height:32px;font-size:.95rem;padding:0}
+  #sairConta{width:auto!important;padding:0 .55rem!important}
+  #jogo{position:fixed;left:0;right:0;top:50px;bottom:0;height:auto;max-width:none;margin:0;padding:.35rem .35rem calc(74px + env(safe-area-inset-bottom));overflow:hidden}
+  #jogo .palco{height:100%!important;border-radius:18px}
+  #jogo #log{min-height:0;padding:.8rem .85rem}
+  .abas{display:grid!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);overflow:hidden;gap:.15rem;padding:.3rem .3rem calc(.3rem + env(safe-area-inset-bottom))}
+  .abas button{min-width:0;min-height:50px;padding:.2rem .1rem;font-size:.68rem;overflow:hidden;text-overflow:ellipsis}
+  #sug{max-height:38dvh}
+  .passos-criar,.criar-passos{overflow-x:auto;scrollbar-width:none}
+}
+/* Escolhendo ou escrevendo no celular: a cena sai e as opções ganham a tela. */
+@media (max-width:700px){
+  #jogo .palco[data-modo=opcoes] .cena,#jogo .palco[data-modo=escrever] .cena{display:none}
+  #jogo .palco[data-modo=opcoes] #log{flex:0 1 22%;min-height:56px}
+  #jogo .palco[data-modo=opcoes] #sug{flex:1 1 auto;max-height:none;min-height:0}
+  #jogo .palco[data-modo=opcoes] #objetivo,#jogo .palco[data-modo=escrever] #objetivo{margin-top:.4rem}
+}

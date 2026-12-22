@@ -4,6 +4,8 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
+const COMPRIMIDOS = new Map(); // arquivos estáticos já comprimidos, por caminho e versão
 import { fileURLToPath } from 'node:url';
 import { criarTTSProvider, obterTTSProviderId, obterVozNarrador, resolverVoz, prepararTextoVoz, descreverTTS, HUMORES_VALIDOS, NARRADORES_VALIDOS } from './tts.mjs';
 import { musicaInfo, servirMusica } from './musica.mjs';
@@ -681,7 +683,18 @@ const srv = http.createServer(async (req, res) => {
     let arq = p === '/' ? '/index.html' : p;
     const alvo = path.join(RAIZ, 'publico', path.normalize(arq).replace(/^(\.\.[/\\])+/, ''));
     if (!alvo.startsWith(path.join(RAIZ, 'publico')) || !fs.existsSync(alvo) || fs.statSync(alvo).isDirectory()) { res.writeHead(404); return res.end('Não encontrado'); }
-    res.writeHead(200, { 'content-type': TIPOS[path.extname(alvo)] || 'application/octet-stream', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin' });
+    // ETag: o navegador revalida e, se nada mudou, recebe 304 sem baixar de novo. Texto vai comprimido (pesa muito menos no celular).
+    const st = fs.statSync(alvo), etag = `"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"`, tipo = TIPOS[path.extname(alvo)] || 'application/octet-stream';
+    const cab = { 'content-type': tipo, 'cache-control': 'no-cache', etag, vary: 'accept-encoding', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin' };
+    if (req.headers['if-none-match'] === etag) { res.writeHead(304, cab); return res.end(); }
+    const aceita = String(req.headers['accept-encoding'] || ''), comprime = /^(text\/|application\/(javascript|json|manifest\+json)|image\/svg)/.test(tipo) && st.size > 1024 && st.size < 4e6;
+    const enc = comprime && /\bbr\b/.test(aceita) ? 'br' : comprime && /\bgzip\b/.test(aceita) ? 'gzip' : null;
+    if (enc) {
+      const k = `${enc}|${alvo}|${etag}`; let buf = COMPRIMIDOS.get(k);
+      if (!buf) { const cru = fs.readFileSync(alvo); buf = enc === 'br' ? zlib.brotliCompressSync(cru, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } }) : zlib.gzipSync(cru, { level: 6 }); if (COMPRIMIDOS.size > 200) COMPRIMIDOS.clear(); COMPRIMIDOS.set(k, buf); }
+      res.writeHead(200, { ...cab, 'content-encoding': enc, 'content-length': buf.length }); return res.end(buf);
+    }
+    res.writeHead(200, { ...cab, 'content-length': st.size });
     fs.createReadStream(alvo).pipe(res);
   } catch (e) {
     console.error(e); if (!res.headersSent) json(res, 500, { erro: 'erro interno' });
