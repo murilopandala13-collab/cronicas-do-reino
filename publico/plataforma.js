@@ -32,6 +32,16 @@
 ${eu.convite ? '<label for="lgCod">Código de convite (só para contas novas)</label><input id="lgCod" autocomplete="off">' : ''}
 <button>Entrar na taverna</button><p class="erro" role="alert"></p></form>`;
       document.body.append(f);
+      // Música calma na entrada (começa no primeiro toque, como o navegador exige) e botão de mudo.
+      try {
+        const S0 = window.CRSom, mudo = document.createElement('button'); mudo.type = 'button'; mudo.setAttribute('aria-label', 'Ligar ou desligar a música');
+        mudo.style.cssText = 'position:fixed;top:14px;right:14px;width:48px;height:48px;min-height:0;margin:0;border-radius:50%;font-size:1.3rem;background:#2a1f4d;box-shadow:0 3px 0 #0c0816';
+        const pinta = () => { mudo.textContent = S0 && S0.musica ? '🎵' : '🔇'; };
+        const tocar = () => { if (!S0 || !f.isConnected) return; S0.desbloquear().then(() => { if (f.isConnected) S0.clima({ humor: 'login', cena: 'lobby', mundo: 'livre' }); }).catch(() => {}); };
+        mudo.addEventListener('click', (e) => { e.stopPropagation(); if (!S0) return; S0.musica = !S0.musica; pinta(); tocar(); });
+        f.addEventListener('pointerdown', tocar, { once: true }); f.addEventListener('keydown', tocar, { once: true });
+        pinta(); f.append(mudo);
+      } catch (e) { console.warn('[som]', e); }
       f.querySelector('form').addEventListener('submit', async (e) => {
         e.preventDefault();
         try {

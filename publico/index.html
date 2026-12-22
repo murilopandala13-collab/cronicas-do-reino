@@ -46,6 +46,7 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
   <button class="topo-btn" id="btnVoz" aria-label="Voz do narrador" title="Voz do narrador" hidden>🔈</button>
   <button class="topo-btn" id="btnPularVoz" aria-label="Pular fala atual" title="Pular fala atual" hidden>⏭</button>
   <button class="topo-btn" id="btnPararVoz" aria-label="Interromper narração" title="Interromper narração" hidden>⏹</button>
+  <button class="topo-btn" id="btnMudo" data-som="musica" aria-label="Ligar ou desligar a música" title="Ligar ou desligar a música">🎵</button>
   <button class="topo-btn" id="btnAjuda" aria-label="Como jogar" title="Como jogar">?</button>
   <button class="topo-btn" id="btnAjustes" aria-label="Ajustes" title="Ajustes"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.4"/><circle cx="10" cy="17" r="2.4"/></svg></button>
   <button class="topo-btn" id="btnMesaMenu" aria-label="Opções da mesa" title="Opções da mesa" hidden>⋯</button>
@@ -102,7 +103,7 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
     <div class="txt">
       <h1>Crônicas do Reino</h1>
       <p>Puxe uma cadeira. De 1 a 8 aventureiros, um Mestre que narra tudo, um dado de vinte faces e uma história que continua de onde vocês pararam.</p>
-      <button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 18</button>
+      <button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 19</button>
     </div>
   </div>
   <div class="lobby-abas" role="tablist" aria-label="Seções da taverna"><button type="button" role="tab" data-lobby="mesas" aria-selected="true">Mesas</button><button type="button" role="tab" data-lobby="novo" aria-selected="false">Sou convidado</button><button type="button" role="tab" data-lobby="abrir" aria-selected="false">Abrir mesa</button></div>
@@ -140,6 +141,9 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
       <textarea id="mPremissa" rows="3" maxlength="600">Uma fenda de luz se abriu perto da vila de Brumafria e trouxe pessoas de épocas diferentes para um reino medieval.</textarea>
       <label for="mVagas">Jogadores na mesa</label>
       <select id="mVagas"><option value="1">1 jogador</option><option value="2" selected>2 jogadores</option><option value="3">3 jogadores</option><option value="4">4 jogadores</option><option value="5">5 jogadores</option><option value="6">6 jogadores</option><option value="7">7 jogadores</option><option value="8">8 jogadores</option></select>
+      <label for="mAcesso">Quem pode entrar</label>
+      <select id="mAcesso"><option value="aberta">Mesa aberta: qualquer pessoa do site pode entrar</option><option value="privada">Sala privada: só entra quem tiver o código</option></select>
+      <p style="font-size:.88rem;color:var(--soft);margin:.4rem 0 0">Na sala privada, a mesa não aparece na taverna para os outros. Você recebe um código para passar aos amigos.</p>
       <label for="mTom">Tom</label>
       <select id="mTom"><option>Épico e encantado</option><option>Aventura</option><option>Mistério</option><option>Sombrio</option><option>Leve e bem-humorado</option></select>
       <label for="mNarrador">Voz do narrador</label>
@@ -223,6 +227,13 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
         <div class="grupo larga"><h4>Roupa</h4><div class="miniaturas" id="pRoupa"></div></div>
         <div class="grupo"><h4>Cor da roupa</h4><div class="cores" id="pCorRoupa"></div></div>
         <div class="grupo larga"><h4>Acessório</h4><div class="miniaturas" id="pAcess"></div></div>
+        <div class="grupo larga so-novo"><h4>Acessório de rosto</h4><div class="miniaturas" id="pFace"></div></div>
+        <div class="grupo larga so-novo"><h4>Óculos</h4><div class="miniaturas" id="pOculos"></div></div>
+        <div class="grupo larga so-novo"><h4>Brincos</h4><div class="miniaturas" id="pBrinco"></div></div>
+        <div class="grupo larga so-novo"><h4>Pescoço</h4><div class="miniaturas" id="pPescoco"></div></div>
+        <div class="grupo so-novo"><h4>Cor dos acessórios</h4><div class="cores" id="pCorAcess"></div></div>
+        <div class="grupo so-novo"><h4>Maquiagem</h4><div class="opcoes" id="pMaq"></div></div>
+        <div class="grupo so-novo"><h4>Cor da maquiagem</h4><div class="cores" id="pCorMaq"></div></div>
         <div class="grupo"><h4>Fundo</h4><div class="cores" id="pFundo"></div></div>
       </div>
       <div id="passo1" hidden>
@@ -1399,6 +1410,21 @@ html[data-estilo=noite] .vez{border-radius:24px}
 .vols input[type=range]{width:100%;accent-color:var(--ember);min-height:32px;padding:0}
 </style>
 <link rel="stylesheet" href="/tema-reino.css">
+<style>
+.cor-btn{width:64px!important;height:44px!important;border-radius:14px!important;position:relative}
+.cor-btn::after{content:"";position:absolute;right:-6px;bottom:-6px;width:20px;height:20px;border-radius:50%;border:2px solid var(--panel,#1a1626);background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)}
+#rodaCor{position:fixed;z-index:9000;width:236px;padding:14px;border-radius:18px;background:var(--panel,#1a1626);border:2px solid var(--line,#3a3350);box-shadow:0 14px 40px #000a;color:var(--ink,#f3efe6)}
+#rodaCor[hidden]{display:none}
+#rodaCor .roda{position:relative;width:204px;height:204px;border-radius:50%;margin:0 auto;touch-action:none;cursor:crosshair;background:radial-gradient(circle closest-side,#fff,#fff0),conic-gradient(from 90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+#rodaCor .roda i{position:absolute;width:16px;height:16px;margin:-8px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1.5px #000;pointer-events:none}
+#rodaCor label{display:flex;align-items:center;gap:8px;font-size:.8rem;margin-top:10px}
+#rodaCor input[type=range]{flex:1}
+#rodaCor .linha{display:flex;gap:8px;align-items:center;margin-top:10px}
+#rodaCor .amostra{width:36px;height:36px;border-radius:10px;border:2px solid #0008}
+#rodaCor input[type=text]{flex:1;min-width:0;padding:.35rem .5rem;border-radius:8px;font-family:monospace}
+.grupo{content-visibility:auto;contain-intrinsic-size:auto 160px}
+.miniaturas button svg{contain:strict;width:100%;height:auto;aspect-ratio:1}
+</style>
 <script>try{if(localStorage.getItem("cr-musica")===null)localStorage.setItem("cr-musica","1")}catch{}</script>
 <script src="/proc/nucleo.js"></script>
 <script src="/proc/mundos.js"></script>
@@ -1408,6 +1434,8 @@ html[data-estilo=noite] .vez{border-radius:24px}
 <script src="/proc/manejo.js"></script>
 <script src="/proc/enredo.js"></script>
 <script src="/proc/mestre.js"></script>
+<div id="rodaCor" hidden><div class="roda"><i></i></div><label>Brilho <input type="range" min="5" max="100" value="100" id="rodaBrilho"></label><div class="linha"><span class="amostra"></span><input type="text" id="rodaHex" maxlength="7" aria-label="Código da cor"><button type="button" class="btn" id="rodaOk">Pronto</button></div></div>
+<script src="/retrato-camadas.js"></script>
 <script src="/som.js"></script>
 <script src="/plataforma.js"></script>
 <script type="module">
@@ -1564,7 +1592,7 @@ const S = { db: null, user: null, room: null, sample: null, tts: null, dict: nul
 const toast = (t) => { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 3800); };
 window.addEventListener('cr-voice-error', (e) => toast(e.detail || 'Não foi possível gerar o áudio.'));
 const aviso = (html) => { const a = $('#aviso'); a.hidden = !html; a.innerHTML = html || ''; };
-const mostrar = (id) => { if (id !== 'jogo') musicaCena('lobby'); for (const s of ['lobby', 'chegada', 'salao', 'criar', 'jogo']) $('#' + s).hidden = s !== id; { const t = $('#' + id); t.classList.remove('tela-in'); void t.offsetWidth; t.classList.add('tela-in'); } if (id === 'lobby') { $('#btnRetrato').hidden = true; $('#btnConvidar').hidden = true; $('#btnVoz').hidden = true; $('#btnPularVoz').hidden = true; $('#btnPararVoz').hidden = true; } $('#voltar').hidden = id === 'lobby'; $('#btnMesaMenu').hidden = id === 'lobby'; if (id !== 'jogo') { $('#veu').hidden = true; $('#anterior').hidden = true; } scrollTo(0, 0); };
+const mostrar = (id) => { SOM.tela = id; if (id !== 'criar') for (const el of document.querySelectorAll('#passo0 .miniaturas')) el.innerHTML = ''; if (id !== 'jogo') musicaCena('lobby'); for (const s of ['lobby', 'chegada', 'salao', 'criar', 'jogo']) $('#' + s).hidden = s !== id; { const t = $('#' + id); t.classList.remove('tela-in'); void t.offsetWidth; t.classList.add('tela-in'); } if (id === 'lobby') { $('#btnRetrato').hidden = true; $('#btnConvidar').hidden = true; $('#btnVoz').hidden = true; $('#btnPularVoz').hidden = true; $('#btnPararVoz').hidden = true; } $('#voltar').hidden = id === 'lobby'; $('#btnMesaMenu').hidden = id === 'lobby'; if (id !== 'jogo') { $('#veu').hidden = true; $('#anterior').hidden = true; } scrollTo(0, 0); };
 const meuChar = () => S.chars[S.me];
 // O banco do Claude FUNDE objetos no update (não apaga chaves). Por isso uma cadeira que vagou é gravada como null,
 // e toda leitura da mesa passa por aqui para sumir com elas.
@@ -1599,7 +1627,7 @@ function renderLobby() {
     const minha = js.includes(S.me), cheia = js.length >= vagas(m);
     const cap = m.saga?.capitulo ? `Livro ${ROMANO[(m.saga.livro || 1) - 1]} · Capítulo ${m.saga.capitulo}` : m.iniciada ? 'Aventura em andamento' : m.espera && !cheia ? 'Esperando jogadores' : 'Ainda não começou';
     const rostos = (S.lobbyChars[m.id]?.lista || []).slice(0, 8).map((c) => `<span>${avatarDe(c, 34)}</span>`).join('');
-    return `<div class="mesa"><div class="thumb">${cenaSVG(m.cena, 'l' + m.id)}<button type="button" class="mais-mesa" data-mesamenu="${esc(m.id)}" aria-label="Opções de ${esc(m.nome)}">⋯</button>${m.criador === S.me ? `<button type="button" class="lixo-mesa" data-excluir="${esc(m.id)}" aria-label="Excluir ${esc(m.nome)}" title="Excluir mesa">🗑</button>` : ''}${m.codigo ? `<span class="cod-pill">${esc(m.codigo)}</span>` : ''}<span class="cap">${esc(m.local || '')}</span><span class="pill">${js.length}/${vagas(m)}</span></div><div class="info"><b>${esc(m.nome)}</b><small>${esc(cap)} · ${esc(m.tom || '')}</small><div class="rostos">${rostos}<em>${minha ? 'Você joga aqui' : m.criador === S.me ? 'Você criou esta mesa' : cheia ? 'Mesa cheia, pode assistir' : `${vagas(m) - js.length} ${vagas(m) - js.length === 1 ? 'vaga' : 'vagas'}`}</em></div><button class="btn sm" data-abrir="${esc(m.id)}">${minha ? (m.iniciada ? 'Continuar' : 'Abrir o salão') : cheia ? 'Assistir' : 'Conhecer a mesa'}</button></div></div>`;
+    return `<div class="mesa"><div class="thumb">${cenaSVG(m.cena, 'l' + m.id)}<button type="button" class="mais-mesa" data-mesamenu="${esc(m.id)}" aria-label="Opções de ${esc(m.nome)}">⋯</button>${m.criador === S.me ? `<button type="button" class="lixo-mesa" data-excluir="${esc(m.id)}" aria-label="Excluir ${esc(m.nome)}" title="Excluir mesa">🗑</button>` : ''}${m.privada ? '<span class="cod-pill" title="Sala privada: só entra quem tem o código">🔒 Privada</span>' : m.codigo ? `<span class="cod-pill">${esc(m.codigo)}</span>` : ''}<span class="cap">${esc(m.local || '')}</span><span class="pill">${js.length}/${vagas(m)}</span></div><div class="info"><b>${esc(m.nome)}</b><small>${esc(cap)} · ${esc(m.tom || '')}</small><div class="rostos">${rostos}<em>${minha ? 'Você joga aqui' : m.criador === S.me ? 'Você criou esta mesa' : cheia ? 'Mesa cheia, pode assistir' : `${vagas(m) - js.length} ${vagas(m) - js.length === 1 ? 'vaga' : 'vagas'}`}</em></div><button class="btn sm" data-abrir="${esc(m.id)}">${minha ? (m.iniciada ? 'Continuar' : 'Abrir o salão') : cheia ? 'Assistir' : 'Conhecer a mesa'}</button></div></div>`;
   };
   const grupo = (t, dica, l) => (l.length ? `<div class="lobby-sec"><span>${t}<small>${dica}</small></span></div>${l.map(cartao).join('')}` : '');
   box.innerHTML = grupo('Suas mesas', 'você joga ou criou', minhasL) + grupo('Mesas para entrar', 'têm cadeira livre', paraEntrar) + grupo('Mesas cheias', 'dá para assistir', cheias) +
@@ -1715,7 +1743,7 @@ async function criarMesa(e) {
     const local = (MUNDOS[mundo] || MUNDOS.reino).local;
     const premissa = $('#mPremissa').value.trim();
     const nome = $('#mNome').value.trim() || 'Nova campanha';
-    await ref.set({ nome, premissa, tom: $('#mTom').value, narrador: NARRADORES.some((n) => n[0] === $('#mNarrador')?.value) ? $('#mNarrador').value : 'homem', enredo: gerarEnredoInicial({ nome, premissa, tom: $('#mTom').value, mundo, local }), codigo: novoCodigo(), aliados: [], vagas: clamp($('#mVagas').value, 1, 8), npcs: {}, mapa: [], inimigos: [], rodada: 0, formato: S.formato || 'trilogia', saga: (S.formato || 'trilogia') === 'trilogia' ? { livro: 1, capitulo: 0, titulos: [], arcos: [], tituloCapitulo: '', fim: false } : null, criador: S.me, jogadores: { [S.me]: true }, mundo, local, cena: (MUNDOS[mundo] || MUNDOS.reino).cena, missoes: [], resumo: '', teste: null, pensando: null, iniciada: false, criadaEm: Date.now(), atualizadaEm: Date.now() });
+    await ref.set({ nome, premissa, tom: $('#mTom').value, narrador: NARRADORES.some((n) => n[0] === $('#mNarrador')?.value) ? $('#mNarrador').value : 'homem', enredo: gerarEnredoInicial({ nome, premissa, tom: $('#mTom').value, mundo, local }), codigo: novoCodigo(), privada: $('#mAcesso')?.value === 'privada', aliados: [], vagas: clamp($('#mVagas').value, 1, 8), npcs: {}, mapa: [], inimigos: [], rodada: 0, formato: S.formato || 'trilogia', saga: (S.formato || 'trilogia') === 'trilogia' ? { livro: 1, capitulo: 0, titulos: [], arcos: [], tituloCapitulo: '', fim: false } : null, criador: S.me, jogadores: { [S.me]: true }, mundo, local, cena: (MUNDOS[mundo] || MUNDOS.reino).cena, missoes: [], resumo: '', teste: null, pensando: null, iniciada: false, criadaEm: Date.now(), atualizadaEm: Date.now() });
     location.hash = 'm-' + ref.id;
   } catch (err) { const leitor = semEscrita(err) && S.podeEscrever !== true; if (leitor) ativarLeitura(); toast(leitor ? 'Sem permissão para salvar. Entre de novo na sua conta.' : 'Não foi possível abrir a mesa.'); }
   finally { b.disabled = false; }
@@ -1767,7 +1795,7 @@ const pick = (arr) => arr[rolar(arr.length) - 1];
 const escurece = (hex, k = 0.72) => { const n = parseInt(hex.slice(1), 16); const f = (x) => Math.round(x * k).toString(16).padStart(2, '0'); return '#' + f(n >> 16) + f((n >> 8) & 255) + f(n & 255); };
 // ----- Retrato novo: rosto e cabelo desenhados juntos (estilo Lorelei), com fundo e roupa do jogo -----
 const N2 = (q, p = 'variant') => Array.from({ length: q }, (_, i) => p + String(i + 1).padStart(2, '0'));
-const LO = { cabelo: N2(48), rosto: N2(4), olhos: N2(24), sobr: N2(13), nariz: N2(6), boca: [...N2(18, 'happy'), ...N2(9, 'sad')], barba: ['nenhuma', ...N2(2)], oculos: ['nenhum', ...N2(5)], brinco: ['nenhum', ...N2(3)] };
+const LO = { cabelo: N2(48), rosto: N2(4), olhos: N2(24), sobr: N2(13), nariz: N2(6), boca: [...N2(18, 'happy'), ...N2(9, 'sad')], barba: ['nenhuma', ...N2(2), ...CRCamadas.LISTAS.barbaExtra], cabeca: CRCamadas.LISTAS.cabeca, face: CRCamadas.LISTAS.face, pescoco: CRCamadas.LISTAS.pescoco, oculos: ['nenhum', ...N2(5)], brinco: ['nenhum', ...N2(3)] };
 // Personagens criados no desenho clássico ganham o equivalente mais próximo no estilo novo.
 const LO_DE = {
   cabelo: { curto: 'variant01', franja: 'variant13', longo: 'variant40', cacheado: 'variant24', crespo: 'variant05', coque: 'variant38', rabo: 'variant36', trancas: 'variant35', moicano: 'variant27', raspado: 'variant28', careca: 'variant34', 'bagunçado': 'variant20', ondulado: 'variant18', chanel: 'variant15', topete: 'variant04', espetado: 'variant27', dread: 'variant21', maria: 'variant26', coques: 'variant26', lateral: 'variant16', undercut: 'variant47', samurai: 'variant46', black: 'variant39' },
@@ -1783,41 +1811,63 @@ function opcoesRetrato(a0) {
   const semente = a.semente || [a.cabelo, a.rosto, a.expr, a.olhoForma, a.nariz, a.sobrancelha].join('|');
   const sorte = (k, lista = LO[k]) => lista[hR(semente + '/' + k) % lista.length];
   const de = (k, reserva) => (LO[k].includes(m[k]) ? m[k] : reserva);
-  const porNome = Boolean(a.semente);
+  const porNome = Boolean(a.semente), raro = (k, em) => hR(semente + '/' + k) % em === 0;
+  const L = CRCamadas.LISTAS, lista = (v, ok) => (Array.isArray(v) ? v.filter((x) => ok.includes(x)) : null);
+  const marcas = lista(m.marcas, L.marcas) || [...(typeof m.sardas === 'boolean' ? (m.sardas ? ['sardas'] : []) : (porNome ? (raro('sa', 7) ? ['sardas'] : []) : (det.includes('sardas') ? ['sardas'] : []))), ...(porNome ? (raro('ci', 9) ? [sorte('cic', ['cicatrizolho', 'cicatrizbochecha', 'cicatrizboca'])] : []) : [...(det.includes('cicatriz') ? ['cicatrizolho'] : []), ...(det.includes('pinta') ? ['pinta'] : []), ...(det.includes('tatuagem') ? ['tatuagem'] : []), ...(det.includes('olheiras') ? ['olheiras'] : [])])];
+  const maq = lista(m.maq, L.maq) || (porNome ? [] : [...(det.includes('batom') ? ['batom'] : []), ...(det.includes('rubor') ? ['blush'] : []), ...(det.includes('pintura') ? ['guerra'] : []), ...(det.includes('cilios') ? ['delineado'] : [])]);
+  const CAB_DE = { capuz: 'capuz', elmo: 'elmo', chapeu: 'aventureiro', tiara: 'tiara', coroa: 'flores', bandana: 'bandana', chifres: 'chifres', coroaouro: 'coroa' };
+  const FACE_DE = { tapaolho: 'tapaolho', mascara: 'mascara' }, PESC_DE = { cachecol: 'cachecol', colar: 'colar' };
   return {
     cabelo: de('cabelo', porNome ? sorte('cabelo') : LO_DE.cabelo[a.cabelo] || 'variant01'),
     rosto: de('rosto', porNome ? sorte('rosto') : LO_DE.rosto[a.rosto] || 'variant01'),
     olhos: de('olhos', sorte('olhos')), sobr: de('sobr', sorte('sobr')), nariz: de('nariz', sorte('nariz')),
     boca: de('boca', porNome ? sorte('boca', LO.boca.slice(0, 22)) : LO_DE.boca[a.expr] || 'happy01'),
-    barba: de('barba', porNome ? 'nenhuma' : LO_DE.barba[a.barba] || 'nenhuma'),
-    oculos: de('oculos', porNome ? (hR(semente + '/oc') % 9 === 0 ? sorte('oculos', LO.oculos.slice(1)) : 'nenhum') : (['oculos', 'escuros'].includes(a.acess) ? 'variant01' : 'nenhum')),
-    brinco: de('brinco', porNome ? (hR(semente + '/br') % 4 === 0 ? sorte('brinco', LO.brinco.slice(1)) : 'nenhum') : (det.includes('brinco') ? 'variant01' : 'nenhum')),
-    sardas: typeof m.sardas === 'boolean' ? m.sardas : (porNome ? hR(semente + '/sa') % 7 === 0 : det.includes('sardas')),
-    flor: typeof m.flor === 'boolean' ? m.flor : (!porNome && ['flor', 'coroa'].includes(a.acess)),
+    barba: de('barba', porNome ? (raro('ba', 4) ? sorte('barba', LO.barba.slice(1)) : 'nenhuma') : ({ bigode: 'bigode', cavanhaque: 'cavanhaque', costeletas: 'costeletas', longa: 'longa', trancada: 'trancada', rala: 'porfazer' }[a.barba] || LO_DE.barba[a.barba] || 'nenhuma')),
+    oculos: de('oculos', porNome ? (raro('oc', 9) ? sorte('oculos', LO.oculos.slice(1)) : 'nenhum') : (['oculos', 'escuros'].includes(a.acess) ? 'variant01' : 'nenhum')),
+    brinco: de('brinco', porNome ? (raro('br', 4) ? sorte('brinco', LO.brinco.slice(1)) : 'nenhum') : (det.includes('brinco') ? 'variant01' : 'nenhum')),
+    cabeca: de('cabeca', porNome ? (raro('cb', 6) ? sorte('cabeca', ['faixa', 'bandana', 'aventureiro', 'capuz', 'tiara', 'pena', 'mago']) : 'nenhum') : CAB_DE[a.acess] || 'nenhum'),
+    face: de('face', porNome ? (raro('fc', 14) ? sorte('face', ['tapaolho', 'monoculo', 'curativo', 'palha']) : 'nenhum') : FACE_DE[a.acess] || 'nenhum'),
+    pescoco: de('pescoco', porNome ? (raro('pc', 6) ? sorte('pescoco', L.pescoco.slice(1)) : 'nenhum') : PESC_DE[a.acess] || 'nenhum'),
+    roupa: L.roupa.includes(a.roupa) && !porNome ? a.roupa : (porNome ? sorte('roupa', ['tunica', 'manto', 'couro', 'robe', 'armadura', 'colete', 'capa', 'vestido', 'jaqueta']) : 'tunica'),
+    marcas, maq, sardas: marcas.includes('sardas'),
+    flor: typeof m.flor === 'boolean' ? m.flor : (!porNome && a.acess === 'flor'),
   };
 }
-function retratoNovo(a, s) {
+function retratoNovo(a, s, raca = 'humano', especie = '') {
   const cor = (v, padrao) => (/^#[0-9a-f]{6}$/i.test(v) ? v : padrao), h = (c) => c.slice(1);
   const pele = cor(a.pele, AV_PADRAO.pele), cab = cor(a.corCabelo, AV_PADRAO.corCabelo), olho = cor(a.olhos, AV_PADRAO.olhos), roupa = cor(a.corRoupa, AV_PADRAO.corRoupa), fundo = cor(a.fundo, AV_PADRAO.fundo);
-  const o = opcoesRetrato(a);
+  const o = opcoesRetrato(a), propria = !/^variant0[12]$/.test(o.barba) && o.barba !== 'nenhuma';
+  const maq = cor(a.corMaq, '#c2325a');
   const rosto = window.CRRetrato.svg({
     seed: 'cr', idRandomization: true, hairVariant: [o.cabelo], headVariant: [o.rosto], eyesVariant: [o.olhos], eyebrowsVariant: [o.sobr], noseVariant: [o.nariz], mouthVariant: [o.boca],
-    beardProbability: o.barba === 'nenhuma' ? 0 : 100, ...(o.barba === 'nenhuma' ? {} : { beardVariant: [o.barba] }),
+    beardProbability: o.barba === 'nenhuma' || propria ? 0 : 100, ...(o.barba === 'nenhuma' || propria ? {} : { beardVariant: [o.barba] }),
     glassesProbability: o.oculos === 'nenhum' ? 0 : 100, ...(o.oculos === 'nenhum' ? {} : { glassesVariant: [o.oculos] }),
     earringsProbability: o.brinco === 'nenhum' ? 0 : 100, ...(o.brinco === 'nenhum' ? {} : { earringsVariant: [o.brinco] }),
     frecklesProbability: o.sardas ? 100 : 0, hairAccessoriesProbability: o.flor ? 100 : 0,
-    skinColor: [h(pele)], hairColor: [h(cab)], eyesColor: [h(escurece(olho, 0.6))], eyebrowsColor: [h(escurece(cab, 0.45))], mouthColor: ['3a1c16'], noseColor: [h(escurece(pele, 0.45))],
-    frecklesColor: [h(escurece(pele, 0.62))], glassesColor: ['2b1d14'], earringsColor: ['e0b040'], hairAccessoriesColor: ['e0668a'],
+    skinColor: [h(pele)], hairColor: [h(cab)], eyesColor: [h(escurece(olho, 0.6))], eyebrowsColor: [h(escurece(cab, 0.45))], mouthColor: [o.maq.includes('batom') ? h(maq) : '3a1c16'], noseColor: [h(escurece(pele, 0.45))],
+    frecklesColor: [h(escurece(pele, 0.62))], glassesColor: ['2b1d14'], earringsColor: [h(cor(a.corAcess, '#e0b040'))], hairAccessoriesColor: ['e0668a'],
   });
+  const k = CRCamadas.camadas(o, { pele, cabelo: cab, roupa, acess: a.corAcess, maq }, raca, especie);
+  const face = rosto.replace('<svg ', '<svg x="3" y="3" width="94" height="94" ');
   return `<svg viewBox="0 0 100 100" width="${s}" height="${s}" aria-hidden="true"><rect width="100" height="100" fill="${fundo}"/><circle cx="50" cy="44" r="42" fill="#fff" opacity=".08"/>`
-    + rosto.replace('<svg ', '<svg x="3" y="3" width="94" height="94" ')
-    + `<path d="M14 101Q17 86 38 84Q50 92 63 84Q84 86 87 101Z" fill="${roupa}" stroke="#2b1d14" stroke-width="1.6" stroke-linejoin="round"/><path d="M38 84Q50 92 63 84" fill="none" stroke="${escurece(roupa, 0.68)}" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+    + k.fundo + (k.escala ? `<g transform="${k.escala}">${face}${k.frente}</g>` : face + k.frente) + '</svg>';
+}
+/** Fora da criação, o retrato vira uma imagem só (em vez de centenas de traços na página) e fica guardado: a mesa e a taverna ficam bem mais leves. */
+const RET_CACHE = new Map();
+function retratoRapido(a, s, raca, especie) {
+  const k = raca + '|' + especie + '|' + JSON.stringify(a);
+  let u = RET_CACHE.get(k);
+  if (!u) { u = 'data:image/svg+xml,' + encodeURIComponent(retratoNovo(a, 100, raca, especie).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')); if (RET_CACHE.size > 400) RET_CACHE.clear(); RET_CACHE.set(k, u); }
+  return `<svg viewBox="0 0 100 100" width="${s}" height="${s}" aria-hidden="true"><image href="${u}" width="100" height="100"/></svg>`;
 }
 function sortearN() {
-  C.av = { ...C.av, n: { cabelo: pick(LO.cabelo), rosto: pick(LO.rosto), olhos: pick(LO.olhos), sobr: pick(LO.sobr), nariz: pick(LO.nariz), boca: pick(LO.boca.slice(0, 22)), barba: rolar(5) === 1 ? pick(LO.barba) : 'nenhuma', oculos: rolar(7) === 1 ? pick(LO.oculos) : 'nenhum', brinco: rolar(4) === 1 ? pick(LO.brinco) : 'nenhum', sardas: rolar(6) === 1, flor: rolar(12) === 1 } };
+  const L = CRCamadas.LISTAS, hexa = () => '#' + Array.from({ length: 3 }, () => (40 + rolar(180)).toString(16).padStart(2, '0')).join('');
+  C.av = { ...C.av, roupa: pick(L.roupa), corAcess: pick(['#e0b040', '#c9ccd4', '#b3412f', '#2f6f4f', '#3a7bd5', '#7d4fc1']), corMaq: pick(['#c2325a', '#8a2be2', '#d9622b', '#2aa7a0']), corRoupa: rolar(3) === 1 ? hexa() : C.av.corRoupa,
+    n: { cabelo: pick(LO.cabelo), rosto: pick(LO.rosto), olhos: pick(LO.olhos), sobr: pick(LO.sobr), nariz: pick(LO.nariz), boca: pick(LO.boca.slice(0, 22)), barba: rolar(4) === 1 ? pick(LO.barba) : 'nenhuma', oculos: rolar(7) === 1 ? pick(LO.oculos) : 'nenhum', brinco: rolar(4) === 1 ? pick(LO.brinco) : 'nenhum',
+      cabeca: rolar(3) === 1 ? pick(LO.cabeca) : 'nenhum', face: rolar(8) === 1 ? pick(LO.face) : 'nenhum', pescoco: rolar(4) === 1 ? pick(LO.pescoco) : 'nenhum', marcas: rolar(4) === 1 ? [pick(L.marcas)] : [], maq: rolar(5) === 1 ? [pick(L.maq)] : [], flor: rolar(12) === 1 } };
 }
-/** Retrato de quem não tem visual escolhido (NPCs, aliados): rosto, pele e cabelo sorteados pelo nome, sempre iguais para o mesmo nome. */
-const retratoPadrao = (c) => { const x = hR(c?.nome || 'x'); return { ...AV_PADRAO, fundo: FUNDOS[(c?.retrato || 0) % FUNDOS.length], semente: String(c?.nome || 'x'), pele: PELES[x % 8], corCabelo: CORES_CABELO[(x >>> 3) % 10], corRoupa: CORES_ROUPA[(x >>> 7) % CORES_ROUPA.length] }; };
+/** Retrato de quem não tem visual escolhido (NPCs, aliados): rosto, pele, cabelo, roupa e acessórios sorteados pelo nome, sempre iguais para o mesmo nome. */
+const retratoPadrao = (c) => { const x = hR(c?.nome || 'x'); return { ...AV_PADRAO, fundo: FUNDOS[(c?.retrato || x) % FUNDOS.length], semente: String(c?.nome || 'x'), pele: PELES[x % 8], corCabelo: CORES_CABELO[(x >>> 3) % 10], olhos: CORES_OLHOS[(x >>> 5) % 8], corRoupa: CORES_ROUPA[(x >>> 7) % CORES_ROUPA.length], corAcess: ['#e0b040', '#c9ccd4', '#b3412f', '#2f6f4f', '#3a7bd5'][(x >>> 9) % 5] }; };
 addEventListener('cr-retrato-pronto', () => { try { if (!$('#criar').hidden) renderCriar(); else if (S.mesaId) { renderMesa(); renderPainel(); } else renderLobby(); } catch (e) { console.warn('[retrato]', e); } });
 
 /** Avatar vetorial original, montado por camadas a partir das escolhas do jogador. */
@@ -1825,7 +1875,7 @@ const FOTO_OK = (f) => typeof f === 'string' && f.length < 120000 && /^data:imag
 function avatar(a0, s = 64, raca = 'humano', especie = '') {
   const a = { ...AV_PADRAO, ...(a0 || {}) };
   if (FOTO_OK(a.foto)) return `<svg viewBox="0 0 100 100" width="${s}" height="${s}" aria-hidden="true"><image href="${a.foto}" width="100" height="100" preserveAspectRatio="xMidYMid slice"/></svg>`;
-  if (retratoNovoOk(a)) { try { return retratoNovo(a, s); } catch (e) { console.warn('[retrato]', e); } }
+  if (retratoNovoOk(a)) { try { return S.visao === 'criar' ? retratoNovo(a, s, raca, especie) : retratoRapido(a, s, raca, especie); } catch (e) { console.warn('[retrato]', e); } }
   const ok = (v, lista) => (lista.includes(v) ? v : null);
   const pele = /^#[0-9a-f]{6}$/i.test(a.pele) ? a.pele : AV_PADRAO.pele;
   const cab = /^#[0-9a-f]{6}$/i.test(a.corCabelo) ? a.corCabelo : AV_PADRAO.corCabelo;
@@ -1991,20 +2041,54 @@ const opc = (obj, atual, chave) => Object.entries(obj).map(([k, n]) => `<button 
 const cores = (lista, atual, chave) => lista.map((c) => `<button type="button" aria-pressed="${atual === c}" data-av="${chave}" data-v="${c}" style="background:${c}" aria-label="Cor ${c}"></button>`).join('');
 const ROT_N = { nenhuma: 'Sem', nenhum: 'Sem' };
 /** Miniaturas das variantes do retrato novo: cada uma mostra o personagem atual com aquela opção. */
-const minisN = (k, o) => LO[k].map((v, i) => `<button type="button" aria-pressed="${o[k] === v}" data-av="n.${k}" data-v="${v}">${avatar({ ...C.av, foto: null, n: { ...o, [k]: v } }, 64, C.raca, C.especie)}<span>${ROT_N[v] || (v.startsWith('sad') ? 'Sério ' + Number(v.slice(3)) : Number(v.replace(/\D/g, '')))}</span></button>`).join('');
+const rotN = (k, v) => CRCamadas.ROTULOS[k]?.[v] || ROT_N[v] || (v.startsWith('sad') ? 'Sério ' + Number(v.slice(3)) : Number(v.replace(/\D/g, '')));
+const minisN = (k, o) => LO[k].map((v) => `<button type="button" aria-pressed="${o[k] === v}" data-av="n.${k}" data-v="${v}">${avatar({ ...C.av, foto: null, n: { ...o, [k]: v } }, 64, C.raca, C.especie)}<span>${rotN(k, v)}</span></button>`).join('');
+const corBtn = (atual, chave) => `<button type="button" class="cor-btn" data-cor="${chave}" style="background:${atual}" aria-label="Escolher cor na roda de cores"></button>`;
 function renderVisualNovo() {
-  const o = opcoesRetrato(C.av), titulo = (id, t, classe) => { const el = $(id); el.className = classe; el.previousElementSibling.textContent = t; el.parentElement.hidden = false; };
+  const o = opcoesRetrato(C.av), L = CRCamadas.LISTAS, R = CRCamadas.ROTULOS, titulo = (id, t, classe) => { const el = $(id); el.className = classe; el.previousElementSibling.textContent = t; el.parentElement.hidden = false; };
   titulo('#pRosto', 'Rosto', 'miniaturas'); $('#pRosto').innerHTML = minisN('rosto', o);
   titulo('#pCabelo', 'Cabelo', 'miniaturas'); $('#pCabelo').innerHTML = minisN('cabelo', o);
   titulo('#pOlhoForma', 'Formato dos olhos', 'miniaturas'); $('#pOlhoForma').innerHTML = minisN('olhos', o);
   titulo('#pSobr', 'Sobrancelhas', 'miniaturas'); $('#pSobr').innerHTML = minisN('sobr', o);
   titulo('#pNariz', 'Nariz', 'miniaturas'); $('#pNariz').innerHTML = minisN('nariz', o);
   titulo('#pExpr', 'Boca e expressão', 'miniaturas'); $('#pExpr').innerHTML = minisN('boca', o);
-  titulo('#pBarba', 'Barba', 'miniaturas'); $('#pBarba').innerHTML = minisN('barba', o);
-  titulo('#pDetalhe', 'Detalhes', 'opcoes'); $('#pDetalhe').innerHTML = [['sardas', 'Sardas'], ['flor', 'Flor no cabelo']].map(([k, t]) => `<button type="button" aria-pressed="${Boolean(o[k])}" data-av="n.${k}" data-v="1">${t}</button>`).join('');
-  titulo('#pRoupa', 'Brincos', 'miniaturas'); $('#pRoupa').innerHTML = minisN('brinco', o);
-  titulo('#pAcess', 'Óculos', 'miniaturas'); $('#pAcess').innerHTML = minisN('oculos', o);
-  for (const id of ['#pOlhoForma', '#pSobr', '#pNariz', '#pExpr', '#pBarba', '#pRoupa', '#pAcess']) $(id).parentElement.classList.add('larga');
+  titulo('#pBarba', 'Barba e bigode', 'miniaturas'); $('#pBarba').innerHTML = minisN('barba', o);
+  titulo('#pDetalhe', 'Sardas, cicatrizes e marcas', 'opcoes'); $('#pDetalhe').innerHTML = L.marcas.map((k) => `<button type="button" aria-pressed="${o.marcas.includes(k)}" data-av="n.marcas" data-v="${k}">${R.marcas[k]}</button>`).join('');
+  $('#pMaq').innerHTML = L.maq.map((k) => `<button type="button" aria-pressed="${o.maq.includes(k)}" data-av="n.maq" data-v="${k}">${R.maq[k]}</button>`).join('');
+  titulo('#pRoupa', 'Roupa', 'miniaturas'); $('#pRoupa').innerHTML = L.roupa.map((v) => `<button type="button" aria-pressed="${o.roupa === v}" data-av="roupa" data-v="${v}">${avatar({ ...C.av, foto: null, roupa: v }, 64, C.raca, C.especie)}<span>${R.roupa[v]}</span></button>`).join('');
+  titulo('#pAcess', 'Acessório de cabeça e cabelo', 'miniaturas'); $('#pAcess').innerHTML = minisN('cabeca', o) + `<button type="button" aria-pressed="${Boolean(o.flor)}" data-av="n.flor" data-v="1">${avatar({ ...C.av, foto: null, n: { ...o, flor: true } }, 64, C.raca, C.especie)}<span>Flor</span></button>`;
+  $('#pFace').innerHTML = minisN('face', o); $('#pOculos').innerHTML = minisN('oculos', o); $('#pBrinco').innerHTML = minisN('brinco', o); $('#pPescoco').innerHTML = minisN('pescoco', o);
+  for (const [id, k, pad] of [['#pPele', 'pele'], ['#pCorCabelo', 'corCabelo'], ['#pOlhos', 'olhos'], ['#pCorRoupa', 'corRoupa'], ['#pFundo', 'fundo'], ['#pCorAcess', 'corAcess', '#e0b040'], ['#pCorMaq', 'corMaq', '#c2325a']]) $(id).innerHTML = corBtn(/^#[0-9a-f]{6}$/i.test(C.av[k]) ? C.av[k] : pad || AV_PADRAO[k], k);
+  for (const id of ['#pOlhoForma', '#pSobr', '#pNariz', '#pExpr', '#pBarba', '#pRoupa', '#pAcess', '#pDetalhe']) $(id).parentElement.classList.add('larga');
+}
+// ----- Roda de cores: matiz pelo ângulo, saturação pela distância do centro, brilho na barra -----
+const RODA = { k: null, h: 0, s: 0, v: 1 };
+const hsv2hex = (h, s, v) => { const f = (n) => { const k = (n + h / 60) % 6; return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1)))).toString(16).padStart(2, '0'); }; return '#' + f(5) + f(3) + f(1); };
+const hex2hsv = (x) => { const n = parseInt(x.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), d = mx - Math.min(r, g, b); let h = 0; if (d) h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return { h: h * 60, s: mx ? d / mx : 0, v: mx }; };
+let tVisual = 0;
+/** Depois de uma escolha de visual: o espelho muda na hora; as miniaturas são refeitas quando o jogador para de mexer. */
+function agendarVisual(ms = 450) { clearTimeout(tVisual); tVisual = setTimeout(() => { try { if (!$('#criar').hidden && C.passo === 0) renderCriar(); } catch (e) { console.warn('[visual]', e); } }, ms); }
+function rodaPinta(aplicar) {
+  const el = $('#rodaCor'), cor = hsv2hex(RODA.h, RODA.s, RODA.v), a = RODA.h * Math.PI / 180, r = RODA.s * 102;
+  const p = el.querySelector('.roda i'); p.style.left = 102 + Math.cos(a) * r + 'px'; p.style.top = 102 + Math.sin(a) * r + 'px'; p.style.background = cor;
+  el.querySelector('.roda').style.filter = `brightness(${0.25 + RODA.v * 0.75})`; el.querySelector('.amostra').style.background = cor;
+  if (document.activeElement !== $('#rodaHex')) $('#rodaHex').value = cor; $('#rodaBrilho').value = Math.round(RODA.v * 100);
+  if (aplicar && RODA.k) { C.av = { ...C.av, [RODA.k]: cor }; const b = document.querySelector(`.cor-btn[data-cor="${RODA.k}"]`); if (b) b.style.background = cor; espelho(); agendarVisual(700); }
+}
+function rodaAbrir(btn) {
+  const el = $('#rodaCor'); RODA.k = btn.dataset.cor; Object.assign(RODA, hex2hsv(/^#[0-9a-f]{6}$/i.test(C.av[RODA.k]) ? C.av[RODA.k] : '#e0b040'));
+  el.hidden = false; const r = btn.getBoundingClientRect(); el.style.left = Math.max(8, Math.min(innerWidth - 244, r.left)) + 'px'; el.style.top = Math.max(8, Math.min(innerHeight - 330, r.bottom + 8)) + 'px'; rodaPinta(false);
+}
+{ const roda = $('#rodaCor .roda'); let arrasta = false;
+  const mira = (e) => { const r = roda.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2; RODA.h = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360; RODA.s = Math.min(1, Math.hypot(x, y) / (r.width / 2)); rodaPinta(true); };
+  roda.addEventListener('pointerdown', (e) => { arrasta = true; roda.setPointerCapture(e.pointerId); mira(e); });
+  roda.addEventListener('pointermove', (e) => { if (arrasta) mira(e); });
+  roda.addEventListener('pointerup', () => { arrasta = false; });
+  $('#rodaBrilho').addEventListener('input', (e) => { RODA.v = Number(e.target.value) / 100; rodaPinta(true); });
+  $('#rodaHex').addEventListener('input', (e) => { const v = e.target.value.trim(); if (/^#[0-9a-f]{6}$/i.test(v)) { Object.assign(RODA, hex2hsv(v)); rodaPinta(true); } });
+  $('#rodaOk').addEventListener('click', () => { $('#rodaCor').hidden = true; });
+  document.addEventListener('pointerdown', (e) => { const el = $('#rodaCor'); if (!el.hidden && !el.contains(e.target) && !e.target.closest?.('.cor-btn')) el.hidden = true; }, true);
+  document.addEventListener('click', (e) => { const b = e.target.closest?.('.cor-btn'); if (b) rodaAbrir(b); });
 }
 const minis = (obj, chave) => Object.entries(obj).map(([k, n]) => `<button type="button" aria-pressed="${C.av[chave] === k}" data-av="${chave}" data-v="${esc(k)}">${avatar({ ...C.av, foto: null, [chave]: k }, 64, C.raca, C.especie)}<span>${esc(n)}</span></button>`).join('');
 function renderCriar() {
@@ -2030,6 +2114,7 @@ function renderCriar() {
     $('#pCorRoupa').innerHTML = cores(CORES_ROUPA, C.av.corRoupa, 'corRoupa');
     $('#pAcess').innerHTML = minis(ACESS, 'acess');
     $('#pFundo').innerHTML = cores(FUNDOS, C.av.fundo, 'fundo');
+    for (const g of document.querySelectorAll('#passo0 .so-novo')) g.hidden = !novoRetrato;
     if (novoRetrato) renderVisualNovo();
   }
   if (C.passo === 1) {
@@ -2775,6 +2860,8 @@ function trocasConversa(m) {
   return n;
 }
 function recemChegados() { if (!S.mesa?.iniciada) return []; const ult = [...S.msgs].reverse().find((x) => x.autor === 'mestre')?.t || 0; return Object.keys(S.mesa.jogadores || {}).map((id) => S.chars[id]).filter((c) => c && (c.criadoEm || 0) > ult).map((c) => c.nome); }
+/** Regras de enredo do Mestre: faltavam no arquivo, e por isso o pedido para a IA quebrava e o jogo caía sempre no motor reserva. */
+const REGRAS_ENREDO = `ENREDO: o campo "enredo" do estado guarda o rumo da campanha (ato atual, ameaça, objetivo e pistas). A primeira orientação dele vale para o momento atual; as outras são possibilidades, não acontecimentos já decididos. Siga esse rumo sem forçar: se os jogadores forem para outro lado, a história vai junto e as consequências aparecem. Cada resposta precisa mudar alguma coisa: uma informação nova, uma reação, um perigo, uma escolha. Nunca repita uma cena ou uma fala já dada. NPCs lembram do que o grupo fez e disse a eles, guardam rancor ou gratidão e agem por conta própria entre uma cena e outra. Se o grupo atacar, ameaçar, roubar ou matar alguém, o mundo reage: testemunhas, guardas, medo, vingança e reputação. Sugestões de ação devem nascer da cena atual e do que acabou de ser dito, nunca genéricas.`;
 function contexto(gatilho) {
   const m = S.mesa;
   const chars = Object.values(S.chars).filter((c) => m.jogadores?.[c.uid]).map((c) => ({ uid: c.uid, nome: c.nome, genero: c.identidade, pronomes: c.pronomes, idade: c.idade, personalidade: c.tracos, visual: [descreverVisual(c.aparencia), c.descricao].filter(Boolean).join('; '), equipado: c.equip, origem: GEN[c.genero]?.nome, conceito: c.conceito, historia: c.historia, sobrenatural: c.sobrenatural, raca: RACAS[c.raca]?.nome, mana: `${manaDe(c)}/${manaMaxDe(c)}`, arquetipo: ARQ[c.arquetipo]?.nome, segunda_classe: ARQ[c.arquetipo2]?.nome, habilidades_de_classe: habClasse(c).filter((h) => h.ok).map((h) => h.nome), atributos: Object.fromEntries(Object.entries(atribDe(c)).map(([k, v]) => [ATRIB[k]?.[0] || k, k === 'sorte' ? sorteDe(c) : v])), desvantagens: (c.desv || []).map((x) => DESV[x]?.[0]).filter(Boolean), pericias: Object.fromEntries(Object.entries(habDe(c)).filter(([, v]) => v > 0).map(([k, v]) => [k, fmtMod(modDe(v))])), vida: `${c.vida}/${c.vidaMax}`, nivel: c.nivel, xp: c.xp, moedas: c.moedas, inventario: (c.inventario || []).map(itemNome), condicoes: c.condicoes }));
@@ -2782,7 +2869,7 @@ function contexto(gatilho) {
   const saga = m.saga ? { livro_atual: m.saga.livro, capitulo_atual: m.saga.capitulo, titulo_do_capitulo: m.saga.tituloCapitulo, capitulos_neste_livro: m.saga.capitulo, titulos_dos_livros: m.saga.titulos, arcos: m.saga.arcos, terminou: m.saga.fim, respostas_neste_capitulo: respostasCap(m), minimo_de_respostas_por_capitulo: CAP_MIN, plano_do_capitulo: m.saga.plano || '(sem plano: escreva um em "saga.plano")' } : undefined;
   const mundo = mundoDe(m);
   let dicasProc = ''; try { dicasProc = globalThis.MestreProc?.dicas ? MestreProc.dicas(entradaProc(gatilho)) : ''; } catch {}
-  return `${dicasProc ? 'DICAS DE DIREÇÃO (estado vivo dos NPCs e da trama; use):\n' + dicasProc + '\n\n' : ''}INCLUA no JSON o campo "clima" (um de: ${CLIMAS_SOM.join(", ")}) com o clima emocional da cena, e "efeitos.npcs_mortos" (lista de nomes) quando alguém morrer por ação do grupo; NPCs reagem ao que o jogador diz com mente própria, nunca repetem falas e mudam de atitude.\n\n${REGRAS_MESTRE.replace('@@MAPA@@', (mundo.mapa ? REGRA_MAPA : REGRA_LUGARES) + '\n' + REGRA_TEMA)}\n\n${REGRAS_MEMORIA}\n\n${REGRAS_ENREDO}${m.saga ? '\n\n' + REGRAS_SAGA : ''}\n\nMUNDO DA CAMPANHA: ${m.mundo ? mundo.nome + '. ' + (mundo.guia || 'Reino de fantasia medieval com magia, castelos, florestas antigas e animais que falam.') : 'definido pela PREMISSA. Ela diz a época, o lugar e o tom desta campanha: siga-a.'}\n\nCAMPANHA: ${JSON.stringify({ regiao_atual: regiaoDe((m.mapa || []).find((l) => l.nome === m.local)?.r, m.cena, m.local), recem_chegados: recemChegados(), objetivo: m.objetivo || {}, fase_do_capitulo: faseCap(respostasCap(m)), conversa_em_andamento: m.conversa || null, trocas_na_conversa: trocasConversa(m), fatos_estabelecidos: fatosRelevantes(m, gatilho), memoria_cenas: (m.memoriaCenas || []).slice(-6), enredo: m.enredo || gerarEnredoInicial(m), companheiros: (m.aliados || []).map((a) => ({ nome: a.nome, raca: RACAS[a.raca]?.nome, arquetipo: ARQ[a.arquetipo]?.nome, nivel: a.nivel, vida: `${a.vida}/${a.vidaMax}` })), nome: m.nome, premissa: m.premissa, tom: m.tom, jogadores: Object.keys(m.jogadores || {}).length, local: m.local, cena: m.cena, lugares_visitados: (m.mapa || []).map((l) => l.nome), missoes: m.missoes, inimigos_em_cena: (m.inimigos || []).map((e) => ({ nome: e.nome, tipo: e.tipo, vida: `${e.vida}/${e.vidaMax}` })), rodada_de_combate: m.rodada || 0, npcs_conhecidos: Object.values(m.npcs || {}).sort((x, y) => (y.visto || 0) - (x.visto || 0)).slice(0, 14).map((n) => ({ nome: n.nome, especie: n.especie, relacao: n.relacao || 0, papel: n.papel, quer: n.quer, jeito: n.jeito, segredo: n.segredo })), cronica_de_capitulos_anteriores: (m.cronica || []).slice(-8), resumo_ate_agora: m.resumo, saga })}\nPERSONAGENS: ${JSON.stringify(chars)}\nHISTÓRICO RECENTE:\n${hist || '(vazio)'}\n\nGATILHO DESTE TURNO:\n${gatilho}`;
+  return `${dicasProc ? 'DICAS DE DIREÇÃO (estado vivo dos NPCs e da trama; use):\n' + dicasProc + '\n\n' : ''}TOM E CONVERSA (jogo para maiores de 16 anos): os NPCs falam como gente de verdade numa conversa. Respondem DIRETAMENTE ao que o jogador acabou de dizer ou fazer, com falas curtas e personalidade propria; podem zoar, provocar, ser sarcasticos e xingar com palavroes quando combinar com o personagem e a situacao. Humor acido e violencia de aventura sao bem-vindos; nada de conteudo sexual explicito e nada sexual com menores. Faca a historia andar pela conversa: cada resposta reage a ultima fala, revela algo novo ou cria uma consequencia; nunca repita falas, nunca ignore o que foi dito e nunca responda com texto generico. Fique sempre no papel de Mestre: se pedirem algo fora do jogo, responda dentro da historia.\n\nINCLUA no JSON o campo "clima" (um de: ${CLIMAS_SOM.join(", ")}) com o clima emocional da cena, e "efeitos.npcs_mortos" (lista de nomes) quando alguém morrer por ação do grupo; NPCs reagem ao que o jogador diz com mente própria, nunca repetem falas e mudam de atitude.\n\n${REGRAS_MESTRE.replace('@@MAPA@@', (mundo.mapa ? REGRA_MAPA : REGRA_LUGARES) + '\n' + REGRA_TEMA)}\n\n${REGRAS_MEMORIA}\n\n${REGRAS_ENREDO}${m.saga ? '\n\n' + REGRAS_SAGA : ''}\n\nMUNDO DA CAMPANHA: ${m.mundo ? mundo.nome + '. ' + (mundo.guia || 'Reino de fantasia medieval com magia, castelos, florestas antigas e animais que falam.') : 'definido pela PREMISSA. Ela diz a época, o lugar e o tom desta campanha: siga-a.'}\n\nCAMPANHA: ${JSON.stringify({ regiao_atual: regiaoDe((m.mapa || []).find((l) => l.nome === m.local)?.r, m.cena, m.local), recem_chegados: recemChegados(), objetivo: m.objetivo || {}, fase_do_capitulo: faseCap(respostasCap(m)), conversa_em_andamento: m.conversa || null, trocas_na_conversa: trocasConversa(m), fatos_estabelecidos: fatosRelevantes(m, gatilho), memoria_cenas: (m.memoriaCenas || []).slice(-6), enredo: m.enredo || gerarEnredoInicial(m), companheiros: (m.aliados || []).map((a) => ({ nome: a.nome, raca: RACAS[a.raca]?.nome, arquetipo: ARQ[a.arquetipo]?.nome, nivel: a.nivel, vida: `${a.vida}/${a.vidaMax}` })), nome: m.nome, premissa: m.premissa, tom: m.tom, jogadores: Object.keys(m.jogadores || {}).length, local: m.local, cena: m.cena, lugares_visitados: (m.mapa || []).map((l) => l.nome), missoes: m.missoes, inimigos_em_cena: (m.inimigos || []).map((e) => ({ nome: e.nome, tipo: e.tipo, vida: `${e.vida}/${e.vidaMax}` })), rodada_de_combate: m.rodada || 0, npcs_conhecidos: Object.values(m.npcs || {}).sort((x, y) => (y.visto || 0) - (x.visto || 0)).slice(0, 14).map((n) => ({ nome: n.nome, especie: n.especie, relacao: n.relacao || 0, papel: n.papel, quer: n.quer, jeito: n.jeito, segredo: n.segredo })), cronica_de_capitulos_anteriores: (m.cronica || []).slice(-8), resumo_ate_agora: m.resumo, saga })}\nPERSONAGENS: ${JSON.stringify(chars)}\nHISTÓRICO RECENTE:\n${hist || '(vazio)'}\n\nGATILHO DESTE TURNO:\n${gatilho}`;
 }
 
 const CLIMAS_SOM = ['aventura', 'exploracao', 'tensao', 'desconfianca', 'tristeza', 'escolha', 'misterio', 'combate', 'boss', 'vitoria', 'calmo', 'taverna', 'romance', 'terror', 'comedia', 'epico', 'viagem', 'furtivo'];
@@ -3150,8 +3237,7 @@ function npcSVG(n, s = 48) {
   const nome = n?.nome || 'Alguém';
   const esp = especieDoNome(nome) || (ESPECIES.includes(n?.especie) ? n.especie : 'humano');
   if (esp !== 'humano') return animalSVG(esp, nome, s);
-  const h = (k, arr) => pickH(arr, nome, k);
-  return avatar({ rosto: h(1, Object.keys(ROSTOS)), pele: h(3, PELES.slice(0, 8)), cabelo: h(5, Object.keys(CABELOS).slice(0, 12)), corCabelo: h(7, CORES_CABELO.slice(0, 10)), olhos: h(9, CORES_OLHOS.slice(0, 8)), expr: h(11, ['sorriso', 'serio', 'confiante']), barba: h(13, ['nenhuma', 'nenhuma', 'curta', 'cheia', 'bigode']), detalhes: [], roupa: h(15, ['tunica', 'manto', 'couro', 'robe', 'armadura']), corRoupa: h(17, CORES_ROUPA.slice(0, 12)), acess: h(19, ['nenhum', 'nenhum', 'capuz', 'chapeu', 'nenhum']), fundo: h(21, FUNDOS.slice(0, 10)) }, s);
+  return avatar(retratoPadrao({ nome }), s, RACAS[n?.raca] ? n.raca : 'humano');
 }
 const npcDe = (nome) => S.mesa?.npcs?.[chaveNpc(nome)] || { nome };
 const relacaoChip = (r) => { const [n, c] = RELACOES[String(clamp(r, -3, 3))]; return `<span class="rel" style="--cor:${c}">${'♥'.repeat(Math.max(0, r))}${r < 0 ? '!'.repeat(-r) : ''} ${n}</span>`; };
@@ -3199,7 +3285,8 @@ function musicaCena(cena) {
     const lobby = !SOM.cena || SOM.cena === 'lobby' || S.visao !== 'jogo';
     const luta = !lobby && (S.mesa?.inimigos || []).some((e) => e.vida > 0);
     const p = { cena: lobby ? 'lobby' : SOM.cena, mundo: lobby ? 'livre' : (S.mesa?.mundo || 'livre'), combate: luta };
-    if (lobby) p.humor = 'lobby'; else if (S.mesa?.clima) p.humor = S.mesa.clima;
+    if (lobby) p.humor = SOM.tela === 'criar' ? 'criacao' : 'mesa'; else if (S.mesa?.clima) p.humor = S.mesa.clima;
+    const bm = $('#btnMudo'); if (bm) { bm.textContent = SOM.musica ? '🎵' : '🔇'; bm.setAttribute('aria-pressed', String(SOM.musica)); }
     CRSom.clima(p);
   } catch (e) { console.warn('[som]', e); }
 }
@@ -3274,7 +3361,7 @@ async function excluirMesa(id) {
     for (const sub of ['personagens', 'msgs', 'trava']) { const q = await S.db.collection(`mesas/${id}/${sub}`).limit(3000).get().catch(() => null); for (const d of q?.docs || []) await S.db.doc(`mesas/${id}/${sub}/${d.id}`).delete().catch(() => {}); }
   } catch { toast('Não foi possível excluir agora.'); }
 }
-const AJ = { estilo: ls.get('cr-estilo') || 'noite', tema: ls.get('cr-tema') || 'auto', txt: ls.get('cr-txt') || 'n', anim: ls.get('cr-anim') !== '0' };
+const AJ = { estilo: ['noite', 'cartum'].includes(ls.get('cr-estilo')) ? ls.get('cr-estilo') : 'noite', tema: ls.get('cr-tema') || 'auto', txt: ls.get('cr-txt') || 'n', anim: ls.get('cr-anim') !== '0' };
 function aplicarAjustes() {
   const h = document.documentElement;
   h.dataset.estilo = AJ.estilo;
@@ -3293,8 +3380,11 @@ function abrirAjustes() {
   };
 }
 // ---------- Notas de atualização ----------
-const VERSAO = 18;
+const VERSAO = 19;
 const NOVIDADES = [
+  { v: 19, data: '22/12/2026', titulo: 'Retrato novo, roda de cores e Mestre com IA',
+    novo: ['Criação de personagem: 15 roupas, 11 barbas e bigodes, acessórios de cabeça, rosto e pescoço, maquiagem, sardas, cicatrizes e marcas.', 'Roda de cores: escolha qualquer cor para pele, cabelo, olhos, roupa, acessórios, maquiagem e fundo.', 'A raça agora muda o retrato: orelhas de elfo, presas de meio-orc, anões mais largos, pequeninos menores e orelhas do povo-fera.', 'Mesas abertas e salas privadas com código.', 'Música própria para a entrada, a criação de mesa e a criação de personagem, com botão de mudo no topo.', 'Mestre com IA generativa: os personagens respondem ao que você diz, com linguagem para maiores de 16 anos.'],
+    corrigido: ['Som mais baixo e mais leve.', 'Telas mais leves: menos travadas na criação de personagem e na mesa.', 'Retratos de NPCs no mesmo estilo dos jogadores.'] },
   { v: 18, data: '15/12/2026', titulo: 'Classes, habilidades especiais e atributos',
     novo: ['Seis classes novas: Bárbaro, Bardo, Curandeiro, Monge, Inventor e Aprendiz.', 'Aprendiz: começa sem vantagem nem fraqueza e com 30 pontos para distribuir onde quiser.', 'Habilidades especiais por classe nos níveis 3, 6 e 10. As ativas aparecem na hora de rolar e gastam Mana: o Corte Duplo do guerreiro, por exemplo, rola 2 dados e fica com o maior.', 'No nível 10 você escolhe uma segunda classe e ganha as habilidades dela nos níveis 10, 15 e 20.', 'Oito atributos: Força, Agilidade, Vigor, Inteligência, Percepção, Carisma, Beleza e Sorte. Sorte dá chance de rolar de novo uma falha.', 'Desvantagens opcionais na criação: cada uma dá 3 pontos de perícia a mais e pesa para sempre.', 'Pontos: cada nível dá 2 pontos e 2 pontos sobem 1 no dado.'],
     corrigido: [] },
@@ -3864,6 +3954,7 @@ async function entrarComCodigo(cod) {
   cod = String(cod || '').trim().toUpperCase(); if (!cod) return;
   let m = S.mesas.find((x) => (x.codigo || '').toUpperCase() === cod);
   if (!m) { const q = await S.db.collection('mesas').where('codigo', '==', cod).limit(1).get().catch(() => null); const d = q?.docs?.[0]; if (d) m = { id: d.id, ...d.data() }; }
+  if (!m && window.__CR_SITE) { try { const r = await fetch('/api/mesa/codigo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ codigo: cod }) }); const j = await r.json().catch(() => ({})); if (r.ok && j.id) { await new Promise((ok) => setTimeout(ok, 350)); location.hash = 'm-' + j.id; return; } if (r.status === 429) return toast(j.erro || 'Muitas tentativas.'); } catch {} }
   if (!m) return toast('Nenhuma mesa com esse código.');
   location.hash = 'm-' + m.id;
 }
@@ -4121,7 +4212,7 @@ document.addEventListener('click', (e) => {
   else if (b.dataset.ir) { const el = $('#painel .mapa-cx'), l = lugaresDoMapa(S.mesa)[Number(b.dataset.ir)]; if (el && l) { mapaCentrar(el, l.x, l.y, Math.max(MAPAS.p?.f || 0, 0.7)); mapaInfo(el, l.i); el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }
   else if (b.id === 'querJogar') { S.assistir = false; renderMesa(); }
   else if (b.dataset.gen) { C.genero = b.dataset.gen; renderCriar(); }
-  else if (b.dataset.av) { const k = b.dataset.av, v = b.dataset.v; if (k.startsWith('n.')) { const c = k.slice(2), o = opcoesRetrato(C.av); C.av = { ...C.av, n: { ...o, [c]: c === 'sardas' || c === 'flor' ? !o[c] : v } }; } else if (k === 'detalhes') { const d = new Set(C.av.detalhes || []); d.has(v) ? d.delete(v) : d.add(v); C.av = { ...C.av, detalhes: [...d] }; } else C.av = { ...C.av, [k]: v }; renderCriar(); }
+  else if (b.dataset.av) { const k = b.dataset.av, v = b.dataset.v; let multi = false; if (k.startsWith('n.')) { const c = k.slice(2), o = opcoesRetrato(C.av); if (c === 'marcas' || c === 'maq') { multi = true; const d = new Set(o[c]); d.has(v) ? d.delete(v) : d.add(v); C.av = { ...C.av, n: { ...o, [c]: [...d], sardas: undefined } }; } else C.av = { ...C.av, n: { ...o, [c]: c === 'flor' ? !o[c] : v } }; if (c === 'flor') multi = true; } else if (k === 'detalhes') { multi = true; const d = new Set(C.av.detalhes || []); d.has(v) ? d.delete(v) : d.add(v); C.av = { ...C.av, detalhes: [...d] }; } else C.av = { ...C.av, [k]: v }; if (k === 'estilo') renderCriar(); else { if (multi) b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); else for (const x of b.parentElement.querySelectorAll('[data-av="' + k + '"]')) x.setAttribute('aria-pressed', String(x === b)); espelho(); agendarVisual(); } }
   else if (b.dataset.ident) { C.ident = b.dataset.ident; const pr = $('#cPron'); if (!pr.value || Object.values(IDENT).some(([, x]) => x === pr.value)) pr.value = IDENT[C.ident][1]; renderCriar(); }
   else if (b.dataset.traco) { const t = b.dataset.traco; if (C.tracos.has(t)) C.tracos.delete(t); else if (C.tracos.size < 5) C.tracos.add(t); renderCriar(); }
   else if (b.dataset.passo) { C.passo = Number(b.dataset.passo); renderCriar(); }
@@ -4138,7 +4229,7 @@ document.addEventListener('click', (e) => {
   else if (b.id === 'btnPararVoz') S.tts?.stopAll?.().catch(() => toast('Não foi possível interromper a narração.'));
   else if (b.id === 'pilula') escolherPericia();
   else if (b.dataset.excluir) excluirMesa(b.dataset.excluir);
-  else if (b.dataset.raca) { C.raca = b.dataset.raca; C.extra = {}; renderCriar(); }
+  else if (b.dataset.raca) { const antes = C.raca; C.raca = b.dataset.raca; C.extra = {}; const VERDE = '#7f9a5c'; if (C.raca === 'meioorc' && PELES.slice(0, 8).includes(C.av.pele)) { C.av = { ...C.av, peleAntes: C.av.pele, pele: VERDE }; } else if (antes === 'meioorc' && C.raca !== 'meioorc' && C.av.pele === VERDE) { C.av = { ...C.av, pele: C.av.peleAntes || AV_PADRAO.pele }; } renderCriar(); toast('O retrato mudou para ' + RACAS[C.raca].nome + '. Veja no passo 1 (Visual).'); }
   else if (b.dataset.especie) { C.especie = b.dataset.especie; renderCriar(); }
   else if (b.id === 'addTraco') { const v = $('#cTracoLivre').value.trim().slice(0, 20); if (v && C.tracos.size < 5) { C.tracos.add(v[0].toUpperCase() + v.slice(1)); $('#cTracoLivre').value = ''; renderCriar(); } else if (C.tracos.size >= 5) toast('Até 5 traços.'); }
   else if (b.id === 'fecharLado') abrirAba(null);

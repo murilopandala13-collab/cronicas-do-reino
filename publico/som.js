@@ -20,7 +20,7 @@ const mulberry = (seed) => { let a = seed >>> 0; return () => { a |= 0; a = (a +
 const hashS = (s) => { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 const AGORA = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
-const HUMORES = ['aventura', 'exploracao', 'tensao', 'desconfianca', 'tristeza', 'escolha', 'misterio', 'combate', 'boss', 'vitoria', 'calmo', 'taverna', 'romance', 'terror', 'comedia', 'epico', 'viagem', 'furtivo', 'lobby'];
+const HUMORES = ['aventura', 'exploracao', 'tensao', 'desconfianca', 'tristeza', 'escolha', 'misterio', 'combate', 'boss', 'vitoria', 'calmo', 'taverna', 'romance', 'terror', 'comedia', 'epico', 'viagem', 'furtivo', 'lobby', 'login', 'mesa', 'criacao'];
 const MUNDOS = ['reino', 'mar', 'conto', 'espaco', 'herois', 'misterio', 'piratas', 'livre'];
 const CENAS = ['lobby', 'taverna', 'vila', 'floresta', 'estrada', 'ruinas', 'caverna', 'pantano', 'cidade', 'santuario', 'mar', 'montanha', 'acampamento', 'submarino', 'espaco', 'metropole', 'castelo', 'navio'];
 
@@ -28,10 +28,35 @@ const CENAS = ['lobby', 'taverna', 'vila', 'floresta', 'estrada', 'ruinas', 'cav
 const E = {
   c: null, offline: false,
   fx: LSG('cr-fx') !== '0', musica: LSG('cr-musica') === '1',
-  volFx: numLS('cr-volfx', 0.8), volMus: numLS('cr-volmus', 0.6), volAmb: numLS('cr-volamb', 0.5),
+  volFx: numLS('cr-volfx', 0.55), volMus: numLS('cr-volmus', 0.35), volAmb: numLS('cr-volamb', 0.3), // padrões de quem nunca mexeu nos controles (valor salvo tem prioridade)
   v: 0, nos: 0, decks: [], deck: null, pedido: { humor: null, cena: null, mundo: 'livre', intensidade: null, combate: false },
-  ambs: new Map(), ambChave: '', timer: null, oculto: false, duckOn: false, cpu: 0, ext: null, memoria: {}, ultimo: {}, pw: {}, buf: {}, ksc: new Map(), ksOrdem: [],
+  ambs: new Map(), ambChave: '', timer: null, oculto: false, duckOn: false, cpu: 0, ate: 0, lixo: [], ext: null, memoria: {}, ultimo: {}, pw: {}, buf: {}, ksc: new Map(), ksOrdem: [],
 };
+
+/* ganhos de cada barramento com o controle no máximo (música/ambiente ~9 dB e efeitos ~6 dB abaixo da versão anterior) */
+const G_MUS = 0.3, G_FX = 1.0, G_ST = 0.72, G_AMB = 0.74;
+/* janela de criação de nós: as notas são calculadas por compasso, mas só viram nós de áudio JAN segundos antes de soar */
+const JAN = 0.5, JAN_FOLGA = 1.1, TICK = 250, FRENTE = 1.3;
+const kr = (p) => { try { p.automationRate = 'k-rate'; } catch (e) {} return p; }; // automação por bloco (128 amostras): muito mais leve que por amostra
+const segurar = (p, t) => { try { if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(t); else p.cancelScheduledValues(t); } catch (e) { try { p.cancelScheduledValues(t); } catch (e2) {} } };
+/* tarefas de limpeza no relógio do áudio (não dependem de setTimeout: valem com a aba suspensa e no contexto offline) */
+function depois(seg, fn) { E.lixo.push({ t: E.c.currentTime + seg, fn }); }
+function varrer() { if (!E.lixo.length) return; const t = E.c.currentTime, fica = []; for (const x of E.lixo) { if (x.t > t) fica.push(x); else { try { x.fn(); } catch (e) {} } } E.lixo = fica; }
+/* fila de eventos adiados: instrumentos chamados com t além da janela ficam guardados e são criados perto da hora */
+let FILA = [];
+const adiavel = (fn) => function (d, t) {
+  if (t > E.ate && t > E.c.currentTime + 0.25) { FILA.push({ t, fn, a: arguments }); return; }
+  return fn.apply(null, arguments);
+};
+function despejar(ate) {
+  if (!FILA.length) return; const agora = E.c.currentTime, lista = FILA; FILA = [];
+  for (const e of lista) {
+    if (e.t > ate) { FILA.push(e); continue; }
+    if (e.a[0].morto) continue;
+    if (!E.offline) { if (e.t < agora - 0.12) continue; if (e.t < agora + 0.004) e.a[1] = agora + 0.004; } // atrasou (aba travada): descarta em vez de tocar em rajada
+    try { e.fn.apply(null, e.a); } catch (x) { if (!E.errFila) { E.errFila = 1; console.warn('CRSom: evento adiado', x); } }
+  }
+}
 
 /* ================= grafo mestre ================= */
 function curvaSuave() {
@@ -66,24 +91,26 @@ function ruidoBuf(c, tipo, seg) {
 function montar(c) {
   const g = (v = 1) => { const n = c.createGain(); n.gain.value = v; return n; };
   const bq = (tipo, f, q = 0.7) => { const n = c.createBiquadFilter(); n.type = tipo; n.frequency.value = f; n.Q.value = q; return n; };
-  E.c = c; E.pw = {}; E.ksc = new Map(); E.ksOrdem = [];
+  E.c = c; E.pw = {}; E.ksc = new Map(); E.ksOrdem = []; E.lixo = []; FILA = []; if (!E.offline) E.ate = 0;
   E.buf = { branco: ruidoBuf(c, 'branco', 3), rosa: ruidoBuf(c, 'rosa', 6), marrom: ruidoBuf(c, 'marrom', 6) };
   const pre = g(1), hp = bq('highpass', 34, 0.6);
-  const glue = c.createDynamicsCompressor(); glue.threshold.value = -17; glue.knee.value = 14; glue.ratio.value = 2.6; glue.attack.value = 0.014; glue.release.value = 0.28;
-  const lim = c.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 2; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.1;
-  const sh = c.createWaveShaper(); sh.curve = curvaSuave(); try { sh.oversample = '2x'; } catch (e) {}
-  const fim = g(1);
-  pre.connect(hp); hp.connect(glue); glue.connect(lim); lim.connect(sh); sh.connect(fim); fim.connect(c.destination);
+  // mestre: passa-altas -> limitador -> teto suave (nunca passa de 0,96) -> saída. Um compressor só: menos CPU e sem "bombear".
+  const lim = c.createDynamicsCompressor(); lim.threshold.value = -10; lim.knee.value = 8; lim.ratio.value = 20; lim.attack.value = 0.003; lim.release.value = 0.14;
+  const sh = c.createWaveShaper(); sh.curve = curvaSuave();
+  const fim = g(0.6); // compensa o ganho automático de compensação do limitador
+  pre.connect(hp); hp.connect(lim); lim.connect(sh); sh.connect(fim); fim.connect(c.destination);
   E.pre = pre; E.fim = fim;
   // música: mix -> filtro de intensidade -> compressor -> volume -> duck -> oculto -> pre
   E.musMix = g(1); E.musFilt = bq('lowpass', 9000, 0.5); E.musComp = c.createDynamicsCompressor();
   E.musComp.threshold.value = -20; E.musComp.knee.value = 12; E.musComp.ratio.value = 3; E.musComp.attack.value = 0.02; E.musComp.release.value = 0.3;
   E.musVol = g(0); E.musDuck = g(1); E.ocultoG = g(1);
   E.musMix.connect(E.musFilt); E.musFilt.connect(E.musComp); E.musComp.connect(E.musVol); E.musVol.connect(E.musDuck); E.musDuck.connect(E.ocultoG); E.ocultoG.connect(pre);
-  // reverb musical (volta para o mix: obedece volume e duck)
-  const revMin = g(1), revMhp = bq('highpass', 220, 0.5), revM = c.createConvolver(), revMlp = bq('lowpass', 6200, 0.5), revMout = g(0.62);
-  revM.buffer = gerarIR(c, 1.9, 5.2, 6500, 1300, 77); revMin.connect(revMhp); revMhp.connect(revM); revM.connect(revMlp); revMlp.connect(revMout); revMout.connect(E.musMix);
-  E.revM = { in: revMin, out: revMout };
+  // reverb único (um convolver curto para música, efeitos e ambiente; antes eram dois, o item fixo mais caro do grafo)
+  const revIn = g(1), revHp = bq('highpass', 230, 0.5), rev = c.createConvolver(), revLp = bq('lowpass', 6200, 0.5), revOut = g(0.62);
+  rev.buffer = gerarIR(c, 1.25, 5.2, 6500, 1300, 77); revIn.connect(revHp); revHp.connect(rev); rev.connect(revLp); revLp.connect(revOut); revOut.connect(E.ocultoG);
+  // envio da música: passa por espelhos do volume e do duck para o reverb obedecer os dois
+  const revMin = g(1); E.revMV = g(0); E.revMD = g(1); revMin.connect(E.revMV); E.revMV.connect(E.revMD); E.revMD.connect(revIn);
+  E.revM = { in: revMin, out: revOut };
   // delay musical em ping-pong
   const dIn = g(1), dL = c.createDelay(2), dR = c.createDelay(2), fb1 = g(0.3), fb2 = g(0.3), dlp = bq('lowpass', 2600, 0.5), dout = g(0.5);
   dL.delayTime.value = 0.375; dR.delayTime.value = 0.375;
@@ -93,8 +120,7 @@ function montar(c) {
   E.delM = { in: dIn, tL: dL.delayTime, tR: dR.delayTime };
   // efeitos
   E.busFx = g(0); E.busFx.connect(pre);
-  const fxSend = g(0.2), revF = c.createConvolver(), fxHp = bq('highpass', 260, 0.5), fxLp = bq('lowpass', 6800, 0.5), fxRo = g(0.7);
-  revF.buffer = gerarIR(c, 1.15, 6.5, 7000, 1500, 101); E.revFin = g(1); E.revFin.connect(fxHp); fxHp.connect(revF); revF.connect(fxLp); fxLp.connect(fxRo); fxRo.connect(pre);
+  const fxSend = g(0.2); E.revFin = g(1.1); E.revFin.connect(revIn);
   E.busFx.connect(fxSend); fxSend.connect(E.revFin);
   E.stFx = { in: E.busFx };
   // stingers (música rápida avulsa)
@@ -112,10 +138,10 @@ function montar(c) {
 function aplicarVolumes(imediato) {
   const c = E.c; if (!c) return; const t = c.currentTime, tc = imediato ? 0.001 : 0.06;
   const ligadoMus = E.musica, tem = (E.fx || E.musica);
-  E.musVol.gain.setTargetAtTime(ligadoMus ? curva(E.volMus) * 0.36 : 0, t, imediato ? 0.001 : 0.12);
-  E.busFx.gain.setTargetAtTime(E.fx ? curva(E.volFx) * 1.0 : 0, t, tc);
-  E.busSt.gain.setTargetAtTime(tem ? curva(Math.max(E.fx ? E.volFx : 0, E.musica ? E.volMus : 0)) * 0.8 : 0, t, tc);
-  E.ambVol.gain.setTargetAtTime(tem ? curva(E.volAmb) * 0.9 : 0, t, imediato ? 0.001 : 0.15);
+  for (const p of [E.musVol.gain, E.revMV.gain]) p.setTargetAtTime(ligadoMus ? curva(E.volMus) * G_MUS : 0, t, imediato ? 0.001 : 0.12);
+  E.busFx.gain.setTargetAtTime(E.fx ? curva(E.volFx) * G_FX : 0, t, tc);
+  E.busSt.gain.setTargetAtTime(tem ? curva(Math.max(E.fx ? E.volFx : 0, E.musica ? E.volMus : 0)) * G_ST : 0, t, tc);
+  E.ambVol.gain.setTargetAtTime(tem ? curva(E.volAmb) * G_AMB : 0, t, imediato ? 0.001 : 0.15);
   if (E.ext) ajustarExtMedia();
 }
 
@@ -123,8 +149,8 @@ function aplicarVolumes(imediato) {
 function Vz() {
   const ns = [], lp = []; let n = 0;
   return {
-    vib(os, k) { const b = E.vib[k]; b.connect(os.detune); lp.push(() => b.disconnect(os.detune)); },
-    lfoF(fl) { const b = E.vib.f; b.connect(fl.frequency); lp.push(() => b.disconnect(fl.frequency)); },
+    vib(os, k) { const b = E.vib[k]; kr(os.detune); b.connect(os.detune); lp.push(() => b.disconnect(os.detune)); },
+    lfoF(fl) { const b = E.vib.f; kr(fl.frequency); b.connect(fl.frequency); lp.push(() => b.disconnect(fl.frequency)); },
     nd(x) { ns.push(x); E.nos++; return x; },
     go(s, t0, t1, off) {
       n++; E.v++; ns.push(s);
@@ -133,17 +159,22 @@ function Vz() {
     },
   };
 }
-const lotado = (m = 150) => !E.offline && E.v > m;
+const lotado = (m = 96) => !E.offline && E.v > m; // teto de fontes simultâneas (com a fila adiada, E.v é o que está soando de verdade)
 function adsr(gn, t, vol, a, dur, r, sus = 1, dc = 0) {
   const p = gn.gain, te = t + Math.max(dur, a);
   p.setValueAtTime(0, t); p.linearRampToValueAtTime(vol, t + a);
   if (sus < 1 && dc > 0) p.setTargetAtTime(vol * sus, t + a, dc);
   p.setTargetAtTime(0, te, r / 4.5);
-  return te + r * 1.5;
+  if (r < 0.2) return te + r * 1.5;
+  p.setTargetAtTime(0, te + r, 0.018); return te + r + 0.11; // -39 dB em te+r; fecha o resto em ~0,1 s
 }
+/* panorama: até 4 panners fixos por destino (±0,4 e ±0,8), reaproveitados; antes era um StereoPanner novo por nota */
 function porta(vz, d, pan) {
-  if (pan && E.c.createStereoPanner) { const p = vz.nd(E.c.createStereoPanner()); p.pan.value = clamp(pan, -1, 1); p.connect(d.in); return p; }
-  return d.in;
+  if (!pan || !E.c.createStereoPanner) return d.in;
+  const q = clamp(Math.round(pan * 2.5), -2, 2); if (!q) return d.in;
+  const ps = d.pans || (d.pans = {}); let p = ps[q];
+  if (!p) { p = ps[q] = E.c.createStereoPanner(); p.pan.value = q * 0.4; p.connect(d.in); if (d.nos) d.nos.push(p); }
+  return p;
 }
 function pw(nome) {
   if (E.pw[nome]) return E.pw[nome];
@@ -159,25 +190,26 @@ function pw(nome) {
 function vibrato(vz, alvo, t, t1, taxa, cents, atraso) {
   const c = E.c, l = c.createOscillator(), lg = vz.nd(c.createGain()); l.frequency.value = taxa * rnd(0.94, 1.06);
   lg.gain.setValueAtTime(0, t); lg.gain.setValueAtTime(0, t + atraso); lg.gain.linearRampToValueAtTime(cents, t + atraso + 0.45);
-  l.connect(lg); lg.connect(alvo); vz.go(l, t, t1);
+  kr(alvo); l.connect(lg); lg.connect(alvo); vz.go(l, t, t1);
 }
-function ruido(d, t, dur, o = {}) {
+function ruido0(d, t, dur, o = {}) {
   if (lotado()) return; const c = E.c, vz = Vz(), s = c.createBufferSource(); s.buffer = E.buf[o.cor || 'branco']; s.loop = true;
-  const fl = vz.nd(c.createBiquadFilter()); fl.type = o.tipo || 'bandpass'; fl.frequency.setValueAtTime(o.f || 1000, t); if (o.ate) fl.frequency.exponentialRampToValueAtTime(o.ate, t + Math.max(dur, 0.02)); fl.Q.value = o.q === undefined ? 1 : o.q;
+  const fl = vz.nd(c.createBiquadFilter()); fl.type = o.tipo || 'bandpass'; fl.frequency.setValueAtTime(o.f || 1000, t); if (o.ate) { if (dur > 0.25) kr(fl.frequency); fl.frequency.exponentialRampToValueAtTime(o.ate, t + Math.max(dur, 0.02)); } fl.Q.value = o.q === undefined ? 1 : o.q;
   const gn = vz.nd(c.createGain()), a = o.atk === undefined ? 0.003 : o.atk, stop = adsr(gn, t, o.vol === undefined ? 0.1 : o.vol, a, Math.max(0, dur - a), o.rel === undefined ? Math.min(0.08, dur * 0.5) : o.rel);
   let no = fl; if (o.f2) { const f2 = vz.nd(c.createBiquadFilter()); f2.type = o.tipo2 || 'lowpass'; f2.frequency.value = o.f2; fl.connect(f2); no = f2; }
   s.connect(fl); no.connect(gn); gn.connect(porta(vz, d, o.pan)); vz.go(s, t, stop, rnd(0, 2));
 }
 /* tom simples: oscilador com envelope, filtro e glissando opcionais (efeitos e utilidades) */
-function tom(d, t, f, dur, o = {}) {
+function tom0(d, t, f, dur, o = {}) {
   if (lotado() || !(f > 0)) return; const c = E.c, vz = Vz(), os = c.createOscillator();
   if (o.onda) os.setPeriodicWave(pw(o.onda)); else os.type = o.tipo || 'sine';
   os.frequency.setValueAtTime(f, t); if (o.ate) os.frequency.exponentialRampToValueAtTime(o.ate, t + (o.glt || dur)); if (o.desaf) os.detune.value = o.desaf;
   const gn = vz.nd(c.createGain()), stop = adsr(gn, t, o.vol === undefined ? 0.1 : o.vol, o.atk === undefined ? 0.006 : o.atk, dur, o.rel === undefined ? 0.15 : o.rel, o.sus === undefined ? 1 : o.sus, o.dc || 0);
-  let no = os; if (o.corte) { const fl = vz.nd(c.createBiquadFilter()); fl.type = 'lowpass'; fl.frequency.setValueAtTime(o.corte, t); if (o.corteAte) fl.frequency.exponentialRampToValueAtTime(o.corteAte, t + dur); fl.Q.value = o.q || 0.7; os.connect(fl); no = fl; }
+  let no = os; if (o.corte) { const fl = vz.nd(c.createBiquadFilter()); fl.type = 'lowpass'; fl.frequency.setValueAtTime(o.corte, t); if (o.corteAte) { kr(fl.frequency); fl.frequency.exponentialRampToValueAtTime(o.corteAte, t + dur); } fl.Q.value = o.q || 0.7; os.connect(fl); no = fl; }
   if (o.vib) vibrato(vz, os.detune, t, stop, o.vibTx || 5.5, o.vib, o.vibAt || 0.1);
   no.connect(gn); gn.connect(porta(vz, d, o.pan)); vz.go(os, t, stop);
 }
+const ruido = adiavel(ruido0), tom = adiavel(tom0);
 
 /* ================= instrumentos ================= */
 const I = {};
@@ -199,10 +231,10 @@ I.ks = (d, t, f, dur, v, o = {}) => {
   const s = c.createBufferSource(); s.buffer = b.buf; s.playbackRate.value = f / b.f0;
   const fl = vz.nd(c.createBiquadFilter()); fl.type = 'lowpass'; fl.frequency.value = o.corte || clamp(f * 7 + 1400, 1800, 6500); fl.Q.value = 0.5;
   const gn = vz.nd(c.createGain()), ring = Math.min(o.ring || b.dur * 0.8, b.dur - 0.15);
-  gn.gain.setValueAtTime(v, t); gn.gain.setValueAtTime(v, t + ring * 0.55); gn.gain.setTargetAtTime(0, t + ring * 0.55, ring * 0.14);
+  gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(v, t + 0.002); gn.gain.setValueAtTime(v, t + ring * 0.55); gn.gain.setTargetAtTime(0, t + ring * 0.55, ring * 0.14);
   s.connect(fl); fl.connect(gn); gn.connect(porta(vz, d, o.pan)); vz.go(s, t, t + ring + 0.25);
 };
-I.harpa = (d, t, f, du, v, o) => I.ks(d, t, f, du, v * 1.0, { bright: 0.5, decay: 0.9985, len: 2.8, ring: 2.3, ...o });
+I.harpa = (d, t, f, du, v, o) => I.ks(d, t, f, du, v * 1.0, { bright: 0.5, decay: 0.9985, len: 2.3, ring: 1.85, ...o });
 I.alaude = (d, t, f, du, v, o) => I.ks(d, t, f, du, v * 1.05, { bright: 0.36, decay: 0.9972, len: 1.8, ring: 1.4, corte: 3600, ...o });
 I.pizz = (d, t, f, du, v, o) => I.ks(d, t, f, du, v * 1.1, { bright: 0.75, decay: 0.994, len: 1.0, ring: 0.55, corte: 4200, ...o });
 I.banjo = (d, t, f, du, v, o) => I.ks(d, t, f, du, v * 0.9, { bright: 0.95, decay: 0.9965, len: 1.2, ring: 0.8, corte: 5200, ...o });
@@ -212,15 +244,15 @@ I.fm = (d, t, f, dur, v, o = {}) => {
   const ratio = o.ratio || 3.5, idx = (o.idx === undefined ? 2 : o.idx) * f, dec = o.dec || 1.6;
   ca.frequency.value = f; mo.frequency.value = f * ratio; mg.gain.setValueAtTime(idx, t); mg.gain.setTargetAtTime(idx * 0.12, t, dec * 0.18);
   mo.connect(mg); mg.connect(ca.frequency);
-  const gn = vz.nd(c.createGain()), a = o.atk || 0.002; gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(v, t + a); gn.gain.setTargetAtTime(0, t + a, dec * 0.22);
-  ca.connect(gn); gn.connect(porta(vz, d, o.pan)); const fim = t + a + dec * 1.3 + 0.1; vz.go(ca, t, fim); vz.go(mo, t, fim);
+  const gn = vz.nd(c.createGain()), a = o.atk || 0.002; gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(v, t + a); gn.gain.setTargetAtTime(0, t + a, dec * 0.22); gn.gain.setTargetAtTime(0, t + a + dec * 0.9, 0.025);
+  ca.connect(gn); gn.connect(porta(vz, d, o.pan)); const fim = t + a + dec * 0.9 + 0.16; vz.go(ca, t, fim); vz.go(mo, t, fim);
 };
-I.sino = (d, t, f, du, v, o) => I.fm(d, t, f, du, v, { ratio: 3.5, idx: 1.6, dec: 2.2, ...o });
+I.sino = (d, t, f, du, v, o) => I.fm(d, t, f, du, v, { ratio: 3.5, idx: 1.6, dec: 1.9, ...o });
 I.celesta = (d, t, f, du, v, o) => I.fm(d, t, f, du, v, { ratio: 4, idx: 0.7, dec: 1.2, ...o });
 I.caixinha = (d, t, f, du, v, o) => I.fm(d, t, f, du, v, { ratio: 5, idx: 0.9, dec: 0.8, ...o });
 I.marimba = (d, t, f, du, v, o) => I.fm(d, t, f, du, v, { ratio: 4, idx: 1.3, dec: 0.32, ...o });
 I.glock = (d, t, f, du, v, o) => I.fm(d, t, f, du, v * 0.8, { ratio: 3.99, idx: 0.6, dec: 1.0, ...o });
-I.sinograve = (d, t, f, du, v, o) => { I.fm(d, t, f, du, v, { ratio: 2.76, idx: 1.5, dec: 4.2, ...o }); I.fm(d, t, f * 0.5, du, v * 0.6, { ratio: 1.0, idx: 0.3, dec: 5, ...o }); };
+I.sinograve = (d, t, f, du, v, o) => { I.fm(d, t, f, du, v, { ratio: 2.76, idx: 1.5, dec: 3.4, ...o }); I.fm(d, t, f * 0.5, du, v * 0.6, { ratio: 1.0, idx: 0.3, dec: 3.6, ...o }); };
 I.epiano = (d, t, f, du, v, o) => I.fm(d, t, f, du, v * 0.9, { ratio: 1, idx: 0.55, dec: 1.4, atk: 0.004, ...o });
 /* sopros */
 I.flauta = (d, t, f, dur, v, o = {}) => {
@@ -236,7 +268,7 @@ function sopro(nome, onda, corteK, vib, atkD, rm) {
   return (d, t, f, dur, v, o = {}) => {
     if (lotado()) return; const c = E.c, vz = Vz(), os = c.createOscillator(); os.setPeriodicWave(pw(onda)); os.frequency.value = f;
     const gn = vz.nd(c.createGain()), stop = adsr(gn, t, v, o.atk || atkD, dur, o.rel || rm);
-    const fl = vz.nd(c.createBiquadFilter()); fl.type = 'lowpass'; fl.frequency.setValueAtTime(clamp(f * corteK * 0.6, 400, 4000), t); fl.frequency.linearRampToValueAtTime(clamp(f * corteK, 500, 4600), t + 0.12); fl.Q.value = 0.8;
+    const fl = vz.nd(c.createBiquadFilter()); fl.type = 'lowpass'; kr(fl.frequency); fl.frequency.setValueAtTime(clamp(f * corteK * 0.6, 400, 4000), t); fl.frequency.linearRampToValueAtTime(clamp(f * corteK, 500, 4600), t + 0.12); fl.Q.value = 0.8;
     vz.vib(os, 'b'); os.connect(fl); fl.connect(gn); gn.connect(porta(vz, d, o.pan)); vz.go(os, t, stop);
   };
 }
@@ -261,23 +293,23 @@ I.rabeca = (d, t, f, dur, v, o = {}) => {
 };
 /* cordas de ensemble: saws desafinados, ataque lento, vibrato */
 I.cordas = (d, t, f, dur, v, o = {}) => {
-  if (lotado(130)) return; const c = E.c, vz = Vz(), gn = vz.nd(c.createGain()), a = o.atk || 0.45, stop = adsr(gn, t, v * 0.55, a, dur, o.rel || 0.7);
-  const fl = vz.nd(c.createBiquadFilter()); fl.type = 'lowpass'; fl.frequency.setValueAtTime(clamp(f * 2.2, 500, 1400), t); fl.frequency.linearRampToValueAtTime(o.corte || clamp(f * 4.5, 900, 3000), t + a + 0.2); fl.Q.value = 0.6;
-  for (const dt of [-10, 9]) { const os = c.createOscillator(); os.type = 'sawtooth'; os.frequency.value = f; os.detune.value = dt + rnd(-2, 2); vz.vib(os, 'b'); os.connect(fl); vz.go(os, t, stop); }
+  if (lotado(80)) return; const c = E.c, vz = Vz(), gn = vz.nd(c.createGain()), a = o.atk || 0.45, um = o.n === 1, stop = adsr(gn, t, v * (um ? 0.72 : 0.55), a, dur, o.rel || 0.7);
+  const fl = vz.nd(c.createBiquadFilter()); fl.type = 'lowpass'; kr(fl.frequency); fl.frequency.setValueAtTime(clamp(f * 2.2, 500, 1400), t); fl.frequency.linearRampToValueAtTime(o.corte || clamp(f * 4.5, 900, 3000), t + a + 0.2); fl.Q.value = 0.6;
+  for (const dt of (um ? [rnd(-6, 6)] : [-10, 9])) { const os = c.createOscillator(); os.type = 'sawtooth'; os.frequency.value = f; os.detune.value = dt + rnd(-2, 2); if (dur > 0.35) vz.vib(os, 'b'); os.connect(fl); vz.go(os, t, stop); }
   fl.connect(gn); gn.connect(porta(vz, d, o.pan));
 };
 I.cordasC = (d, t, f, dur, v, o) => I.cordas(d, t, f, dur, v, { atk: 0.04, rel: 0.12, n: 2, ...o }); // spiccato/marcato (ritmado)
 I.brass = (d, t, f, dur, v, o = {}) => {
-  if (lotado(130)) return; const c = E.c, vz = Vz(), gn = vz.nd(c.createGain()), a = o.atk || 0.05, stop = adsr(gn, t, v * 0.55, a, dur, o.rel || 0.14);
-  const fl = vz.nd(c.createBiquadFilter()); fl.type = 'lowpass'; fl.Q.value = 1.1; const fh = clamp(f * (3 + 3.5 * (o.br === undefined ? 0.7 : o.br)), 900, 4200);
+  if (lotado(80)) return; const c = E.c, vz = Vz(), gn = vz.nd(c.createGain()), a = o.atk || 0.05, um = o.n === 1, stop = adsr(gn, t, v * (um ? 0.72 : 0.55), a, dur, o.rel || 0.14);
+  const fl = vz.nd(c.createBiquadFilter()); fl.type = 'lowpass'; fl.Q.value = 1.1; kr(fl.frequency); const fh = clamp(f * (3 + 3.5 * (o.br === undefined ? 0.7 : o.br)), 900, 4200);
   fl.frequency.setValueAtTime(f * 1.3, t); fl.frequency.exponentialRampToValueAtTime(fh, t + a + 0.06); fl.frequency.setTargetAtTime(fh * 0.6, t + a + 0.1, 0.5);
-  for (const dt of [-6, 6]) { const os = c.createOscillator(); os.type = 'sawtooth'; os.frequency.value = f; os.detune.value = dt; os.connect(fl); vz.go(os, t, stop); }
+  for (const dt of (um ? [0] : [-6, 6])) { const os = c.createOscillator(); os.type = 'sawtooth'; os.frequency.value = f; os.detune.value = dt; os.connect(fl); vz.go(os, t, stop); }
   fl.connect(gn); gn.connect(porta(vz, d, o.pan));
 };
 I.trompa = (d, t, f, dur, v, o) => I.brass(d, t, f, dur, v * 0.9, { atk: 0.09, br: 0.35, ...o });
 I.tuba = (d, t, f, dur, v, o = {}) => {
   if (lotado()) return; const c = E.c, vz = Vz(), gn = vz.nd(c.createGain()), stop = adsr(gn, t, v * 0.8, 0.02, dur, o.rel || 0.07);
-  const fl = vz.nd(c.createBiquadFilter()); fl.type = 'lowpass'; fl.frequency.setValueAtTime(900, t); fl.frequency.exponentialRampToValueAtTime(380, t + 0.18); fl.Q.value = 1;
+  const fl = vz.nd(c.createBiquadFilter()); fl.type = 'lowpass'; kr(fl.frequency); fl.frequency.setValueAtTime(900, t); fl.frequency.exponentialRampToValueAtTime(380, t + 0.18); fl.Q.value = 1;
   const a = c.createOscillator(), b = c.createOscillator(); a.type = 'sawtooth'; b.type = 'square'; a.frequency.value = f; b.frequency.value = f; b.detune.value = 5; const bg = vz.nd(c.createGain()); bg.gain.value = 0.5; a.connect(fl); b.connect(bg); bg.connect(fl);
   fl.connect(gn); gn.connect(porta(vz, d, o.pan)); vz.go(a, t, stop); vz.go(b, t, stop);
 };
@@ -286,34 +318,36 @@ I.piano = (d, t, f, dur, v, o = {}) => {
   if (lotado()) return; const c = E.c, vz = Vz(), gn = vz.nd(c.createGain()), tau = clamp(0.22 + 70 / f, 0.25, 1.4) * (o.dec || 1);
   gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(v, t + 0.004); gn.gain.setTargetAtTime(v * 0.0001, t + 0.004, tau);
   const stop = t + Math.min(dur + 0.9, tau * 6 + 0.1); if (dur < tau * 4) { gn.gain.setTargetAtTime(0, t + dur, 0.1); }
-  const fl = vz.nd(c.createBiquadFilter()); fl.type = 'lowpass'; fl.frequency.setValueAtTime(clamp(f * 9, 1500, 6000), t); fl.frequency.setTargetAtTime(clamp(f * 2.5, 600, 2400), t, 0.25); fl.Q.value = 0.5;
-  for (const dt of [-3, 3]) { const os = c.createOscillator(); os.setPeriodicWave(pw('piano')); os.frequency.value = f; os.detune.value = dt; const og = vz.nd(c.createGain()); og.gain.value = 0.55; os.connect(og); og.connect(fl); vz.go(os, t, stop); }
+  const fl = vz.nd(c.createBiquadFilter()); fl.type = 'lowpass'; kr(fl.frequency); fl.frequency.setValueAtTime(clamp(f * 9, 1500, 6000), t); fl.frequency.setTargetAtTime(clamp(f * 2.5, 600, 2400), t, 0.25); fl.Q.value = 0.5;
+  const og = vz.nd(c.createGain()); og.gain.value = 0.55; og.connect(fl);
+  for (const dt of [-3, 3]) { const os = c.createOscillator(); os.setPeriodicWave(pw('piano')); os.frequency.value = f; os.detune.value = dt; os.connect(og); vz.go(os, t, stop); }
   fl.connect(gn); const p = porta(vz, d, o.pan); gn.connect(p);
   ruido(d, t, 0.025, { f: clamp(f * 3, 800, 3000), q: 1, vol: v * 0.1, pan: o.pan });
 };
 /* pads sintéticos */
 I.pad = (d, t, f, dur, v, o = {}) => {
-  if (lotado(130)) return; const c = E.c, vz = Vz(), a = o.atk || 1.0, gn = vz.nd(c.createGain()), stop = adsr(gn, t, v * 0.5, a, dur, o.rel || 1.4);
-  const fl = vz.nd(c.createBiquadFilter()); fl.type = 'lowpass'; fl.frequency.setValueAtTime(o.corte0 || 500, t); fl.frequency.linearRampToValueAtTime(o.corte || 1700, t + a + dur * 0.4); fl.Q.value = 0.9;
+  if (lotado(80)) return; const c = E.c, vz = Vz(), a = o.atk || 1.0, gn = vz.nd(c.createGain()), stop = adsr(gn, t, v * 0.5, a, dur, o.rel || 1.4);
+  const fl = vz.nd(c.createBiquadFilter()); fl.type = 'lowpass'; kr(fl.frequency); fl.frequency.setValueAtTime(o.corte0 || 500, t); fl.frequency.linearRampToValueAtTime(o.corte || 1700, t + a + dur * 0.4); fl.Q.value = 0.9;
   const tipos = o.tipos || ['sawtooth', 'sawtooth'], dts = [-9, 8];
   for (let i = 0; i < tipos.length; i++) { const os = c.createOscillator(); os.type = tipos[i]; os.frequency.value = f; os.detune.value = dts[i] + rnd(-3, 3); os.connect(fl); vz.go(os, t, stop); }
   vz.lfoF(fl); fl.connect(gn); gn.connect(porta(vz, d, o.pan));
 };
 I.pad80 = (d, t, f, dur, v, o) => I.pad(d, t, f, dur, v * 0.9, { atk: 0.7, corte: 2300, tipos: ['sawtooth', 'sawtooth'], ...o });
 I.coro = (d, t, f, dur, v, o = {}) => {
-  if (lotado(120)) return; const c = E.c, vz = Vz(), a = o.atk || 0.6, gn = vz.nd(c.createGain()), stop = adsr(gn, t, v * 0.7, a, dur, o.rel || 0.8);
+  if (lotado(72)) return; const c = E.c, vz = Vz(), a = o.atk || 0.6, um = o.n === 1, gn = vz.nd(c.createGain()), stop = adsr(gn, t, v * (um ? 0.9 : 0.7), a, dur, o.rel || 0.8);
   const V = { a: [[800, 1], [1150, 0.5], [2900, 0.2]], o: [[450, 1], [800, 0.45], [2830, 0.12]], u: [[325, 1], [700, 0.4], [2530, 0.1]] }[o.vogal || 'a'];
   const src = vz.nd(c.createGain()); src.gain.value = 0.5;
-  for (const dt of [-8, 8]) { const os = c.createOscillator(); os.type = 'sawtooth'; os.frequency.value = f; os.detune.value = dt; vz.vib(os, 'a'); os.connect(src); vz.go(os, t, stop); }
-  for (const [fq, ga] of V) { const bp = vz.nd(c.createBiquadFilter()); bp.type = 'bandpass'; bp.frequency.value = fq; bp.Q.value = 7; const bg = vz.nd(c.createGain()); bg.gain.value = ga * 1.6; src.connect(bp); bp.connect(bg); bg.connect(gn); }
+  for (const dt of (um ? [rnd(-5, 5)] : [-8, 8])) { const os = c.createOscillator(); os.type = 'sawtooth'; os.frequency.value = f; os.detune.value = dt; vz.vib(os, 'a'); os.connect(src); vz.go(os, t, stop); }
+  for (const [fq, ga] of (um ? V.slice(0, 2) : V)) { const bp = vz.nd(c.createBiquadFilter()); bp.type = 'bandpass'; bp.frequency.value = fq; bp.Q.value = 7; const bg = vz.nd(c.createGain()); bg.gain.value = ga * 1.6; src.connect(bp); bp.connect(bg); bg.connect(gn); }
   gn.connect(porta(vz, d, o.pan));
 };
 /* baixos */
 I.baixo = (d, t, f, dur, v, o = {}) => {
-  if (lotado()) return; f = Math.max(f, 41); const c = E.c, vz = Vz(), tipo = o.tipo || 'ac', gn = vz.nd(c.createGain());
+  if (lotado()) return; f = Math.max(f, 41); const tipo = o.tipo || 'ac';
   if (tipo === 'tuba') { I.tuba(d, t, f, dur, v, o); return; }
   if (tipo === 'fagote') { I.fagote(d, t, f * 2, dur, v * 0.9, o); return; }
-  const fl = vz.nd(c.createBiquadFilter()); fl.type = 'lowpass'; fl.Q.value = tipo === 'syn' ? 4 : 0.7;
+  const c = E.c, vz = Vz(), gn = vz.nd(c.createGain());
+  const fl = vz.nd(c.createBiquadFilter()); fl.type = 'lowpass'; fl.Q.value = tipo === 'syn' ? 4 : 0.7; if (tipo !== 'sub') kr(fl.frequency);
   let stop;
   if (tipo === 'sub') { stop = adsr(gn, t, v * 0.9, 0.04, dur, 0.3); fl.frequency.value = 300; const a = c.createOscillator(), b = c.createOscillator(), bg = vz.nd(c.createGain()); a.frequency.value = f; b.frequency.value = f * 2; bg.gain.value = 0.18; a.connect(fl); b.connect(bg); bg.connect(fl); vz.go(a, t, stop); vz.go(b, t, stop); }
   else if (tipo === 'syn') { stop = adsr(gn, t, v * 0.6, 0.006, dur * 0.85, 0.08, 0.5, 0.12); fl.frequency.setValueAtTime(f * 7, t); fl.frequency.setTargetAtTime(f * 1.8, t, 0.1); const a = c.createOscillator(), s = c.createOscillator(), sg = vz.nd(c.createGain()); a.type = 'sawtooth'; a.frequency.value = f; s.frequency.value = f; sg.gain.value = 0.7; a.connect(fl); s.connect(sg); sg.connect(fl); vz.go(a, t, stop); vz.go(s, t, stop); }
@@ -322,21 +356,22 @@ I.baixo = (d, t, f, dur, v, o = {}) => {
 };
 I.synlead = (d, t, f, dur, v, o = {}) => {
   if (lotado()) return; const c = E.c, vz = Vz(), gn = vz.nd(c.createGain()), stop = adsr(gn, t, v * 0.5, 0.012, dur, o.rel || 0.25, 0.6, 0.2);
-  const fl = vz.nd(c.createBiquadFilter()); fl.type = 'lowpass'; fl.Q.value = 2; fl.frequency.setValueAtTime(clamp(f * 8, 1000, 4500), t); fl.frequency.setTargetAtTime(clamp(f * 2.4, 700, 2200), t, 0.3);
+  const fl = vz.nd(c.createBiquadFilter()); fl.type = 'lowpass'; fl.Q.value = 2; kr(fl.frequency); fl.frequency.setValueAtTime(clamp(f * 8, 1000, 4500), t); fl.frequency.setTargetAtTime(clamp(f * 2.4, 700, 2200), t, 0.3);
   for (const [tp, dt] of [['sawtooth', -7], ['square', 7]]) { const os = c.createOscillator(); os.type = tp; os.frequency.value = f; os.detune.value = dt; const og = vz.nd(c.createGain()); og.gain.value = tp === 'square' ? 0.4 : 0.7; os.connect(og); og.connect(fl); vz.go(os, t, stop); }
   fl.connect(gn); gn.connect(porta(vz, d, o.pan));
 };
 I.arpsyn = (d, t, f, dur, v, o = {}) => {
   if (lotado()) return; const c = E.c, vz = Vz(), gn = vz.nd(c.createGain()); gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(v * 0.45, t + 0.004); gn.gain.setTargetAtTime(0, t + 0.01, 0.1); const stop = t + 0.8;
-  const fl = vz.nd(c.createBiquadFilter()); fl.type = 'lowpass'; fl.Q.value = 3; fl.frequency.setValueAtTime(clamp(f * 7, 1200, 4800), t); fl.frequency.setTargetAtTime(clamp(f * 1.5, 500, 1500), t, 0.08);
+  const fl = vz.nd(c.createBiquadFilter()); fl.type = 'lowpass'; fl.Q.value = 3; kr(fl.frequency); fl.frequency.setValueAtTime(clamp(f * 7, 1200, 4800), t); fl.frequency.setTargetAtTime(clamp(f * 1.5, 500, 1500), t, 0.08);
   const a = c.createOscillator(); a.type = 'sawtooth'; a.frequency.value = f; a.detune.value = rnd(-5, 5); a.connect(fl); fl.connect(gn); gn.connect(porta(vz, d, o.pan)); vz.go(a, t, stop);
 };
+for (const k of Object.keys(I)) I[k] = adiavel(I[k]); // todos os instrumentos entram na fila adiada
 /* percussão sintetizada */
 const D = {};
-const DR = (d, t, f0, f1, tauPitch, dur, v, o = {}) => {
+const DR = adiavel((d, t, f0, f1, tauPitch, dur, v, o = {}) => {
   if (lotado()) return; const c = E.c, vz = Vz(), os = c.createOscillator(), gn = vz.nd(c.createGain()); os.frequency.setValueAtTime(f0, t); os.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + tauPitch);
-  gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(v, t + 0.002); gn.gain.setTargetAtTime(0, t + 0.004, dur / 4.5); os.connect(gn); gn.connect(porta(vz, d, o.pan)); vz.go(os, t, t + dur * 1.5 + 0.02);
-};
+  gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(v, t + 0.002); gn.gain.setTargetAtTime(0, t + 0.004, dur / 4.5); gn.gain.setTargetAtTime(0, t + dur, 0.018); os.connect(gn); gn.connect(porta(vz, d, o.pan)); vz.go(os, t, t + dur + 0.11);
+});
 D.bumbo = (d, t, v, o) => { DR(d, t, 135, 46, 0.075, 0.26, v * 1.0, o); ruido(d, t, 0.012, { tipo: 'lowpass', f: 2200, vol: v * 0.22, pan: o && o.pan }); };
 D.surdo = (d, t, v, o) => { DR(d, t, 98, 55, 0.11, 0.55, v * 1.0, o); ruido(d, t, 0.05, { tipo: 'lowpass', f: 420, vol: v * 0.3, pan: o && o.pan }); };
 D.taiko = (d, t, v, o) => { DR(d, t, 128, 62, 0.14, 0.95, v * 1.0, o); DR(d, t, 190, 100, 0.05, 0.22, v * 0.35, o); ruido(d, t, 0.06, { tipo: 'bandpass', f: 650, q: 0.8, vol: v * 0.3, pan: o && o.pan }); };
@@ -398,8 +433,8 @@ const PAT = {
   marcha: [['surdo', 'X...x...X...x...', 0.8], ['caixa', 'x.x.xxx.x.x.xxx.', 0.42], ['shaker', 'x.x.x.x.x.x.x.x.', 0.3]],
   taverna: [['bumbo', 'x.....x.x.......', 0.85], ['palmas', '....x.......x...', 0.75], ['pandeiro', 'x.x.x.x.x.x.x.x.', 0.5], ['shaker', '..x...x...x...x.', 0.3]],
   combate: [['bumbo', 'X..xX...X.xxX...', 0.95], ['taiko', 'X.......X.......', 0.9], ['caixa', '....X.......X.o.', 0.75], ['chimbal', 'x.x.x.x.x.x.x.x.', 0.5]],
-  combate2: [['tom', '..o...o...o...o.', 0.55], ['prato', 'X...............', 0.7], ['caixa', 'o.o.o.o.o.o.o.o.', 0.28]],
-  boss: [['bumbo', 'X.xxX.xxX.xxX.xx', 0.95], ['taiko', 'X...X...X...X...', 1], ['caixa', '..X...X...X...XX', 0.8], ['prato', 'X...............', 0.85]],
+  combate2: [['tom', '..o...o...o...o.', 0.55], ['prato', 'X...............', 0.7], ['caixa', 'o.......o.....o.', 0.28]],
+  boss: [['bumbo', 'X..xX.x.X..xX.xx', 0.95], ['taiko', 'X...X...X...X...', 1], ['caixa', '..X...X...X...XX', 0.8], ['prato', 'X...............', 0.85]],
   coracao: [['surdo', 'X.x.............', 0.85]],
   coracao2: [['taiko', 'X.......x.......', 0.7]],
   desc: [['bloco', '..o.....x...o...', 0.5], ['clave', '........o.......', 0.4]],
@@ -448,12 +483,12 @@ H.escolha = { bpm: [70, 78], int: 0.5, cells: C_SINC, pausa: 0.25, salto: 0.2, s
 H.misterio = { bpm: [64, 76], int: 0.45, cells: C_SUAVE, pausa: 0.3, salto: 0.3, tons: [2, 4, 9, 11], inst: {},
   sets: [{ modo: 'dorico', A: ['i bVII bVI V i bII bVII V', 'i IV bVII IV i bVI bVII V'], B: ['bVI bVII iv V'] }, { modo: 'menorH', A: ['i iv V i bVI bII V V'], B: ['iv bVI V V'] }, { modo: 'frigio', A: ['i bII bVII bII i bVI bII V'], B: ['iv bII bVII V'] }],
   camadas: [{ r: 'pad', est: 'quintas', min: 0, v: 0.5 }, { r: 'harm', est: 'sinosRand', min: 0, v: 0.7 }, { r: 'baixo', est: 'drone', min: 0.1, v: 0.6 }, { r: 'lead', est: 'esparso', min: 0.25, v: 0.75 }, { r: 'harm', est: 'arpLento', min: 0.5, v: 0.55 }, { r: 'tex', est: 'drone', min: 0.4, v: 0.4 }, { r: 'perc', est: 'coracao2', min: 0.7, v: 0.5 }] };
-H.combate = { bpm: [150, 162], int: 0.7, cells: C_STAC, pausa: 0.04, salto: 0.3, stac: 0.7, tons: [2, 4, 9, 7], inst: { lead: 'brass', contra: 'trompa', harm: 'cordasC', pad: 'cordas' },
+H.combate = { eco: true, bpm: [150, 162], int: 0.7, cells: C_STAC, pausa: 0.04, salto: 0.3, stac: 0.7, tons: [2, 4, 9, 7], inst: { lead: 'brass', contra: 'trompa', harm: 'cordasC', pad: 'cordas' },
   sets: [{ modo: 'menor', A: ['i bVI bVII V i bVI V i', 'i i bVI bVII i bVI V i'], B: ['bVI bVII bIII V'] }, { modo: 'dorico', A: ['i IV i bVII i bVI V i'], B: ['bVI bVII IV V'] }, { modo: 'frigio', A: ['i bII i bVII i bVI bII V'], B: ['bVI bVII bII V'] }],
   camadas: [{ r: 'perc', est: 'combate', min: 0, v: 1 }, { r: 'baixo', est: 'pulso', min: 0, v: 0.95 }, { r: 'harm', est: 'ostinato', min: 0.05, v: 0.85 }, { r: 'pad', est: 'curto', min: 0.15, v: 0.6 }, { r: 'lead', est: 'motivo', min: 0.2, v: 0.9 }, { r: 'perc', est: 'combate2', min: 0.45, v: 0.9, fill: 1 }, { r: 'contra', est: 'longa', min: 0.6, v: 0.7 }, { r: 'tex', est: 'impacto', min: 0.55, v: 0.8, cada: 4 }] };
-H.boss = { bpm: [138, 150], int: 0.9, cells: C_STAC, pausa: 0.03, salto: 0.35, stac: 0.75, tons: [2, 4, 9], inst: { lead: 'brass', contra: 'trompa', harm: 'cordasC', pad: 'cordas' },
+H.boss = { eco: true, bpm: [138, 150], int: 0.9, cells: C_STAC, pausa: 0.03, salto: 0.35, stac: 0.75, tons: [2, 4, 9], inst: { lead: 'brass', contra: 'trompa', harm: 'cordasC', pad: 'cordas' },
   sets: [{ modo: 'menor', A: ['i bVI bVII i bII bVI V i', 'i bVII bVI V i bVI iv V'], B: ['bVI bVII bII V'] }, { modo: 'menorH', A: ['i iv V i bVI bII V i'], B: ['bVI iv bII V'] }],
-  camadas: [{ r: 'perc', est: 'boss', min: 0, v: 1 }, { r: 'baixo', est: 'pulso', min: 0, v: 1 }, { r: 'pad', est: 'coro', min: 0, v: 0.8 }, { r: 'harm', est: 'ostinato', min: 0, v: 0.9 }, { r: 'lead', est: 'motivo', min: 0, v: 0.95 }, { r: 'perc', est: 'combate2', min: 0.3, v: 0.9, fill: 1 }, { r: 'contra', est: 'longa', min: 0.4, v: 0.8 }, { r: 'tex', est: 'impacto', min: 0.3, v: 0.9, cada: 4 }, { r: 'tex', est: 'sinosGraves', min: 0.6, v: 0.6, cada: 2 }] };
+  camadas: [{ r: 'perc', est: 'boss', min: 0, v: 1 }, { r: 'baixo', est: 'pulso', min: 0, v: 1 }, { r: 'pad', est: 'coro', min: 0, v: 0.8 }, { r: 'harm', est: 'ostinato', min: 0, v: 0.9 }, { r: 'lead', est: 'motivo', min: 0, v: 0.95 }, { r: 'perc', est: 'combate2', min: 0.3, v: 0.9, fill: 1 }, { r: 'contra', est: 'longa', min: 0.4, v: 0.8 }, { r: 'tex', est: 'impacto', min: 0.3, v: 0.9, cada: 4 }, { r: 'tex', est: 'sinosGraves', min: 0.6, v: 0.6, cada: 4 }] };
 H.vitoria = { bpm: [108, 116], int: 0.6, cells: C_VIVO, pausa: 0.08, salto: 0.18, tons: [0, 5, 7, 2], aberto: 2,
   sets: [{ modo: 'maior', A: ['I IV V I I vi ii V', 'I V IV I vi IV V I'], B: ['IV I ii V'] }],
   camadas: [{ r: 'fanfarra', est: 'fanfarra', min: 0, v: 1, ate: 2 }, { r: 'perc', est: 'epico', min: 0, v: 0.8, ate: 2 }, { r: 'pad', est: 'sust', min: 0, v: 0.55, de: 1 }, { r: 'harm', est: 'arpejo', min: 0, v: 0.8, de: 2 }, { r: 'lead', est: 'motivo', min: 0, v: 0.95, de: 2 }, { r: 'baixo', est: 'raiz', min: 0, v: 0.8, de: 2 }, { r: 'perc', est: 'folk', min: 0.3, v: 0.7, de: 4 }] };
@@ -472,7 +507,7 @@ H.terror = { bpm: [48, 58], int: 0.45, cells: C_LENTO, pausa: 0.5, salto: 0.4, d
 H.comedia = { bpm: [128, 144], int: 0.6, cells: C_STAC, pausa: 0.1, salto: 0.3, stac: 0.5, flex: 1, tons: [0, 5, 7], inst: { baixo: 'tuba' },
   sets: [{ modo: 'maior', A: ['I vi ii V I IV V I', 'I IV I V I vi V I'], B: ['IV I V V'] }],
   camadas: [{ r: 'baixo', est: 'oompah', min: 0, v: 0.95 }, { r: 'harm', est: 'contratempo', min: 0, v: 0.7 }, { r: 'lead', est: 'motivo', min: 0, v: 0.95 }, { r: 'perc', est: 'comedia', min: 0.2, v: 0.8 }, { r: 'contra', est: 'corridas', min: 0.45, v: 0.7 }, { r: 'pad', est: 'curto', min: 0.6, v: 0.3 }] };
-H.epico = { bpm: [106, 118], int: 0.75, cells: C_VIVO, pausa: 0.04, salto: 0.25, tons: [2, 7, 9, 0], inst: { lead: 'brass', contra: 'trompa', harm: 'cordasC', pad: 'cordas' },
+H.epico = { eco: true, bpm: [106, 118], int: 0.75, cells: C_VIVO, pausa: 0.04, salto: 0.25, tons: [2, 7, 9, 0], inst: { lead: 'brass', contra: 'trompa', harm: 'cordasC', pad: 'cordas' },
   sets: [{ modo: 'maior', A: ['I V vi IV I V IV I', 'I iii IV V I vi V I'], B: ['IV I V vi'] }, { modo: 'dorico', A: ['i bVII IV i i bVII V i'], B: ['bVI bVII IV V'] }, { modo: 'lidio', A: ['I II vi V I II V I'], B: ['IV V iii V'] }],
   camadas: [{ r: 'pad', est: 'sust', min: 0, v: 0.65 }, { r: 'baixo', est: 'raiz', min: 0, v: 0.9 }, { r: 'harm', est: 'ostinato8', min: 0.1, v: 0.75 }, { r: 'lead', est: 'motivo', min: 0, v: 1 }, { r: 'perc', est: 'epico', min: 0.2, v: 0.95 }, { r: 'contra', est: 'longa', min: 0.45, v: 0.75 }, { r: 'pad', est: 'coro', min: 0.6, v: 0.7 }, { r: 'tex', est: 'impacto', min: 0.7, v: 0.7, cada: 4 }] };
 H.viagem = { bpm: [100, 112], int: 0.55, cells: C_VIVO, pausa: 0.08, salto: 0.2, flex: 1, tons: [2, 5, 7, 9],
@@ -484,6 +519,20 @@ H.furtivo = { bpm: [94, 106], int: 0.45, cells: C_SINC, pausa: 0.25, salto: 0.3,
 H.lobby = { bpm: [78, 86], int: 0.5, cells: C_SUAVE, pausa: 0.1, salto: 0.18, flex: 1, tons: [2, 7, 9, 4],
   sets: [{ modo: 'dorico', A: ['i IV i V i bVII IV V', 'i bVII bVI bVII i IV bVII V'], B: ['bVI bVII IV V'] }, { modo: 'mixo', A: ['I IV I V I bVII IV V'], B: ['vi IV bVII V'] }],
   camadas: [{ r: 'harm', est: 'dedilhado', min: 0, v: 0.85 }, { r: 'pad', est: 'sust', min: 0, v: 0.45 }, { r: 'baixo', est: 'raiz', min: 0, v: 0.75 }, { r: 'lead', est: 'motivo', min: 0, v: 0.95 }, { r: 'perc', est: 'suave', min: 0.3, v: 0.7 }, { r: 'contra', est: 'longa', min: 0.5, v: 0.6 }, { r: 'tex', est: 'sinos', min: 0.4, v: 0.45 }] };
+/* ---- trilhas das telas de menu: três peças diferentes entre si (tom, modo, compasso, andamento e timbres fixos) ----
+ * login   = lenta e acolhedora: Mi bemol maior, 4/4, ~64 bpm, piano arpejado + cordas + clarinete.
+ * mesa    = valsa calma e sonhadora: Sol lídio, 3/4, ~82 bpm, alaúde + pad suave + oboé + sininhos.
+ * criacao = aventura leve: Ré mixolídio, 6/8 (giga), ~100 bpm, harpa + flauta + pizzicato + percussão folk. */
+H.login = { eco: true, quente: true, bpm: [62, 66], int: 0.45, cells: C_LENTO, pausa: 0.18, salto: 0.12, aug: 2, tons: [3], inst: { lead: 'clarinete', harm: 'piano', pad: 'cordas', contra: 'trompa', baixo: 'sub' },
+  sets: [{ modo: 'maior', A: ['IM7 vi IVM7 V Iadd9 iii IVM7 Vsus', 'Iadd9 IVM7 vi V IM7 iii IVM7 V'], B: ['IVM7 iii vi Vsus'] }],
+  camadas: [{ r: 'pad', est: 'sust', min: 0, v: 0.5 }, { r: 'harm', est: 'arpLento', min: 0, v: 0.8 }, { r: 'baixo', est: 'raiz', min: 0, v: 0.55 }, { r: 'lead', est: 'motivo', min: 0, v: 0.8 }, { r: 'contra', est: 'longa', min: 0.6, v: 0.5 }, { r: 'tex', est: 'sinos', min: 0.55, v: 0.35 }] };
+H.mesa = { eco: true, bpm: [80, 84], int: 0.45, cells: C_SUAVE, pausa: 0.15, salto: 0.16, metro: '3/4', tons: [7], inst: { lead: 'oboe', harm: 'alaude', pad: 'pad', contra: 'flauta', baixo: 'ac' },
+  sets: [{ modo: 'lidio', A: ['I II I V I iii II V', 'I II vi V I II iii I'], B: ['vi II IV V'] }],
+  camadas: [{ r: 'harm', est: 'arpejo', min: 0, v: 1 }, { r: 'pad', est: 'sust', min: 0, v: 0.55 }, { r: 'baixo', est: 'valsa', min: 0, v: 0.8 }, { r: 'lead', est: 'motivo', min: 0, v: 0.95 }, { r: 'tex', est: 'sinos', min: 0.2, v: 0.5 }, { r: 'contra', est: 'longa', min: 0.6, v: 0.5 }, { r: 'perc', est: 'suave', min: 0.65, v: 0.5 }] };
+H.criacao = { eco: true, bpm: [156, 164], int: 0.55, cells: C_VIVO, pausa: 0.07, salto: 0.22, metro: '6/8', tons: [2], inst: { lead: 'flauta', harm: 'harpa', pad: 'cordas', contra: 'trompa', baixo: 'ac' },
+  sets: [{ modo: 'mixo', A: ['I bVII IV V I bVII V I', 'I IV I V I bVII IV I'], B: ['IV I bVII V'] }],
+  camadas: [{ r: 'baixo', est: 'oompah', min: 0, v: 0.8 }, { r: 'harm', est: 'dedilhado', min: 0, v: 0.8 }, { r: 'harm', est: 'contratempo', min: 0.3, v: 0.55, inst: 'pizz' }, { r: 'lead', est: 'motivo', min: 0, v: 0.95 }, { r: 'pad', est: 'sust', min: 0.2, v: 0.35 }, { r: 'perc', est: 'folk', min: 0.25, v: 0.6 }, { r: 'contra', est: 'longa', min: 0.5, v: 0.55 }, { r: 'tex', est: 'sinos', min: 0.5, v: 0.4 }] };
+const MENU = { lobby: 1, login: 1, mesa: 1, criacao: 1 };
 /* cena -> humor padrão quando só a cena é informada */
 const HUMOR_CENA = { lobby: 'lobby', taverna: 'taverna', vila: 'aventura', floresta: 'exploracao', estrada: 'viagem', ruinas: 'misterio', caverna: 'tensao', pantano: 'desconfianca', cidade: 'exploracao', santuario: 'calmo', mar: 'aventura', montanha: 'epico', acampamento: 'calmo', submarino: 'misterio', espaco: 'exploracao', metropole: 'exploracao', castelo: 'misterio', navio: 'aventura' };
 const PARA_PICO = { combate: 1, boss: 1 };
@@ -581,11 +630,12 @@ GEN.pad = (c, L, st) => {
   if (est === 'drone') { const r = raizBaixo(d, c.ch[0]); const o = { atk: 1.8, rel: 2.2, corte: 380, corte0: 160, tipos: ['sine', 'triangle'] }; if (c.k % 2 === 0) { if (nome === 'sub') { tocarBaixo('sub', st, c.t0, r + 12, dur * 2 + 1, 0.3, {}); tocar('pad', st, c.t0, r + 12, dur * 2, 0.16, o); } else tocar('pad', st, c.t0, r + 12, dur * 2, 0.2, o); } return; }
   if (est === 'cluster') { if (c.k % 2 === 0) { const r = 48 + ((d.tonicPc + c.ch[0].r) % 12); for (const x of [0, 1, 6, 7]) tocar('cordas', st, c.t0 + rnd(0, 0.3), r + x, dur * 2, 0.16, { atk: 2.2, rel: 2.5, corte: 900, n: 2 }); } return; }
   if (est === 'quintas') { const ch = c.ch[0], r = 48 + ((d.tonicPc + ch.r) % 12); if (c.k % 2 === 0) { tocar(nome === 'sub' ? 'cordas' : nome, st, c.t0, r, dur * 2, 0.2, { atk: 1.2, rel: 1.6, corte: 700 }); tocar(nome === 'sub' ? 'cordas' : nome, st, c.t0 + 0.05, r + 7, dur * 2, 0.15, { atk: 1.4, rel: 1.6, corte: 700 }); } return; }
-  if (est === 'coro') { const ch = c.ch[0], r = 48 + ((d.tonicPc + ch.r) % 12); if (c.k % 2 === 0) for (const x of [0, 7, 12]) tocar('coro', st, c.t0, r + x, dur * 2 - 0.2, 0.28, { vogal: x === 7 ? 'o' : 'a', atk: 0.8, rel: 1.1 }); return; }
+  const eco = !!d.mood.eco; // humores densos (ou de menu): um oscilador por nota de acorde
+  if (est === 'coro') { const ch = c.ch[0], r = 48 + ((d.tonicPc + ch.r) % 12); if (c.k % 2 === 0) for (const x of (eco ? [0, 7] : [0, 7, 12])) tocar('coro', st, c.t0, r + x, dur * 2 - 0.2, eco ? 0.33 : 0.28, { vogal: x === 7 ? 'o' : 'a', atk: 0.8, rel: 1.1, n: eco ? 1 : 2 }); return; }
   const lo = est === 'curto' ? 55 : 52, nn = c.ch.length;
   for (let i = 0; i < nn; i++) {
     const v = voicing(d, c.ch[i], lo, 4), t = c.t0 + i * (c.steps / nn) * c.sp, du = (dur / nn) * (est === 'curto' ? 0.6 : 1) + (est === 'curto' ? 0 : 0.35);
-    for (let j = 0; j < v.length; j++) tocar(nome, st, t + j * 0.012, v[j], du, velH(0.17 / Math.sqrt(v.length / 3)), est === 'curto' ? { atk: 0.04, rel: 0.25 } : {});
+    for (let j = 0; j < v.length; j++) tocar(nome, st, t + j * 0.012, v[j], du, velH(0.17 / Math.sqrt(v.length / 3)), est === 'curto' ? { atk: 0.04, rel: 0.25, n: 1 } : eco ? { n: 1 } : {});
   }
 };
 GEN.baixo = (c, L, st) => {
@@ -615,17 +665,17 @@ GEN.harm = (c, L, st) => {
   const forte = /cordasC|brass/.test(nome); const ins = (step, m, du, v, o) => tocar(nome, st, ST(c, step) + hum(c), m, du * c.sp, velH(v), o);
   const pits = (s, lo, hi) => pitchesAcorde(d, acAt(c, s), lo, hi);
   if (est === 'arpejo' || est === 'dedilhado' || est === 'arpLento') {
-    const passo = est === 'arpLento' ? bs : est === 'dedilhado' ? bs / 2 : bs / 2, pat = est === 'dedilhado' ? [0, 2, 1, 2, 3, 2, 1, 2] : est === 'arpLento' ? [0, 1, 2, 3, 2, 1] : [0, 1, 2, 3, 2, 1, 2, 1];
+    const passo = est === 'arpLento' ? bs : bs === 6 ? 2 : bs / 2, pat = est === 'dedilhado' ? [0, 2, 1, 2, 3, 2, 1, 2] : est === 'arpLento' ? [0, 1, 2, 3, 2, 1] : [0, 1, 2, 3, 2, 1, 2, 1];
     let i = 0; for (let s = 0; s < c.steps; s += passo) { const p = pits(s, 50, 76), idx = pat[i % pat.length]; const m = p.length ? p[Math.min(p.length - 1, idx + (est === 'arpLento' ? 1 : 2))] : 60; if (est !== 'arpLento' && c.R() < 0.08) { i++; continue; } ins(s, m, passo * 2.2, (i % 2 === 0 ? 1 : 0.7) * 0.34); i++; } return;
   }
   if (est === 'contratempo') {
     const hits = nb === 3 ? [1, 2] : nb === 2 ? [0.34, 0.67, 1.34, 1.67] : [0.5, 1.5, 2.5, 3.5]; hits.forEach((b, hi) => { const s = Math.round(b * bs), p = pits(s, 54, 70); if (p.length < 3) return; const ps = [p[0], p[1], p[2], p[3] || p[0] + 12].slice(0, 3); ps.forEach((m, j) => ins(s, m, bs * 0.4, 0.2, {})); }); return;
   }
-  if (est === 'pulso8') { for (let s = 0; s < c.steps; s += bs / 2) { const p = pits(s, 55, 74); ins(s, p[(Math.floor(s / (bs / 2)) % 2) ? 2 : 0] || 62, bs * 0.4, (s % bs === 0 ? 0.3 : 0.2) * (forte ? 1.2 : 1), forte ? { atk: 0.015, rel: 0.1, n: 2 } : {}); } return; }
+  if (est === 'pulso8') { for (let s = 0; s < c.steps; s += bs / 2) { const p = pits(s, 55, 74); ins(s, p[(Math.floor(s / (bs / 2)) % 2) ? 2 : 0] || 62, bs * 0.4, (s % bs === 0 ? 0.3 : 0.2) * (forte ? 1.2 : 1), forte ? { atk: 0.015, rel: 0.1, n: 1 } : {}); } return; }
   if (est === 'ostinato' || est === 'ostinato8') {
     const passo = est === 'ostinato8' ? bs / 2 : Math.max(1, Math.floor(bs / 2)) / (c.int > 0.6 && est === 'ostinato' ? 2 : 1) || 1;
     const pp = est === 'ostinato8' ? bs / 2 : bs / 2; let i = 0;
-    for (let s = 0; s < c.steps; s += pp) { const ac = acAt(c, s), r = 48 + ((d.tonicPc + ac.r) % 12) + 12, m = i % 4 === 2 ? r + 7 : i % 4 === 3 ? r + (ac.iv[1] || 4) : r; ins(s, m, pp * 0.8, (s % bs === 0 ? 0.28 : 0.2), { atk: 0.01, rel: 0.08, n: 2 }); i++; } return;
+    for (let s = 0; s < c.steps; s += pp) { const ac = acAt(c, s), r = 48 + ((d.tonicPc + ac.r) % 12) + 12, m = i % 4 === 2 ? r + 7 : i % 4 === 3 ? r + (ac.iv[1] || 4) : r; ins(s, m, pp * 0.8, (s % bs === 0 ? 0.28 : 0.2), { atk: 0.01, rel: 0.08, n: 1 }); i++; } return;
   }
   if (est === 'pizz' || est === 'pizzSinc') {
     const pos = est === 'pizzSinc' ? [0.75, 1.5, 2.25, 3, 3.5].map((x) => Math.round(x * bs)) : [0, 1, 2, 3, 0.5, 1.5, 2.5, 3.5].map((x) => Math.round(x * bs)); const prob = est === 'pizzSinc' ? 0.8 : 0.22 + c.int * 0.3;
@@ -717,7 +767,7 @@ function mkStem(deck, papel, nivel0) {
   const c = E.c, g = c.createGain(); g.gain.value = 0; const nos = [g]; g.connect(deck.out);
   const rv = (RV[papel] || 0.2) * deck.P.rv; if (rv > 0) { const r = c.createGain(); r.gain.value = rv; g.connect(r); r.connect(E.revM.in); nos.push(r); }
   const dl = (DL[papel] || 0) * (deck.P.dl ? 3.5 : 1); if (dl > 0) { const x = c.createGain(); x.gain.value = dl; g.connect(x); x.connect(E.delM.in); nos.push(x); }
-  deck.nos.push(...nos); return { in: g, g, papel, nivel: nivel0 };
+  deck.nos.push(...nos); return { in: g, g, papel, nivel: nivel0, nos: deck.nos };
 }
 function criarDeck(humor, mundoNome, intUser, tIni) {
   const mood = H[humor], P = MUNDO[mundoNome] || MUNDO.livre, key = humor + '|' + mundoNome, c = E.c;
@@ -764,7 +814,7 @@ function agendarBarra(deck, t0) {
   let chNext; if (k < 3) chNext = prog[off + k + 1]; else { const [pr2, of2] = progDe((p + 1) % 4); chNext = pr2[of2]; }
   const c = { deck, t0, sp: deck.sp, steps: deck.steps, bs: deck.bs, nb: deck.nb, ch, chNext, bi, sec, p, k, R: mulberry(deck.seed ^ Math.imul(bi + 1, 2654435761)), swing: deck.swing, metro: deck.meter, int: eff };
   aplicarStems(deck, eff, bi, Math.max(now, t0 - 0.05), 0.45, bi === 0);
-  E.musFilt.frequency.setTargetAtTime((deck.humor === 'terror' || deck.humor === 'tristeza' || deck.humor === 'misterio' ? 3200 : 4200) + 6800 * eff, Math.max(now, t0 - 0.1), 0.8);
+  E.musFilt.frequency.setTargetAtTime((mood.quente || deck.humor === 'terror' || deck.humor === 'tristeza' || deck.humor === 'misterio' ? 3200 : 4200) + 6800 * eff, Math.max(now, t0 - 0.1), 0.8);
   mood.camadas.forEach((L, i) => {
     const s = deck.stems[i]; if (s.alvo < 0.02) return;
     const fn = GEN[L.r]; if (fn) fn(c, L, s);
@@ -775,26 +825,32 @@ function tickDecks(ate) {
   const agora = E.c.currentTime;
   for (const d of E.decks) {
     if (d.parado) continue;
-    if (!E.offline && d.prox < agora - 0.05) d.prox = agora + 0.12; // ficou para trás (aba em segundo plano): realinha sem rajada
+    if (!E.offline && d.prox < agora + 0.02) d.prox = agora + 0.15; // ficou para trás (aba em segundo plano ou página travada): realinha sem rajada
     while (d.prox < ate) {
       try { agendarBarra(d, d.prox); } catch (e) { if (!d.err) { d.err = 1; console.warn('CRSom: erro ao agendar música', e); } }
       d.prox += d.sp * d.steps; d.barra++;
     }
   }
 }
-function descartar(d) { try { for (const n of d.nos) n.disconnect(); } catch (e) {} const i = E.decks.indexOf(d); if (i >= 0) E.decks.splice(i, 1); }
+/* desmonta um deck parado por completo: marca os stems como mortos (a fila adiada ignora), desliga todos os nós e solta as referências */
+function descartar(d) {
+  if (d.fim) return; d.fim = true; d.parado = true; for (const s of d.stems) s.morto = true; if (d.stAss) d.stAss.morto = true;
+  for (const n of d.nos) { try { n.disconnect(); } catch (e) {} } d.nos.length = 0; d.stems = []; d.stAss = null;
+  const i = E.decks.indexOf(d); if (i >= 0) E.decks.splice(i, 1); if (E.deck === d) E.deck = null;
+}
 function trocarMusica(humor, mundo, intUser) {
-  const c = E.c, agora = c.currentTime, velho = E.deck && !E.deck.parado ? E.deck : null, urg = !!PARA_PICO[humor];
+  const c = E.c, agora = c.currentTime, velho = E.deck && !E.deck.parado ? E.deck : null, urg = !!PARA_PICO[humor], vivo = !E.offline || E.comoVivo;
+  const menu = !!(velho && MENU[humor] && MENU[velho.humor]); // entre telas de menu: troca rápida (até 1,2 s) com fusão longa, sem marcação
   let tIni = agora + 0.15;
-  if (velho && !E.offline) tIni = urg ? agora + 0.12 : clamp(velho.prox, agora + 0.3, agora + 4.8);
+  if (velho && vivo) tIni = urg ? agora + 0.12 : clamp(velho.prox, agora + 0.3, agora + (menu ? 1.2 : 4.8));
   const novo = criarDeck(humor, mundo, intUser, tIni); E.decks.push(novo); E.deck = novo;
-  const rampa = urg ? 0.08 : 0.3; novo.out.gain.setValueAtTime(0, Math.max(agora, tIni - 0.04)); novo.out.gain.linearRampToValueAtTime(1, tIni + rampa);
+  const rampa = urg ? 0.08 : menu ? 0.8 : 0.3; novo.out.gain.setValueAtTime(0, Math.max(agora, tIni - 0.04)); novo.out.gain.linearRampToValueAtTime(1, tIni + rampa);
   if (velho) {
-    velho.parado = true; const tc = urg ? 0.16 : 0.55; velho.out.gain.setTargetAtTime(0, tIni, tc);
-    if (!E.offline) setTimeout(() => descartar(velho), (tIni - agora + tc * 8 + 1) * 1000);
+    velho.parado = true; const tc = urg ? 0.16 : menu ? 0.45 : 0.55; segurar(velho.out.gain, tIni); velho.out.gain.setTargetAtTime(0, tIni, tc);
+    depois(tIni - agora + tc * 8 + 1, () => descartar(velho));
   }
   // marcações de transição (discretas)
-  if (velho && !E.offline) {
+  if (velho && vivo && !menu) {
     if (humor === 'combate' || humor === 'boss') { D.taiko(E.stSt, tIni, 0.5); D.prato(E.stSt, tIni, 0.45, { dur: 1.8 }); tom(E.stSt, tIni, 70, 0.3, { vol: 0.2, ate: 40, rel: 0.5 }); }
     else if (humor === 'tensao' || humor === 'terror') { const du = Math.min(1.4, tIni - agora - 0.05); if (du > 0.5) ruido(E.stSt, tIni - du, du, { f: 300, ate: 3000, q: 1.5, vol: 0.12, atk: du * 0.9, rel: 0.1, f2: 4500 }); }
     else if (humor !== 'vitoria') { const du = Math.min(1.0, tIni - agora - 0.05); if (du > 0.4) ruido(E.stSt, tIni - du, du, { f: 500, ate: 2600, q: 1, vol: 0.05, atk: du * 0.9, rel: 0.12, f2: 4000 }); }
@@ -802,7 +858,7 @@ function trocarMusica(humor, mundo, intUser) {
   return novo;
 }
 function pararMusica(rapido) {
-  const c = E.c; if (!c) return; for (const d of E.decks) { if (d.parado) continue; d.parado = true; d.out.gain.cancelScheduledValues(c.currentTime); d.out.gain.setTargetAtTime(0, c.currentTime, rapido ? 0.05 : 0.25); if (!E.offline) setTimeout(() => descartar(d), 3000); }
+  const c = E.c; if (!c) return; for (const d of E.decks) { if (d.parado) continue; d.parado = true; segurar(d.out.gain, c.currentTime); d.out.gain.setTargetAtTime(0, c.currentTime, rapido ? 0.05 : 0.25); depois(3, () => descartar(d)); }
   E.deck = null;
 }
 
@@ -842,18 +898,18 @@ const STING = {
 function stinger(nome) {
   if (!E.c || !STING[nome] || !(E.fx || E.musica) || E.oculto) return;
   const d = E.deck, R = 55 + (d ? d.tonicPc : 0), t = E.c.currentTime + 0.03;
-  if (E.musica && E.deck) { E.musDuck.gain.setTargetAtTime(E.duckOn ? 0.3 : 0.55, t, 0.05); E.musDuck.gain.setTargetAtTime(E.duckOn ? 0.35 : 1, t + 1.6, 0.6); }
+  if (E.musica && E.deck) for (const p of [E.musDuck.gain, E.revMD.gain]) { p.setTargetAtTime(E.duckOn ? 0.3 : 0.55, t, 0.05); p.setTargetAtTime(E.duckOn ? 0.35 : 1, t + 1.6, 0.6); }
   STING[nome](E.stSt, t, R);
 }
 
 /* ================= duck e faixa externa ================= */
 function duck(on) {
   E.duckOn = !!on; if (!E.c) return; const t = E.c.currentTime, a = on ? 0.355 : 1;
-  E.musDuck.gain.cancelScheduledValues(t); E.musDuck.gain.setTargetAtTime(a, t, on ? 0.12 : 0.7); E.ambDuck.gain.cancelScheduledValues(t); E.ambDuck.gain.setTargetAtTime(a, t, on ? 0.12 : 0.7);
+  for (const p of [E.musDuck.gain, E.revMD.gain, E.ambDuck.gain]) { segurar(p, t); p.setTargetAtTime(a, t, on ? 0.12 : 0.7); }
   if (E.ext && E.ext.el) ajustarExtMedia();
 }
 function ajustarExtMedia() {
-  const x = E.ext; if (!x || !x.el) return; const v = (E.musica ? curva(E.volMus) * 0.36 : 0) * (E.duckOn ? 0.355 : 1) * (E.oculto ? 0 : 1) * x.vol;
+  const x = E.ext; if (!x || !x.el) return; const v = (E.musica ? curva(E.volMus) * G_MUS : 0) * (E.duckOn ? 0.355 : 1) * (E.oculto ? 0 : 1) * x.vol;
   try { x.el.volume = clamp(v, 0, 1); } catch (e) {}
 }
 function pararExt(seg) {
@@ -899,9 +955,9 @@ const AMBREC = {
 const AMB = {};
 function lyr(amp) {
   const c = E.c, g = c.createGain(); g.gain.value = 0; g.connect(E.ambIn);
-  const L = { out: g, amp, srcs: [], nos: [g], prox: c.currentTime + rnd(0.3, 1.5), d: { in: g }, vol: 0 };
+  const L = { out: g, amp, srcs: [], nos: [g], prox: c.currentTime + rnd(0.3, 1.5), d: { in: g }, vol: 0 }; L.d.nos = L.nos;
   L.g = (v) => { const n = c.createGain(); n.gain.value = v; L.nos.push(n); return n; };
-  L.f = (tipo, f, q = 0.7) => { const n = c.createBiquadFilter(); n.type = tipo; n.frequency.value = f; n.Q.value = q; L.nos.push(n); return n; };
+  L.f = (tipo, f, q = 0.7) => { const n = c.createBiquadFilter(); n.type = tipo; n.frequency.value = f; n.Q.value = q; kr(n.frequency); L.nos.push(n); return n; };
   L.ns = (cor, dest) => { const s = c.createBufferSource(); s.buffer = E.buf[cor]; s.loop = true; s.connect(dest); s.start(c.currentTime, rnd(0, 2.5)); L.srcs.push(s); return s; };
   L.lfo = (hz, prof, alvo, tipo) => { const o = c.createOscillator(), n = L.g(prof); o.type = tipo || 'sine'; o.frequency.value = hz; o.connect(n); n.connect(alvo); o.start(); L.srcs.push(o); return o; };
   L.osc = (tipo, f, dest, ganho) => { const o = c.createOscillator(); o.type = tipo; o.frequency.value = f; const n = L.g(ganho); o.connect(n); n.connect(dest); o.start(); L.srcs.push(o); return o; };
@@ -948,8 +1004,8 @@ AMB.pantano = () => {
   return L;
 };
 AMB.taverna = () => {
-  const L = lyr(0.9), faixas = [[350, 0.38], [700, 0.3], [1400, 0.14], [2200, 0.05]];
-  for (const [f, v] of faixas) { const b = L.f('bandpass', f, 1.1), g = L.g(v), m = L.g(1); L.ns('rosa', b); b.connect(g); g.connect(L.out); L.lfo(rnd(2.4, 6.5), v * 0.55, g.gain); L.lfo(rnd(0.15, 0.4), v * 0.3, g.gain); }
+  const L = lyr(0.9), faixas = [[350, 0.38], [700, 0.3], [1500, 0.16]];
+  for (const [f, v] of faixas) { const b = L.f('bandpass', f, 1.1), g = L.g(v); L.ns('rosa', b); b.connect(g); g.connect(L.out); L.lfo(rnd(2.4, 6.5), v * 0.55, g.gain); L.lfo(rnd(0.15, 0.4), v * 0.3, g.gain); }
   L.tick = (ate) => {
     while (L.prox < ate) {
       const t = L.prox, u = Math.random(), pan = rnd(-0.7, 0.7);
@@ -980,9 +1036,8 @@ AMB.rangido = () => {
   const L = lyr(0.5); L.tick = (ate) => { while (L.prox < ate) { const f = rnd(95, 150), du = rnd(0.6, 1.2); tom(L.d, L.prox, f, du, { tipo: 'sawtooth', vol: 0.05, atk: 0.1, rel: 0.2, ate: f * rnd(0.8, 1.3), corte: 600, q: 6, corteAte: 1100, vib: 30, vibTx: 7, pan: rnd(-0.5, 0.5) }); L.prox += rnd(6, 15); } }; return L;
 };
 function removerAmb(L) {
-  const t = E.c.currentTime; L.out.gain.cancelScheduledValues(t); L.out.gain.setTargetAtTime(0, t, 0.9); L.morto = true;
-  const fim = () => { for (const s of L.srcs) { try { s.stop(); } catch (e) {} } for (const n of L.nos) { try { n.disconnect(); } catch (e) {} } };
-  if (E.offline) return; setTimeout(fim, 5500);
+  const t = E.c.currentTime; segurar(L.out.gain, t); L.out.gain.setTargetAtTime(0, t, 0.9); L.morto = true;
+  depois(5.5, () => { L.d.morto = true; for (const s of L.srcs) { try { s.stop(); } catch (e) {} try { s.disconnect(); } catch (e) {} } for (const n of L.nos) { try { n.disconnect(); } catch (e) {} } L.srcs = []; L.nos = []; });
 }
 function setAmbiente(cena, mundo, humor) {
   const rec = cena ? AMBREC[cena] || {} : {}, mult = PARA_PICO[humor] ? 0.45 : humor === 'terror' || humor === 'tensao' ? 0.85 : 1, chave = (cena || '-') + '|' + mult;
@@ -990,7 +1045,7 @@ function setAmbiente(cena, mundo, humor) {
   for (const [nome, L] of E.ambs) if (!(nome in rec)) { removerAmb(L); E.ambs.delete(nome); }
   for (const [nome, v] of Object.entries(rec)) {
     let L = E.ambs.get(nome); if (!L) { L = AMB[nome](); E.ambs.set(nome, L); }
-    L.vol = v * mult; L.out.gain.cancelScheduledValues(t); L.out.gain.setTargetAtTime(L.vol * L.amp, t, E.offline ? 0.05 : 1.4);
+    L.vol = v * mult; segurar(L.out.gain, t); L.out.gain.setTargetAtTime(L.vol * L.amp, t, E.offline ? 0.05 : 1.4);
   }
 }
 function tickAmb(ate) { for (const L of E.ambs.values()) if (L.tick && !L.morto) { try { L.tick(ate); } catch (e) { if (!L.err) { L.err = 1; console.warn('CRSom: ambiente', e); } } } }
@@ -1002,6 +1057,8 @@ const faiscas = (S, t, n, f0, f1, v) => { for (let i = 0; i < n; i++) I.fm(S, t 
 const moedaNota = (S, t, v, f) => { f = f || rnd(2000, 2500); I.fm(S, t, f, 0, v, { ratio: 2.9, idx: 0.8, dec: 0.4 }); I.fm(S, t + 0.065, f * 1.34, 0, v * 0.8, { ratio: 3.1, idx: 0.7, dec: 0.45 }); ruido(S, t, 0.01, { f: 4000, q: 2, vol: v * 0.12, rel: 0.01 }); };
 const clang = (S, t, v, f, pan) => { f = f || 1150; I.fm(S, t, f, 0, v, { ratio: 2.76, idx: 1.4, dec: 0.45, pan }); I.fm(S, t, f * 1.52, 0, v * 0.5, { ratio: 3.4, idx: 1, dec: 0.3, pan }); ruido(S, t, 0.015, { f: 3000, q: 1.5, vol: v * 0.2, rel: 0.02, pan }); };
 FXS.clique = (S, t) => { const v = Math.floor(Math.random() * 3), f = rnd(0.95, 1.05); if (v === 0) { ruido(S, t, 0.012, { f: 2600 * f, q: 2.5, vol: 0.1, atk: 0.001, rel: 0.012 }); tom(S, t, 760 * f, 0.02, { vol: 0.1, atk: 0.001, rel: 0.03, ate: 620 * f }); } else if (v === 1) tom(S, t, 980 * f, 0.03, { vol: 0.11, atk: 0.001, rel: 0.05, ate: 640 * f, glt: 0.04 }); else { tom(S, t, 1320 * f, 0.01, { vol: 0.08, atk: 0.001, rel: 0.04, tipo: 'triangle' }); ruido(S, t, 0.01, { f: 3200, q: 1.5, vol: 0.05, rel: 0.012 }); } };
+/* toque: estalo de interface bem curto e baixo (dispara em todo clique de botão): 1 oscilador, ~40 ms */
+FXS.toque = (S, t) => { const f = rnd(0.96, 1.04); tom(S, t, 1250 * f, 0.006, { vol: 0.035, atk: 0.002, rel: 0.022, ate: 980 * f, glt: 0.02 }); };
 FXS.hover = (S, t) => { tom(S, t, rnd(1700, 1900), 0.01, { vol: 0.03, atk: 0.002, rel: 0.035 }); };
 FXS.rolar = (S, t) => { const n = 9 + Math.floor(Math.random() * 5); let x = 0, gap = 0.045; for (let i = 0; i < n && x < 1.4; i++) { knock(S, t + x, 0.3 * (1 - (i / n) * 0.55), rnd(-0.5, 0.5)); x += gap; gap *= rnd(1.13, 1.27); } };
 FXS.pousar = (S, t) => { knock(S, t, 0.5, rnd(-0.2, 0.2), rnd(220, 270)); knock(S, t + 0.1, 0.2, 0.2, rnd(300, 380)); knock(S, t + 0.17, 0.09, -0.2, rnd(350, 420)); tom(S, t, 120, 0.04, { vol: 0.15, atk: 0.001, rel: 0.1, ate: 70 }); };
@@ -1048,7 +1105,7 @@ FXS.alerta = (S, t) => { for (let i = 0; i < 3; i++) I.fm(S, t + i * 0.14, i ===
 FXS.ouvirComecar = (S, t) => { ruido(S, t, 0.16, { f: 700, ate: 1700, q: 0.6, vol: 0.08, atk: 0.07, rel: 0.1, cor: 'rosa', f2: 2600 }); tom(S, t, 520, 0.12, { vol: 0.035, atk: 0.05, rel: 0.1, ate: 700 }); };
 FXS.ouvirFim = (S, t) => { ruido(S, t, 0.2, { f: 1700, ate: 600, q: 0.6, vol: 0.06, atk: 0.02, rel: 0.16, cor: 'rosa', f2: 2600 }); tom(S, t, 680, 0.1, { vol: 0.025, atk: 0.01, rel: 0.12, ate: 480 }); };
 Object.assign(FXG, { clique: 2.2, hover: 2, ouvirComecar: 1.6, ouvirFim: 1.6, combate: 0.7, vitoria: 0.75, derrota: 0.75, critico: 0.8, cura: 0.85, nivel: 0.85, viagem: 1.3, ploc: 1.4 });
-const ALIAS = { toque: 'clique', dado: 'rolar', porta: 'abrir', missao: 'objetivo', queda: 'derrota' };
+const ALIAS = { dado: 'rolar', porta: 'abrir', missao: 'objetivo', queda: 'derrota' };
 const FX_CRIT = new Set(['rolar', 'pousar', 'critico', 'falhacritica', 'combate', 'nivel', 'vitoria', 'derrota', 'sucesso', 'falha']);
 const EFEITOS = Object.keys(FXS).concat(Object.keys(ALIAS));
 const ultFx = {};
@@ -1056,11 +1113,15 @@ function efeito(nome, o) {
   o = o || {}; nome = ALIAS[nome] || nome; const f = FXS[nome]; if (!f) return false;
   if (!E.fx) return false; const c = garantir(false); if (!c) return false;
   if (!E.offline && (c.state !== 'running' || E.oculto)) return false;
-  const T = AGORA(); if ((nome === 'clique' || nome === 'hover') && T - (ultFx[nome] || 0) < 35) return false; if (nome === 'xp' && T - (ultFx[nome] || 0) < 60) return false; ultFx[nome] = T;
-  if (!E.offline && E.v > (FX_CRIT.has(nome) ? 230 : 160)) return false;
-  const g = c.createGain(); g.gain.value = (FXG[nome] === undefined ? 1 : FXG[nome]) * (o.volume === undefined ? 1 : o.volume); g.connect(E.busFx);
-  try { f({ in: g }, c.currentTime + 0.012 + (o.atraso || 0), o); } catch (e) { console.warn('CRSom: efeito', nome, e); }
-  if (!E.offline) setTimeout(() => { try { g.disconnect(); } catch (e) {} }, 6500);
+  const T = AGORA();
+  // sons de interface: 'toque' e 'clique' no mesmo gesto (ou colados) viram um só som; o pedido conta como atendido (true), não como falha.
+  // (antes 'toque' era apelido de 'clique' e dividia com ele um limitador de 35 ms que devolvia false: era a "falha" do teste automático)
+  if (nome === 'clique' || nome === 'toque') { if (!E.offline && T - (ultFx.ui || 0) < 45) return true; ultFx.ui = T; }
+  if (nome === 'hover' && T - (ultFx[nome] || 0) < 35) return false; if (nome === 'xp' && T - (ultFx[nome] || 0) < 60) return false; ultFx[nome] = T;
+  if (!E.offline && E.v > (FX_CRIT.has(nome) ? 120 : 90)) return false;
+  const g = c.createGain(); g.gain.value = (FXG[nome] === undefined ? 1 : FXG[nome]) * (o.volume === undefined ? 1 : o.volume); g.connect(E.busFx); const S = { in: g };
+  try { f(S, c.currentTime + 0.012 + (o.atraso || 0), o); } catch (e) { console.warn('CRSom: efeito', nome, e); }
+  depois(6.5 + (o.atraso || 0), () => { S.morto = true; try { g.disconnect(); } catch (e) {} if (S.pans) for (const k in S.pans) { try { S.pans[k].disconnect(); } catch (e) {} } });
   return true;
 }
 
@@ -1069,7 +1130,7 @@ function podeCriar() { try { return !navigator.userActivation || navigator.userA
 function criarCtx() {
   const AC = G.AudioContext || G.webkitAudioContext; if (!AC) return null;
   try { const c = new AC({ latencyHint: 'interactive' }); montar(c); } catch (e) { try { const c = new AC(); montar(c); } catch (e2) { E.c = null; console.warn('CRSom: sem áudio', e2); return null; } }
-  if (!E.timer) E.timer = setInterval(tick, 220);
+  if (!E.timer) E.timer = setInterval(tick, TICK);
   if (E.extPend) faixaExterna(E.extPend);
   aplicarClima(); return E.c;
 }
@@ -1079,9 +1140,14 @@ function garantir(forcar) {
   return E.c;
 }
 function tick() {
-  const c = E.c; if (!c || E.offline || c.state !== 'running' || E.oculto) return; const t0 = AGORA(), ate = c.currentTime + 1.3;
-  if (!E.synthMudo && E.musica) tickDecks(ate);
-  if ((E.fx || E.musica) && E.volAmb > 0.001) { for (const L of E.ambs.values()) if (L.prox < c.currentTime - 0.3) L.prox = c.currentTime + rnd(0.2, 1); tickAmb(ate); }
+  const c = E.c; if (!c || E.offline || c.state !== 'running' || E.oculto) return; const t0 = AGORA(), agora = c.currentTime;
+  // só cria nós para o que soa dentro da janela; o resto do compasso fica na fila (leve).
+  // Se o timer atrasar (página travando), abre a janela por uns 10 s para a música não falhar.
+  const dt = t0 - (E.tUlt || t0); E.tUlt = t0; if (dt > TICK + 150) E.folga = 40; else if (E.folga > 0) E.folga--;
+  E.ate = agora + (E.folga > 0 ? JAN_FOLGA : JAN);
+  if (!E.synthMudo && E.musica) tickDecks(agora + FRENTE);
+  if ((E.fx || E.musica) && E.volAmb > 0.001) { for (const L of E.ambs.values()) if (L.prox < agora - 0.3) L.prox = agora + rnd(0.2, 1); tickAmb(E.ate); }
+  despejar(E.ate); varrer();
   E.cpu = E.cpu * 0.9 + (AGORA() - t0) * 0.1;
 }
 function aoVisib() {
@@ -1099,12 +1165,14 @@ const CRSom = {
     const d = E.deck, c = E.c, r = E.ultimo || {};
     return { humor: r.humor || null, cena: r.cena || E.pedido.cena || null, mundo: r.mundo || E.pedido.mundo, intensidade: d ? d.int : null, tocando: !!(E.musica && d && !d.parado && c && c.state === 'running'), ctxState: c ? c.state : 'inexistente', fx: E.fx, musica: E.musica, duck: E.duckOn,
       bpm: d ? Math.round(d.bpm * (d.meter === '6/8' ? 1 : 1)) : null, tom: d ? d.tonicPc : null, modo: d ? d.modoNome : null, compasso: d ? d.meter : null, barra: d ? d.barra : null, secao: d ? Math.floor(d.barra / 16) : null,
-      vozes: E.v, nos: E.nos, decks: E.decks.length, ambientes: [...E.ambs.keys()], cpu: Math.round(E.cpu * 100) / 100, externa: E.ext ? { url: E.ext.url, tipo: E.ext.tipo } : null, erroExterna: E.erroExt || null, oculto: E.oculto };
+      vozes: E.v, nos: E.nos, fila: FILA.length, decks: E.decks.length, ambientes: [...E.ambs.keys()], cpu: Math.round(E.cpu * 100) / 100, externa: E.ext ? { url: E.ext.url, tipo: E.ext.tipo } : null, erroExterna: E.erroExt || null, oculto: E.oculto };
   },
   TEMAS: Object.keys(H).map((k) => k), HUMORES, MUNDOS, CENAS, EFEITOS,
   /* ganchos de teste (contexto offline) */
-  _ctxParaTeste(ctx) { E.offline = true; E.fx = true; E.musica = true; E.volFx = 0.8; E.volMus = 0.6; E.volAmb = 0.5; E.c = null; E.decks = []; E.deck = null; E.ambs = new Map(); E.ambChave = ''; E.memoria = {}; E.v = 0; E.nos = 0; montar(ctx); aplicarVolumes(true); return CRSom; },
-  _agendar(seg) { tickDecks(seg); tickAmb(seg); },
+  /* o.comoVivo: troca de música com os tempos do jogo real; o.vol: [música, efeitos, ambiente] */
+  _ctxParaTeste(ctx, o) { o = o || {}; const v = o.vol || [0.6, 0.8, 0.5]; E.offline = true; E.comoVivo = !!o.comoVivo; E.fx = true; E.musica = true; E.volMus = v[0]; E.volFx = v[1]; E.volAmb = v[2]; E.c = null; E.decks = []; E.deck = null; E.ambs = new Map(); E.ambChave = ''; E.memoria = {}; E.v = 0; E.nos = 0; E.ate = Infinity; montar(ctx); aplicarVolumes(true); return CRSom; },
+  /* agenda a música até seg; com ate, só cria nós até esse instante (como o timer real faz com a janela JAN) */
+  _agendar(seg, ate) { if (ate !== undefined) E.ate = ate; tickDecks(seg); tickAmb(Math.min(seg, E.ate)); despejar(E.ate); varrer(); },
   _E: E, _I: I, _D: D, _FXS: FXS, _FXG: FXG, _TR: TR, _STING: STING, _tocar: tocar, _H: H, _AMB: AMB, _AMBREC: AMBREC, _MUNDO: MUNDO,
 };
 const props = {

@@ -21,6 +21,7 @@ O padrão neste pacote de configuração é Pollinations usando `openai/gpt-5.4-
 Para usar outro provedor ou aumentar os limites:
 
 - **Pollinations**: `IA_PROVEDOR=pollinations`, `IA_MODELO=openai/gpt-5.4-nano`, `IA_URL=https://gen.pollinations.ai/v1/chat/completions` e preencha `IA_CHAVE`.
+- **Gemini (Google)**: crie a chave em aistudio.google.com e preencha só `IA_CHAVE` (o servidor reconhece chaves `AQ.` e `AIza` e usa `IA_PROVEDOR=gemini` sozinho). Modelos padrão: `gemini-3.1-flash-lite`, com `gemini-3.5-flash-lite` de reserva; troque em `IA_MODELO` (lista separada por vírgula).
 - **Claude (Anthropic)**: crie a chave em console.anthropic.com e use `IA_PROVEDOR=anthropic`.
 - **OpenAI ou serviço compatível**: use `IA_PROVEDOR=openai` e preencha `IA_CHAVE`; para outro serviço, também preencha `IA_URL`.
 

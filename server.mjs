@@ -12,7 +12,8 @@ const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 carregarEnv(path.join(RAIZ, '.env'));
 const PORTA = Number(process.env.PORTA || process.env.PORT || 8080);
 const DADOS = path.resolve(RAIZ, process.env.DADOS || 'dados');
-const IA = (process.env.IA_PROVEDOR || 'local').toLowerCase();
+// Sem IA_PROVEDOR, uma chave do Google (AQ. ou AIza) já liga o Gemini: no servidor basta definir IA_CHAVE.
+const IA = (process.env.IA_PROVEDOR || (/^(AQ\.|AIza)/.test(process.env.IA_CHAVE || '') ? 'gemini' : 'local')).toLowerCase();
 const LIMITE_DIA = Number(process.env.LIMITE_DIARIO || 300);
 const CODIGO = process.env.CODIGO_CONVITE || '';
 fs.mkdirSync(DADOS, { recursive: true });
@@ -26,6 +27,8 @@ function carregarEnv(arq) {
     if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
   }
 }
+const URL_GEMINI = 'https://generativelanguage.googleapis.com/v1beta/openai';
+const modelosGemini = () => (process.env.IA_MODELO || 'gemini-3.1-flash-lite,gemini-3.5-flash-lite').split(',').map((m) => m.trim()).filter(Boolean);
 function iaSemConfiguracao() {
   if (IA === 'pollinations') return !process.env.IA_CHAVE;
   return IA !== 'local' && !process.env.IA_CHAVE && !process.env.IA_URL;
@@ -63,6 +66,15 @@ const usuario = (req) => sessoes.get(cookie(req, 'cr_sessao')) || null;
 
 // ---------- Tempo real (SSE) ----------
 const clientes = new Set(); // { res, uid, presenca, visto }
+// Salas privadas: só o criador, quem joga e quem digitou o código recebem (e gravam) os documentos da mesa.
+const mesaDoCaminho = (c) => /^mesas\/([^/]+)/.exec(c || '')?.[1] || null;
+function podeVer(uid, caminho) {
+  const id = mesaDoCaminho(caminho); if (!id) return true;
+  const mesa = banco.get('mesas/' + id); if (!mesa || !mesa.privada) return true;
+  return Boolean(mesa.criador === uid || mesa.jogadores?.[uid] || mesa.convidados?.[uid]);
+}
+function enviarDoc(caminho, dados) { const txt = `event: doc\ndata: ${JSON.stringify({ caminho, dados })}\n\n`; for (const c of clientes) if (podeVer(c.uid, caminho)) c.res.write(txt); }
+const tentativasCodigo = new Map();
 function enviar(ev, dados, so) { const txt = `event: ${ev}\ndata: ${JSON.stringify(dados)}\n\n`; for (const c of clientes) if (!so || so === c) c.res.write(txt); }
 function enviarSala(mesaId, ev, dados) { const txt = `event: ${ev}\ndata: ${JSON.stringify(dados)}\n\n`; for (const c of clientes) if (c.presenca?.mesa === mesaId) c.res.write(txt); }
 function pares() { return [...clientes].filter((c) => Date.now() - c.visto < 60000).map((c) => ({ by: c.uid, presence: c.presenca || {} })); }
@@ -103,6 +115,24 @@ async function chamarIA(prompt) {
     if (!r.ok) throw new Error('IA ' + r.status + ': ' + (await r.text()).slice(0, 300));
     const j = await r.json();
     return (j.content || []).map((b) => b.text || '').join('');
+  }
+  if (IA === 'gemini') {
+    let erro;
+    for (const model of modelosGemini()) {
+      try {
+        const r = await fetch((process.env.IA_URL || URL_GEMINI).replace(/\/+$/, '') + '/chat/completions', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (process.env.IA_CHAVE || '') },
+          signal: AbortSignal.timeout(20000),
+          body: JSON.stringify({ model, reasoning_effort: 'low', messages: [{ role: 'system', content: sistema }, { role: 'user', content: prompt }], response_format: { type: 'json_object' } }),
+        });
+        if (!r.ok) throw new Error('IA ' + r.status + ' (' + model + '): ' + (await r.text()).slice(0, 200));
+        const c = (await r.json()).choices?.[0]?.message?.content;
+        if (c) return c;
+        throw new Error('resposta vazia (' + model + ')');
+      } catch (e) { erro = e; console.error('[gemini]', e.message); }
+    }
+    throw erro || new Error('sem modelo Gemini');
   }
   const r = await fetch((process.env.IA_URL || 'https://api.openai.com/v1') + '/chat/completions', {
     method: 'POST',
@@ -339,20 +369,28 @@ async function chamarIAStream(prompt, onSentence) {
       signal: AbortSignal.timeout(60000),
     });
   } else {
-    const url = IA === 'pollinations' ? process.env.IA_URL || 'https://gen.pollinations.ai/v1/chat/completions' : (process.env.IA_URL || 'https://api.openai.com/v1').replace(/\/+$/, '') + '/chat/completions';
+    const url = IA === 'pollinations' ? process.env.IA_URL || 'https://gen.pollinations.ai/v1/chat/completions' : (process.env.IA_URL || (IA === 'gemini' ? URL_GEMINI : 'https://api.openai.com/v1')).replace(/\/+$/, '') + '/chat/completions';
     const headers = { 'content-type': 'application/json' };
     if (process.env.IA_CHAVE) headers.authorization = 'Bearer ' + process.env.IA_CHAVE;
-    response = await fetch(url, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        ...(process.env.IA_MODELO ? { model: process.env.IA_MODELO } : {}),
-        messages: [{ role: 'system', content: sistema }, { role: 'user', content: prompt }],
-        response_format: { type: 'json_object' },
-        stream: true,
-      }),
-      signal: AbortSignal.timeout(60000),
-    });
+    const modelos = IA === 'gemini' ? modelosGemini() : [process.env.IA_MODELO || ''];
+    for (let k = 0; k < modelos.length; k++) {
+      try {
+        response = await fetch(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            ...(modelos[k] ? { model: modelos[k] } : {}),
+            ...(IA === 'gemini' ? { reasoning_effort: 'low' } : {}),
+            messages: [{ role: 'system', content: sistema }, { role: 'user', content: prompt }],
+            response_format: { type: 'json_object' },
+            stream: true,
+          }),
+          signal: AbortSignal.timeout(IA === 'gemini' ? 30000 : 60000),
+        });
+        if (response.ok || k === modelos.length - 1) break;
+        console.error('[ia-stream]', modelos[k], response.status);
+      } catch (e) { if (k === modelos.length - 1) throw e; console.error('[ia-stream]', modelos[k], e.message); }
+    }
   }
   if (!response.ok) throw new Error(`IA ${response.status}: ${(await response.text()).slice(0, 300)}`);
   if (!response.body) throw new Error('A IA não disponibilizou um fluxo de resposta.');
@@ -446,7 +484,7 @@ const srv = http.createServer(async (req, res) => {
       if (p === '/api/stream') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });
         const c = { res, uid, presenca: {}, visto: Date.now() }; clientes.add(c);
-        enviar('init', Object.fromEntries(banco), c); enviar('peers', { peers: pares() }, c);
+        enviar('init', Object.fromEntries([...banco].filter(([k]) => podeVer(uid, k))), c); enviar('peers', { peers: pares() }, c);
         req.on('close', () => { clientes.delete(c); enviar('peers', { peers: pares() }); });
         return;
       }
@@ -524,10 +562,29 @@ const srv = http.createServer(async (req, res) => {
         enviarSala(mesaId, 'voice', { type: 'control', sessionId, action, seq: action === 'skip' ? requestedSeq ?? state.seqAtivo : state.seqAtivo });
         return json(res, 200, { ok: true });
       }
+      if (p === '/api/mesa/codigo' && req.method === 'POST') {
+        const n = (tentativasCodigo.get(uid) || []).filter((t) => Date.now() - t < 60000);
+        if (n.length >= 12) return json(res, 429, { erro: 'Muitas tentativas. Espere um minuto.' });
+        tentativasCodigo.set(uid, [...n, Date.now()]);
+        const cod = String((await corpo(req, 2000)).codigo || '').trim().toUpperCase();
+        if (!/^[A-Z0-9]{4,10}$/.test(cod)) return json(res, 400, { erro: 'Código inválido.' });
+        let achada = null;
+        for (const [k, v] of banco) if (/^mesas\/[^/]+$/.test(k) && String(v?.codigo || '').toUpperCase() === cod) { achada = k; break; }
+        if (!achada) return json(res, 404, { erro: 'Nenhuma mesa com esse código.' });
+        const mesa = banco.get(achada);
+        if (mesa.privada && !podeVer(uid, achada)) {
+          banco.set(achada, { ...mesa, convidados: { ...(mesa.convidados || {}), [uid]: true } }); gravar();
+          enviarDoc(achada, banco.get(achada));
+          for (const c of clientes) if (c.uid === uid) for (const [k, v] of banco) if (k.startsWith(achada + '/')) c.res.write(`event: doc\ndata: ${JSON.stringify({ caminho: k, dados: v })}\n\n`);
+        }
+        return json(res, 200, { id: achada.slice(6) });
+      }
       if (p === '/api/db' && req.method === 'POST') {
         const { op, caminho, dados } = await corpo(req);
         const segs = String(caminho || '').split('/');
         if (!CAMINHO_OK.test(caminho || '') || segs.length % 2 !== 0 || segs.length > 8) return json(res, 400, { erro: 'caminho inválido' });
+        if (!podeVer(uid, caminho)) return json(res, 403, { erro: 'Esta sala é privada.' });
+        const eraPrivada = segs.length === 2 && segs[0] === 'mesas' && Boolean(banco.get(caminho)?.privada);
         if (op === 'delete') { banco.delete(caminho); }
         else {
           if (!dados || typeof dados !== 'object' || Array.isArray(dados)) return json(res, 400, { erro: 'dados inválidos' });
@@ -536,7 +593,10 @@ const srv = http.createServer(async (req, res) => {
           else if (op === 'set') banco.set(caminho, dados);
           else return json(res, 400, { erro: 'operação inválida' });
         }
-        gravar(); enviar('doc', { caminho, dados: banco.get(caminho) ?? null }); return json(res, 200, { ok: true });
+        gravar();
+        // Se a mesa virou privada agora, quem não pode mais ver recebe a remoção dela.
+        if (segs.length === 2 && segs[0] === 'mesas' && banco.get(caminho)?.privada && !eraPrivada) { const txt = `event: doc\ndata: ${JSON.stringify({ caminho, dados: null })}\n\n`; for (const c of clientes) if (!podeVer(c.uid, caminho)) c.res.write(txt); }
+        enviarDoc(caminho, banco.get(caminho) ?? null); return json(res, 200, { ok: true });
       }
       if (p === '/api/voz/amostra' && req.method === 'GET') {
         const id = url.searchParams.get('voz') || 'homem';

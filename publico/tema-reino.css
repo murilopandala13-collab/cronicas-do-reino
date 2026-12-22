@@ -171,3 +171,17 @@ body.narrando .cena{box-shadow:inset 0 0 0 3px color-mix(in srgb,var(--clima-a) 
 .opc-reacao:hover{transform:translateY(-2px)}
 .opc-reacao[aria-pressed="true"]{background:color-mix(in srgb,var(--clima-a) 35%,var(--panel));border-color:var(--clima-a)}
 #modoFala[data-auto="1"]::after{content:"auto";align-self:center;margin:0 .5rem 0 .2rem;font:700 .62rem Inter,system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--clima-a);opacity:.9}
+
+/* ===== Atualização 19: modo leve. Tira o que fazia o navegador redesenhar a tela inteira o tempo todo. ===== */
+.cena svg{animation:none!important;transform:none!important}
+#lobby .hero h1{animation:none!important;filter:none!important;text-shadow:0 0 18px color-mix(in srgb,var(--sol) 45%,transparent)}
+.mapa-svg image{filter:none!important}
+html[data-estilo=noite] header.top{backdrop-filter:none!important;background:#0b0912}
+.btn:hover:not(:disabled){filter:none!important}
+body[data-clima="tristeza"] .cena::after{inset:-24px -12px 0 0!important;will-change:transform;animation:chuvaLeve .55s linear infinite!important}
+@keyframes chuvaLeve{from{transform:translate(0,-22px)}to{transform:translate(-10px,0)}}
+.cena{contain:paint}
+.cena::before,.cena::after{will-change:transform,opacity}
+#log{contain:layout paint}
+.mesas .mesa{content-visibility:auto;contain-intrinsic-size:auto 220px}
+@media (prefers-reduced-motion:reduce){.cena::before,.cena::after,body[data-clima] .cena{animation:none!important}}
