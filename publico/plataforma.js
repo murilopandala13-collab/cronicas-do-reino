@@ -36,6 +36,8 @@ ${eu.convite ? '<label for="lgCod">Código de convite (só para contas novas)</l
         e.preventDefault();
         try {
           eu = await api('/api/entrar', { nome: f.querySelector('#lgNome').value, senha: f.querySelector('#lgSenha').value, codigo: f.querySelector('#lgCod')?.value || '' });
+          // /api/entrar só devolve id e nome; a configuração de voz e música vem de /api/eu.
+          eu = { ...eu, ...(await api('/api/eu').catch(() => ({}))) };
           f.remove(); ok();
         } catch (err) { f.querySelector('.erro').textContent = err.message; }
       });

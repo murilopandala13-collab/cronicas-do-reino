@@ -208,6 +208,7 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
     <div class="caixa">
       <div class="passos" id="passos"></div>
       <div id="passo0">
+        <div class="grupo larga"><h4>Estilo do retrato</h4><div class="opcoes" id="pEstilo"></div></div>
         <div class="grupo"><h4>Rosto</h4><div class="miniaturas" id="pRosto"></div></div>
         <div class="grupo"><h4>Tom de pele</h4><div class="cores" id="pPele"></div></div>
         <div class="grupo larga"><h4>Cabelo</h4><div class="miniaturas" id="pCabelo"></div></div>
@@ -1409,6 +1410,15 @@ html[data-estilo=noite] .vez{border-radius:24px}
 <script src="/proc/mestre.js"></script>
 <script src="/som.js"></script>
 <script src="/plataforma.js"></script>
+<script type="module">
+// Retratos no estilo Lorelei (DiceBear, hospedado aqui mesmo). Enquanto não carrega, o jogo usa o desenho clássico.
+import { Style, Avatar } from '/vendor/dicebear/lite.js';
+try {
+  const estilo = new Style(await (await fetch('/vendor/dicebear/lorelei.min.json')).json()), cache = new Map();
+  window.CRRetrato = { pronto: true, svg(o) { const k = JSON.stringify(o); let v = cache.get(k); if (!v) { v = new Avatar(estilo, o).toString(); if (cache.size > 800) cache.clear(); cache.set(k, v); } return v; } };
+  dispatchEvent(new Event('cr-retrato-pronto'));
+} catch (e) { console.warn('[retrato]', e); }
+</script>
 <script>addEventListener("cr-voz-estado",(e)=>{document.body.classList.toggle("narrando",!!e.detail?.falando);try{CRSom.duck(!!e.detail?.falando)}catch{}});</script>
 <script>
 {
@@ -1755,11 +1765,67 @@ const AV_PADRAO = { rosto: 'oval', pele: '#d9a67a', cabelo: 'curto', corCabelo: 
 const pick = (arr) => arr[rolar(arr.length) - 1];
 
 const escurece = (hex, k = 0.72) => { const n = parseInt(hex.slice(1), 16); const f = (x) => Math.round(x * k).toString(16).padStart(2, '0'); return '#' + f(n >> 16) + f((n >> 8) & 255) + f(n & 255); };
+// ----- Retrato novo: rosto e cabelo desenhados juntos (estilo Lorelei), com fundo e roupa do jogo -----
+const N2 = (q, p = 'variant') => Array.from({ length: q }, (_, i) => p + String(i + 1).padStart(2, '0'));
+const LO = { cabelo: N2(48), rosto: N2(4), olhos: N2(24), sobr: N2(13), nariz: N2(6), boca: [...N2(18, 'happy'), ...N2(9, 'sad')], barba: ['nenhuma', ...N2(2)], oculos: ['nenhum', ...N2(5)], brinco: ['nenhum', ...N2(3)] };
+// Personagens criados no desenho clássico ganham o equivalente mais próximo no estilo novo.
+const LO_DE = {
+  cabelo: { curto: 'variant01', franja: 'variant13', longo: 'variant40', cacheado: 'variant24', crespo: 'variant05', coque: 'variant38', rabo: 'variant36', trancas: 'variant35', moicano: 'variant27', raspado: 'variant28', careca: 'variant34', 'bagunçado': 'variant20', ondulado: 'variant18', chanel: 'variant15', topete: 'variant04', espetado: 'variant27', dread: 'variant21', maria: 'variant26', coques: 'variant26', lateral: 'variant16', undercut: 'variant47', samurai: 'variant46', black: 'variant39' },
+  rosto: { oval: 'variant01', redondo: 'variant02', quadrado: 'variant03', fino: 'variant04', coracao: 'variant01' },
+  boca: { sorriso: 'happy01', confiante: 'happy02', serio: 'sad01', surpreso: 'happy10', bravo: 'sad05' },
+  barba: { nenhuma: 'nenhuma', rala: 'variant01', curta: 'variant01', bigode: 'variant01', cavanhaque: 'variant01', costeletas: 'variant01', cheia: 'variant02', longa: 'variant02', trancada: 'variant02' },
+};
+const hR = (t) => [...String(t || '')].reduce((x, ch) => (x * 31 + ch.charCodeAt(0)) >>> 0, 7);
+const retratoNovoOk = (a) => Boolean(window.CRRetrato?.pronto) && a?.estilo !== 'classico';
+/** Escolhas do retrato novo: o que o jogador marcou; senão o equivalente do desenho clássico; senão um sorteio fixo pelo nome. */
+function opcoesRetrato(a0) {
+  const a = { ...AV_PADRAO, ...(a0 || {}) }, m = a.n || {}, det = Array.isArray(a.detalhes) ? a.detalhes : [];
+  const semente = a.semente || [a.cabelo, a.rosto, a.expr, a.olhoForma, a.nariz, a.sobrancelha].join('|');
+  const sorte = (k, lista = LO[k]) => lista[hR(semente + '/' + k) % lista.length];
+  const de = (k, reserva) => (LO[k].includes(m[k]) ? m[k] : reserva);
+  const porNome = Boolean(a.semente);
+  return {
+    cabelo: de('cabelo', porNome ? sorte('cabelo') : LO_DE.cabelo[a.cabelo] || 'variant01'),
+    rosto: de('rosto', porNome ? sorte('rosto') : LO_DE.rosto[a.rosto] || 'variant01'),
+    olhos: de('olhos', sorte('olhos')), sobr: de('sobr', sorte('sobr')), nariz: de('nariz', sorte('nariz')),
+    boca: de('boca', porNome ? sorte('boca', LO.boca.slice(0, 22)) : LO_DE.boca[a.expr] || 'happy01'),
+    barba: de('barba', porNome ? 'nenhuma' : LO_DE.barba[a.barba] || 'nenhuma'),
+    oculos: de('oculos', porNome ? (hR(semente + '/oc') % 9 === 0 ? sorte('oculos', LO.oculos.slice(1)) : 'nenhum') : (['oculos', 'escuros'].includes(a.acess) ? 'variant01' : 'nenhum')),
+    brinco: de('brinco', porNome ? (hR(semente + '/br') % 4 === 0 ? sorte('brinco', LO.brinco.slice(1)) : 'nenhum') : (det.includes('brinco') ? 'variant01' : 'nenhum')),
+    sardas: typeof m.sardas === 'boolean' ? m.sardas : (porNome ? hR(semente + '/sa') % 7 === 0 : det.includes('sardas')),
+    flor: typeof m.flor === 'boolean' ? m.flor : (!porNome && ['flor', 'coroa'].includes(a.acess)),
+  };
+}
+function retratoNovo(a, s) {
+  const cor = (v, padrao) => (/^#[0-9a-f]{6}$/i.test(v) ? v : padrao), h = (c) => c.slice(1);
+  const pele = cor(a.pele, AV_PADRAO.pele), cab = cor(a.corCabelo, AV_PADRAO.corCabelo), olho = cor(a.olhos, AV_PADRAO.olhos), roupa = cor(a.corRoupa, AV_PADRAO.corRoupa), fundo = cor(a.fundo, AV_PADRAO.fundo);
+  const o = opcoesRetrato(a);
+  const rosto = window.CRRetrato.svg({
+    seed: 'cr', idRandomization: true, hairVariant: [o.cabelo], headVariant: [o.rosto], eyesVariant: [o.olhos], eyebrowsVariant: [o.sobr], noseVariant: [o.nariz], mouthVariant: [o.boca],
+    beardProbability: o.barba === 'nenhuma' ? 0 : 100, ...(o.barba === 'nenhuma' ? {} : { beardVariant: [o.barba] }),
+    glassesProbability: o.oculos === 'nenhum' ? 0 : 100, ...(o.oculos === 'nenhum' ? {} : { glassesVariant: [o.oculos] }),
+    earringsProbability: o.brinco === 'nenhum' ? 0 : 100, ...(o.brinco === 'nenhum' ? {} : { earringsVariant: [o.brinco] }),
+    frecklesProbability: o.sardas ? 100 : 0, hairAccessoriesProbability: o.flor ? 100 : 0,
+    skinColor: [h(pele)], hairColor: [h(cab)], eyesColor: [h(escurece(olho, 0.6))], eyebrowsColor: [h(escurece(cab, 0.45))], mouthColor: ['3a1c16'], noseColor: [h(escurece(pele, 0.45))],
+    frecklesColor: [h(escurece(pele, 0.62))], glassesColor: ['2b1d14'], earringsColor: ['e0b040'], hairAccessoriesColor: ['e0668a'],
+  });
+  return `<svg viewBox="0 0 100 100" width="${s}" height="${s}" aria-hidden="true"><rect width="100" height="100" fill="${fundo}"/><circle cx="50" cy="44" r="42" fill="#fff" opacity=".08"/>`
+    + rosto.replace('<svg ', '<svg x="3" y="3" width="94" height="94" ')
+    + `<path d="M14 101Q17 86 38 84Q50 92 63 84Q84 86 87 101Z" fill="${roupa}" stroke="#2b1d14" stroke-width="1.6" stroke-linejoin="round"/><path d="M38 84Q50 92 63 84" fill="none" stroke="${escurece(roupa, 0.68)}" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+}
+function sortearN() {
+  C.av = { ...C.av, n: { cabelo: pick(LO.cabelo), rosto: pick(LO.rosto), olhos: pick(LO.olhos), sobr: pick(LO.sobr), nariz: pick(LO.nariz), boca: pick(LO.boca.slice(0, 22)), barba: rolar(5) === 1 ? pick(LO.barba) : 'nenhuma', oculos: rolar(7) === 1 ? pick(LO.oculos) : 'nenhum', brinco: rolar(4) === 1 ? pick(LO.brinco) : 'nenhum', sardas: rolar(6) === 1, flor: rolar(12) === 1 } };
+}
+/** Retrato de quem não tem visual escolhido (NPCs, aliados): rosto, pele e cabelo sorteados pelo nome, sempre iguais para o mesmo nome. */
+const retratoPadrao = (c) => { const x = hR(c?.nome || 'x'); return { ...AV_PADRAO, fundo: FUNDOS[(c?.retrato || 0) % FUNDOS.length], semente: String(c?.nome || 'x'), pele: PELES[x % 8], corCabelo: CORES_CABELO[(x >>> 3) % 10], corRoupa: CORES_ROUPA[(x >>> 7) % CORES_ROUPA.length] }; };
+addEventListener('cr-retrato-pronto', () => { try { if (!$('#criar').hidden) renderCriar(); else if (S.mesaId) { renderMesa(); renderPainel(); } else renderLobby(); } catch (e) { console.warn('[retrato]', e); } });
+
 /** Avatar vetorial original, montado por camadas a partir das escolhas do jogador. */
 const FOTO_OK = (f) => typeof f === 'string' && f.length < 120000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(f);
 function avatar(a0, s = 64, raca = 'humano', especie = '') {
   const a = { ...AV_PADRAO, ...(a0 || {}) };
   if (FOTO_OK(a.foto)) return `<svg viewBox="0 0 100 100" width="${s}" height="${s}" aria-hidden="true"><image href="${a.foto}" width="100" height="100" preserveAspectRatio="xMidYMid slice"/></svg>`;
+  if (retratoNovoOk(a)) { try { return retratoNovo(a, s); } catch (e) { console.warn('[retrato]', e); } }
   const ok = (v, lista) => (lista.includes(v) ? v : null);
   const pele = /^#[0-9a-f]{6}$/i.test(a.pele) ? a.pele : AV_PADRAO.pele;
   const cab = /^#[0-9a-f]{6}$/i.test(a.corCabelo) ? a.corCabelo : AV_PADRAO.corCabelo;
@@ -1901,7 +1967,7 @@ function avatar(a0, s = 64, raca = 'humano', especie = '') {
     + `<g ${OL}>${acc}</g></g></svg>`;
 }
 // Povo-fera: avatar de gente com as orelhas do animal. Só companheiros e NPCs sem visual próprio ainda usam o retrato de bicho.
-const avatarDe = (c, s) => (c?.raca === 'fera' && !c?.aparencia && ESPECIES.includes(c?.especie) && c.especie !== 'humano' ? animalSVG(c.especie, c.nome || 'x', s) : avatar(c?.aparencia || { ...AV_PADRAO, fundo: FUNDOS[(c?.retrato || 0) % FUNDOS.length] }, s, c?.raca, c?.especie));
+const avatarDe = (c, s) => (c?.raca === 'fera' && !c?.aparencia && ESPECIES.includes(c?.especie) && c.especie !== 'humano' ? animalSVG(c.especie, c.nome || 'x', s) : avatar(c?.aparencia || retratoPadrao(c), s, c?.raca, c?.especie));
 function descreverVisual(a) {
   if (FOTO_OK(a?.foto)) return 'retrato a partir de uma foto';
   a = { ...AV_PADRAO, ...(a || {}) };
@@ -1912,6 +1978,7 @@ const C = { raca: 'humano', especie: 'raposa', arq: 'guerreiro', extra: {}, pass
 const PONTOS = 5;
 function sortear() {
   C.av = { rosto: pick(Object.keys(ROSTOS)), pele: rolar(10) === 1 ? pick(PELES) : pick(PELES.slice(0, 8)), cabelo: pick(Object.keys(CABELOS)), corCabelo: rolar(5) === 1 ? pick(CORES_CABELO) : pick(CORES_CABELO.slice(0, 10)), olhos: pick(CORES_OLHOS), expr: pick(Object.keys(EXPRS)), barba: rolar(4) === 1 ? pick(Object.keys(BARBAS)) : 'nenhuma', detalhes: rolar(2) === 1 ? [pick(Object.keys(DETALHES))] : [], roupa: pick(Object.keys(ROUPAS)), corRoupa: pick(CORES_ROUPA), acess: rolar(2) === 1 ? pick(Object.keys(ACESS)) : 'nenhum', fundo: pick(FUNDOS), olhoForma: pick(Object.keys(OLHOS_FORMA)), sobrancelha: pick(Object.keys(SOBRANCELHAS)), nariz: pick(Object.keys(NARIZES)) };
+  sortearN();
 }
 function espelho() {
   $('#espelhoAv').innerHTML = avatar(C.av, 260, C.raca, C.especie);
@@ -1922,6 +1989,23 @@ function espelho() {
 }
 const opc = (obj, atual, chave) => Object.entries(obj).map(([k, n]) => `<button type="button" aria-pressed="${Array.isArray(atual) ? atual.includes(k) : atual === k}" data-av="${chave}" data-v="${esc(k)}">${esc(n)}</button>`).join('');
 const cores = (lista, atual, chave) => lista.map((c) => `<button type="button" aria-pressed="${atual === c}" data-av="${chave}" data-v="${c}" style="background:${c}" aria-label="Cor ${c}"></button>`).join('');
+const ROT_N = { nenhuma: 'Sem', nenhum: 'Sem' };
+/** Miniaturas das variantes do retrato novo: cada uma mostra o personagem atual com aquela opção. */
+const minisN = (k, o) => LO[k].map((v, i) => `<button type="button" aria-pressed="${o[k] === v}" data-av="n.${k}" data-v="${v}">${avatar({ ...C.av, foto: null, n: { ...o, [k]: v } }, 64, C.raca, C.especie)}<span>${ROT_N[v] || (v.startsWith('sad') ? 'Sério ' + Number(v.slice(3)) : Number(v.replace(/\D/g, '')))}</span></button>`).join('');
+function renderVisualNovo() {
+  const o = opcoesRetrato(C.av), titulo = (id, t, classe) => { const el = $(id); el.className = classe; el.previousElementSibling.textContent = t; el.parentElement.hidden = false; };
+  titulo('#pRosto', 'Rosto', 'miniaturas'); $('#pRosto').innerHTML = minisN('rosto', o);
+  titulo('#pCabelo', 'Cabelo', 'miniaturas'); $('#pCabelo').innerHTML = minisN('cabelo', o);
+  titulo('#pOlhoForma', 'Formato dos olhos', 'miniaturas'); $('#pOlhoForma').innerHTML = minisN('olhos', o);
+  titulo('#pSobr', 'Sobrancelhas', 'miniaturas'); $('#pSobr').innerHTML = minisN('sobr', o);
+  titulo('#pNariz', 'Nariz', 'miniaturas'); $('#pNariz').innerHTML = minisN('nariz', o);
+  titulo('#pExpr', 'Boca e expressão', 'miniaturas'); $('#pExpr').innerHTML = minisN('boca', o);
+  titulo('#pBarba', 'Barba', 'miniaturas'); $('#pBarba').innerHTML = minisN('barba', o);
+  titulo('#pDetalhe', 'Detalhes', 'opcoes'); $('#pDetalhe').innerHTML = [['sardas', 'Sardas'], ['flor', 'Flor no cabelo']].map(([k, t]) => `<button type="button" aria-pressed="${Boolean(o[k])}" data-av="n.${k}" data-v="1">${t}</button>`).join('');
+  titulo('#pRoupa', 'Brincos', 'miniaturas'); $('#pRoupa').innerHTML = minisN('brinco', o);
+  titulo('#pAcess', 'Óculos', 'miniaturas'); $('#pAcess').innerHTML = minisN('oculos', o);
+  for (const id of ['#pOlhoForma', '#pSobr', '#pNariz', '#pExpr', '#pBarba', '#pRoupa', '#pAcess']) $(id).parentElement.classList.add('larga');
+}
 const minis = (obj, chave) => Object.entries(obj).map(([k, n]) => `<button type="button" aria-pressed="${C.av[chave] === k}" data-av="${chave}" data-v="${esc(k)}">${avatar({ ...C.av, foto: null, [chave]: k }, 64, C.raca, C.especie)}<span>${esc(n)}</span></button>`).join('');
 function renderCriar() {
   const titulos = C.editando ? ['Visual'] : ['1. Visual', '2. Quem é', '3. Habilidades'];
@@ -1929,6 +2013,10 @@ function renderCriar() {
   $('#passos').innerHTML = titulos.map((t, i) => `<button type="button" data-passo="${i}" aria-current="${C.passo === i ? 'step' : 'false'}">${t}</button>`).join('');
   for (let i = 0; i < 3; i++) $('#passo' + i).hidden = C.passo !== i;
   if (C.passo === 0) {
+    const novoRetrato = retratoNovoOk(C.av);
+    $('#pEstilo').parentElement.hidden = !window.CRRetrato?.pronto;
+    $('#pEstilo').innerHTML = opc({ novo: 'Novo (recomendado)', classico: 'Clássico' }, novoRetrato ? 'novo' : 'classico', 'estilo');
+    for (const [id, t, classe, larga] of [['#pOlhoForma', 'Formato dos olhos', 'opcoes'], ['#pSobr', 'Sobrancelhas', 'opcoes'], ['#pNariz', 'Nariz', 'opcoes'], ['#pExpr', 'Expressão', 'opcoes'], ['#pBarba', 'Barba e bigode', 'opcoes'], ['#pDetalhe', 'Detalhes', 'opcoes'], ['#pRoupa', 'Roupa', 'miniaturas', 1], ['#pAcess', 'Acessório', 'miniaturas', 1]]) { const el = $(id); el.className = classe; el.previousElementSibling.textContent = t; el.parentElement.classList.toggle('larga', Boolean(larga)); }
     $('#pRosto').innerHTML = minis(ROSTOS, 'rosto');
     $('#pPele').innerHTML = cores(PELES, C.av.pele, 'pele');
     $('#pCabelo').innerHTML = minis(CABELOS, 'cabelo');
@@ -1942,6 +2030,7 @@ function renderCriar() {
     $('#pCorRoupa').innerHTML = cores(CORES_ROUPA, C.av.corRoupa, 'corRoupa');
     $('#pAcess').innerHTML = minis(ACESS, 'acess');
     $('#pFundo').innerHTML = cores(FUNDOS, C.av.fundo, 'fundo');
+    if (novoRetrato) renderVisualNovo();
   }
   if (C.passo === 1) {
     $('#cIdent').innerHTML = Object.entries(IDENT).map(([k, [n]]) => `<button type="button" aria-pressed="${C.ident === k}" data-ident="${k}">${n}</button>`).join('');
@@ -4032,7 +4121,7 @@ document.addEventListener('click', (e) => {
   else if (b.dataset.ir) { const el = $('#painel .mapa-cx'), l = lugaresDoMapa(S.mesa)[Number(b.dataset.ir)]; if (el && l) { mapaCentrar(el, l.x, l.y, Math.max(MAPAS.p?.f || 0, 0.7)); mapaInfo(el, l.i); el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }
   else if (b.id === 'querJogar') { S.assistir = false; renderMesa(); }
   else if (b.dataset.gen) { C.genero = b.dataset.gen; renderCriar(); }
-  else if (b.dataset.av) { const k = b.dataset.av, v = b.dataset.v; if (k === 'detalhes') { const d = new Set(C.av.detalhes || []); d.has(v) ? d.delete(v) : d.add(v); C.av = { ...C.av, detalhes: [...d] }; } else C.av = { ...C.av, [k]: v }; renderCriar(); }
+  else if (b.dataset.av) { const k = b.dataset.av, v = b.dataset.v; if (k.startsWith('n.')) { const c = k.slice(2), o = opcoesRetrato(C.av); C.av = { ...C.av, n: { ...o, [c]: c === 'sardas' || c === 'flor' ? !o[c] : v } }; } else if (k === 'detalhes') { const d = new Set(C.av.detalhes || []); d.has(v) ? d.delete(v) : d.add(v); C.av = { ...C.av, detalhes: [...d] }; } else C.av = { ...C.av, [k]: v }; renderCriar(); }
   else if (b.dataset.ident) { C.ident = b.dataset.ident; const pr = $('#cPron'); if (!pr.value || Object.values(IDENT).some(([, x]) => x === pr.value)) pr.value = IDENT[C.ident][1]; renderCriar(); }
   else if (b.dataset.traco) { const t = b.dataset.traco; if (C.tracos.has(t)) C.tracos.delete(t); else if (C.tracos.size < 5) C.tracos.add(t); renderCriar(); }
   else if (b.dataset.passo) { C.passo = Number(b.dataset.passo); renderCriar(); }

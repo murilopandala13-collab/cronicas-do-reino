@@ -1,0 +1,4 @@
+DiceBear core 11.2.1 (https://www.dicebear.com) - licenca MIT, ver LICENSE.
+Estilo "Lorelei", de Lisa Wischofsky - licenca CC0 1.0 (dominio publico).
+Arquivos copiados do pacote npm @dicebear/core e @dicebear/styles, sem alteracoes.
+Servidos pelo proprio site: nenhum dado dos jogadores vai para servicos externos.
