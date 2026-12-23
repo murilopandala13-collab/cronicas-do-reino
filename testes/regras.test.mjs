@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+await import('../publico/proc/regras.js');
+const R = globalThis.CRRegras;
+const ficha = (o = {}) => ({ nivel: 1, atrib: {}, pontosAtr: 0, vida: 10, vidaMax: 20, mana: 10, manaMax: 14, raca: 'humano', inventario: [], equip: {}, ...o });
+
+test('Teto de atributo em 30', () => {
+  assert.equal(R.ATRIB_MAX, 30);
+  assert.equal(R.limitarAtrib(47), 30); assert.equal(R.limitarAtrib(-3), 0);
+  const c = ficha({ nivel: 75, pontosAtr: 5, atrib: { forca: 29 } });
+  const a = R.aplicarPontoAtrib(c, 'forca'); assert.equal(a.ok, true); assert.equal(a.atrib.forca, 30); assert.equal(a.pontosAtr, 4);
+  const b = R.aplicarPontoAtrib({ ...c, atrib: a.atrib, pontosAtr: a.pontosAtr }, 'forca'); assert.equal(b.ok, false);
+  assert.equal(R.aplicarPontoAtrib(ficha({ pontosAtr: 0 }), 'forca').ok, false);
+  assert.equal(R.aplicarPontoAtrib(ficha({ pontosAtr: 1 }), 'voar').ok, false);
+  assert.equal(R.aplicarRaca({ forca: 30 }, 'meioorc').forca, 30, 'raça não passa do teto');
+  assert.equal(R.fichaValida(ficha({ atrib: { forca: 31 } })).ok, false);
+  assert.equal(R.fichaValida(ficha({ atrib: { forca: 30 } })).ok, true);
+  assert.equal(R.bonusAtrib(2), 0); assert.equal(R.bonusAtrib(6), 4); assert.equal(R.bonusAtrib(30), 12); assert.equal(R.bonusAtrib(99), 12);
+});
+
+test('Nível máximo 75', () => {
+  assert.equal(R.NIVEL_MAX, 75);
+  assert.equal(R.subirNivel(ficha({ nivel: 74 }), 120).nivel, 75);
+  assert.equal(R.subirNivel(ficha({ nivel: 75 }), 76).subiu, 0);
+  assert.equal(R.fichaValida(ficha({ nivel: 76 })).ok, false);
+  assert.equal(R.fichaValida(ficha({ nivel: 75, pontosAtr: 25 })).ok, true);
+});
+
+test('+1 ponto de atributo a cada 3 níveis (25 no total)', () => {
+  assert.equal(R.pontosAtribAte(1), 0); assert.equal(R.pontosAtribAte(2), 0); assert.equal(R.pontosAtribAte(3), 1); assert.equal(R.pontosAtribAte(6), 2); assert.equal(R.pontosAtribAte(75), 25);
+  let c = ficha(), total = 0;
+  for (let n = 2; n <= 75; n++) { const r = R.subirNivel(c, n); assert.equal(r.ganhos, n % 3 === 0 ? 1 : 0, 'nível ' + n); total += r.ganhos; c = { ...c, nivel: r.nivel, pontosAtr: r.pontosAtr }; }
+  assert.equal(total, 25); assert.equal(c.pontosAtr, 25);
+  assert.equal(R.subirNivel(ficha({ nivel: 2 }), 9).ganhos, 3, 'pulo de vários níveis');
+  assert.equal(R.fichaValida(ficha({ nivel: 5, pontosAtr: 2 })).ok, false, 'pontos pendentes além do que o nível permite');
+  assert.equal(R.aplicarPontoAtrib(ficha({ nivel: 3, pontosAtr: 1 }), 'vigor').vidaExtra, 2);
+});
+
+test('Equipar não rola dado nem gasta PM', () => {
+  const c = ficha({ inventario: ['Espada longa', 'Cota de malha', 'Tônico de ervas'] });
+  const r = R.equipItem(c, 0);
+  assert.equal(r.ok, true); assert.equal(r.rolouDado, false); assert.equal(r.pmGasto, 0); assert.equal(r.equip.arma, 'Espada longa');
+  const t = R.equipItem({ ...c, equip: r.equip }, 0); assert.equal(t.tirando, true); assert.equal(t.equip.arma, null);
+  assert.equal(R.equipItem(c, 2).ok, false);
+  const fera = R.equipItem(ficha({ raca: 'fera', inventario: ['Cota de malha', 'Gibão de couro'] }), 0);
+  assert.equal(fera.ok, false); assert.equal(fera.rolouDado, false);
+  assert.equal(R.equipItem(ficha({ raca: 'fera', inventario: ['Cota de malha', 'Gibão de couro'] }), 1).ok, true);
+});
+
+test('Poção cura direto, sem dado', () => {
+  const c = ficha({ inventario: ['Poção de cura', 'Elixir de mana', 'Poção instável'] });
+  const r = R.useConsumable(c, 0);
+  assert.equal(r.ok, true); assert.equal(r.rolouDado, false); assert.equal(r.vida, 16); assert.equal(r.ganho, 6); assert.equal(r.inventario.length, 2); assert.equal(r.pmGasto, 0);
+  assert.deepEqual(R.useConsumable(c, 0), r, 'mesmo resultado sempre');
+  const m = R.useConsumable(c, 1); assert.equal(m.tipo, 'mana'); assert.equal(m.mana, 14); assert.equal(m.rolouDado, false);
+  const i = R.useConsumable(c, 2, { d6: 5 }); assert.equal(i.rolouDado, true); assert.equal(i.vida, 20);
+  assert.equal(R.useConsumable(ficha({ inventario: ['Espada longa'] }), 0).ok, false);
+});
+
+test('Invocação exige dado, gasta PM e tem quatro resultados fixos', () => {
+  const c = ficha({ inventario: ['Pergaminho de faíscas', 'Varinha de aprendiz'], atrib: { inteligencia: 4 }, mana: 10 });
+  assert.equal(R.categoria('Pergaminho de faíscas'), 'invocacao');
+  assert.equal(R.useInvocationItem(c, 0).ok, false, 'sem d20 não há invocação');
+  const cf = R.useInvocationItem(c, 1, 1);
+  assert.equal(cf.grau, 'falha crítica'); assert.equal(cf.mana, 7); assert.equal(cf.danoProprio, 2); assert.equal(cf.itemPerdido, true); assert.equal(cf.potencia, 0);
+  const f = R.useInvocationItem(c, 1, 5);
+  assert.equal(f.grau, 'falha'); assert.equal(f.mana, 7); assert.equal(f.potencia, 0); assert.equal(f.inventario.length, 2);
+  const s = R.useInvocationItem(c, 1, 12);
+  assert.equal(s.grau, 'sucesso'); assert.equal(s.rolouDado, true); assert.equal(s.pmGasto, 3); assert.equal(s.mana, 7); assert.ok(s.potencia > 0); assert.equal(s.itemPerdido, false);
+  const k = R.useInvocationItem(c, 1, 20);
+  assert.equal(k.grau, 'sucesso crítico'); assert.equal(k.potencia, s.potencia * 2); assert.equal(k.pmGasto, 2);
+  assert.equal(R.useInvocationItem(c, 0, 15).itemPerdido, true, 'pergaminho é de uso único');
+  const sem = R.useInvocationItem({ ...c, mana: 1 }, 1, 15); assert.equal(sem.ok, false); assert.match(sem.erro, /PM/);
+  assert.deepEqual(R.useInvocationItem(c, 1, 12), s, 'determinístico');
+});
+
+test('Itens iniciais por classe: padrão automático e troca', () => {
+  const classes = ['guerreiro', 'ladino', 'diplomata', 'erudito', 'cacador', 'mistico', 'barbaro', 'bardo', 'curandeiro', 'monge', 'inventor', 'aprendiz'];
+  assert.deepEqual(Object.keys(R.KIT_CLASSE).sort(), classes.slice().sort());
+  const g = R.kitDaClasse('guerreiro', 'medieval');
+  assert.equal(g.padrao.arma, 'Espada longa'); assert.equal(g.padrao.protecao, 'Escudo de madeira');
+  assert.equal(R.kitDaClasse('ladino', 'medieval').padrao.arma, 'Adaga'); assert.equal(R.kitDaClasse('ladino', 'medieval').padrao.util, 'Ferramentas de ladrão');
+  const padrao = R.montarKit('guerreiro', 'medieval');
+  assert.ok(padrao.itens.includes('Espada longa') && padrao.itens.includes('Escudo de madeira') && padrao.itens.includes('Tônico de ervas'));
+  const troca = R.montarKit('guerreiro', 'medieval', { arma: 'Machado de batalha', protecao: 'Cota de malha' });
+  assert.ok(troca.itens.includes('Machado de batalha') && !troca.itens.includes('Espada longa')); assert.equal(troca.equip.arma, 'Machado de batalha'); assert.equal(troca.equip.armadura, 'Cota de malha');
+  assert.ok(R.montarKit('guerreiro', 'medieval', { arma: 'Canhão orbital' }).itens.includes('Espada longa'), 'escolha fora da lista volta ao padrão');
+  for (const c of classes) for (const m of ['medieval', 'contemporaneo', 'fantastico', 'futurista']) { const k = R.kitDaClasse(c, m); for (const gr of k.grupos) { assert.ok(gr.opcoes.length >= 2, c + ' ' + gr.id); assert.equal(new Set(gr.opcoes).size, gr.opcoes.length); } assert.equal(R.categoria(k.padrao.arma), 'arma', c + ' ' + m + ' ' + k.padrao.arma); assert.ok(['armadura', 'amuleto'].includes(R.categoria(k.padrao.protecao)), c + ' ' + m + ' ' + k.padrao.protecao); assert.equal(R.categoria(k.fixos[0]), 'consumivel', k.fixos[0]); }
+});
+
+test('Catálogo de raças completo', () => {
+  for (const id of ['humano', 'elfo', 'anao', 'meioorc', 'pequenino', 'fera']) { const r = R.RACAS[id]; assert.equal(r.id, id); assert.ok(r.nome && r.vantagens.length && r.desvantagens.length && r.fotoUrl && r.origem.length); }
+  assert.ok(R.RACAS.elfo.mods.vida < 0 && R.RACAS.elfo.mods.mana > 0);
+  assert.ok(R.RACAS.pequenino.mods.hab['Armas pesadas'] < 0);
+  assert.equal(R.aplicarRaca({}, 'anao').vigor, 3);
+});

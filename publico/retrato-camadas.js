@@ -135,6 +135,7 @@ const RACA_FRENTE = {
 const ESCALA = { anao: 'translate(48 93) scale(1.1 .93) translate(-48 -93)', pequenino: 'translate(48 93) scale(.9) translate(-48 -93)', meioorc: 'translate(48 93) scale(1.05 1.02) translate(-48 -93)' };
 
 const ROTULOS = {
+  cabelo: { lisoLongo: 'Liso longo', lisoFranja: 'Liso com franja', lisoMedio: 'Liso médio', lisoPreso: 'Liso preso' },
   roupa: { tunica: 'Túnica', armadura: 'Armadura', manto: 'Manto', couro: 'Couro', jaqueta: 'Jaqueta', moletom: 'Moletom', social: 'Social', traje: 'Traje futurista', robe: 'Robe arcano', vestido: 'Vestido', colete: 'Colete', quimono: 'Quimono', capa: 'Capa', regata: 'Regata', uniforme: 'Uniforme' },
   barba: { nenhuma: 'Sem', variant01: 'Curta', variant02: 'Cheia', bigode: 'Bigode', bigodao: 'Bigodão', cavanhaque: 'Cavanhaque', mosca: 'Mosca', costeletas: 'Costeletas', porfazer: 'Por fazer', ferradura: 'Ferradura', longa: 'Longa', trancada: 'Trançada' },
   cabeca: { nenhum: 'Sem', coroa: 'Coroa', tiara: 'Tiara', faixa: 'Faixa', bandana: 'Bandana', mago: 'Chapéu de mago', aventureiro: 'Chapéu', elmo: 'Elmo', capuz: 'Capuz', laco: 'Laço', pena: 'Pena', flores: 'Coroa de flores', chifres: 'Chifres', halo: 'Auréola' },
@@ -149,10 +150,33 @@ const ROTULOS = {
  * cores = { pele, cabelo, roupa, acess, maq }. Devolve { fundo, frente, escala }:
  * "fundo" vai antes do rosto, "frente" depois, e "escala" é o transform do rosto (ou '').
  */
+// ===== Atualização 21: cabelos lisos desenhados aqui (o estilo Lorelei tem poucos). Sem contorno, como os cabelos originais. =====
+const escuro = (h, k = 0.7) => { const n = parseInt(h.slice(1), 16); const f = (x) => Math.round(x * k).toString(16).padStart(2, '0'); return '#' + f(n >> 16) + f((n >> 8) & 255) + f(n & 255); };
+const fios = (d, c) => `<path d="${d}" stroke="${escuro(c)}" stroke-width=".6" stroke-linecap="round" fill="none" opacity=".6"/>`;
+const CABELO_EXTRA = {
+  lisoLongo: {
+    tras: (c) => `<path d="M21 44Q20 13 50 12.5Q80 13 80 44L83 97H17Z" fill="${escuro(c, 0.86)}"/>`,
+    frente: (c) => `<path d="M26.5 50Q22 16 51 15.5Q77 16 77.5 46L74.5 46Q74 34 66 27Q54 29 44 38Q38 44 36.5 54L35.5 84H25.5Q27.5 66 26.5 50Z" fill="${c}"/><path d="M74 40Q77.5 58 76.5 84H71.5Q74 62 72.5 44Z" fill="${c}"/>` + fios('M66 27Q52 22 40 30M30 50Q29 66 30 82M33 46Q32 64 33 82M75 50Q76 66 74.5 82', c),
+  },
+  lisoFranja: {
+    tras: (c) => `<path d="M21 44Q20 13 50 12.5Q80 13 80 44L83 97H17Z" fill="${escuro(c, 0.86)}"/>`,
+    frente: (c) => `<path d="M26.5 50Q22 16 51 15.5Q77 16 77.5 46L74.5 46L74 38.5Q58 41.5 38 39L36.5 54L35.5 84H25.5Q27.5 66 26.5 50Z" fill="${c}"/><path d="M74 40Q77.5 58 76.5 84H71.5Q74 62 72.5 44Z" fill="${c}"/>` + fios('M44 29V39.4M52 28.5V40M60 29V40.2M67.5 30.5V39.6M30 50Q29 66 30 82M75 50Q76 66 74.5 82', c),
+  },
+  lisoMedio: {
+    tras: (c) => `<path d="M22 44Q20 13 50 12.5Q80 13 79.5 44L81.5 77Q66 81.5 50 81.5Q33 81.5 18.5 77Z" fill="${escuro(c, 0.86)}"/>`,
+    frente: (c) => `<path d="M27 48Q23 16 51 15.5Q77 16 77.5 46L79 76.5H72.5Q75 58 73 42Q72 33 67.5 27.5Q56 27 46 34Q39 39 37 48L36.5 77.5H24Q28 62 27 48Z" fill="${c}"/>` + fios('M67.5 27.5Q54 22 41 29M30 48Q29 62 29 76M33.5 46Q33 62 33 76M76 48Q77 62 76 75', c),
+  },
+  lisoPreso: {
+    tras: (c) => `<path d="M24 44Q22 14 50 13Q78 14 78 42L76 58Q50 64 24 58Z" fill="${escuro(c, 0.86)}"/>`,
+    frente: (c) => `<path d="M28 47Q23 16 51 15.5Q77 16 77 42L74.5 42Q73 33 66.5 27Q54 28 45 35Q39 40 36.5 48L31 47.5Z" fill="${c}"/>` + fios('M66.5 27Q52 21 38 30M72 31Q60 22 44 25', c),
+    sobre: (c, ac) => `<path d="M27.5 62Q21.5 67 21.5 79Q21.5 90 25.5 99H34.5Q31 88 31.5 78Q32 68 30.5 62Z" fill="${c}"/><rect x="24.6" y="60.6" width="7.4" height="3.2" rx="1.6" fill="${ac}"/>` + fios('M26 68Q24.5 80 28 97M29 68Q28 82 31.5 97', c),
+  },
+};
 function camadas(o, cores, raca, especie) {
   const pele = hex(cores.pele, '#d9a67a'), cab = hex(cores.cabelo, '#3b2416'), roupa = hex(cores.roupa, '#8b2e2a'), ac = hex(cores.acess, '#e0b040'), mq = hex(cores.maq, '#c2325a');
   const lista = (v) => (Array.isArray(v) ? v : []);
-  let fundo = '', frente = '';
+  let fundo = '', frente = '', cabelo = '';
+  const cx = CABELO_EXTRA[o.cabelo]; if (cx) { fundo += cx.tras(cab); cabelo = cx.frente(cab); }
   if (CABECA_FUNDO[o.cabeca]) fundo += CABECA_FUNDO[o.cabeca](roupa);
   for (const k of lista(o.marcas)) if (MARCAS[k]) frente += FX(MARCAS[k](pele));
   for (const k of lista(o.maq)) if (MAQ[k]) frente += FX(MAQ[k](mq));
@@ -160,14 +184,14 @@ function camadas(o, cores, raca, especie) {
   // A roupa sobe e alarga para sempre cobrir a base do pescoço, em qualquer formato de rosto.
   frente += `<g transform="translate(50 101) scale(1.14 1.3) translate(-50 -101)">${(ROUPAS[o.roupa] || ROUPAS.tunica)(roupa, pele)}${PESCOCO[o.pescoco] ? PESCOCO[o.pescoco](ac) : ""}</g>`;
   // Por cima da roupa e dos adereços de pescoço: barba, depois acessórios de rosto e de cabeça.
-  let topo = BARBAS[o.barba] ? BARBAS[o.barba](cab) : '';
+  let topo = (cx?.sobre ? cx.sobre(cab, ac) : '') + (BARBAS[o.barba] ? BARBAS[o.barba](cab) : '');
   if (FACE[o.face]) topo += FACE[o.face](ac);
   if (CABECA[o.cabeca]) topo += CABECA[o.cabeca](o.cabeca === 'faixa' || o.cabeca === 'bandana' || o.cabeca === 'laco' || o.cabeca === 'pena' || o.cabeca === 'flores' || o.cabeca === 'mago' || o.cabeca === 'aventureiro' ? hex(cores.acess, '#b3412f') : ac);
-  return { fundo, frente, topo, escala: ESCALA[raca] || '' };
+  return { fundo, cabelo, frente, topo, escala: ESCALA[raca] || '' };
 }
 
 G.CRCamadas = {
   camadas, ROTULOS,
-  LISTAS: { roupa: Object.keys(ROUPAS), barbaExtra: Object.keys(BARBAS), cabeca: ['nenhum', ...Object.keys(CABECA), 'capuz'], face: ['nenhum', ...Object.keys(FACE)], pescoco: ['nenhum', ...Object.keys(PESCOCO)], maq: ['batom', ...Object.keys(MAQ)], marcas: ['sardas', ...Object.keys(MARCAS)] },
+  LISTAS: { cabeloExtra: Object.keys(CABELO_EXTRA), roupa: Object.keys(ROUPAS), barbaExtra: Object.keys(BARBAS), cabeca: ['nenhum', ...Object.keys(CABECA), 'capuz'], face: ['nenhum', ...Object.keys(FACE)], pescoco: ['nenhum', ...Object.keys(PESCOCO)], maq: ['batom', ...Object.keys(MAQ)], marcas: ['sardas', ...Object.keys(MARCAS)] },
 };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -517,7 +517,7 @@
     mudarRel(n, uid, -3); n.status = 'rival'; NPC.anotar(n, P.t, 'ameacou', uid, 'quando levantou a mão contra mim', 3); n.humor = covarde ? 'assustado' : 'irritado'; n.hT = P.t;
     out.fatos.push(`${nomeChar} atacou ${n.nome}, que agora é inimigo do grupo.`);
     const ja = (E.mesa.inimigos || []).some((e) => e.vida > 0 && N.norm(e.nome) === N.norm(n.nome));
-    if (covarde && grau !== 'cs' && R.chance(0.7) && !ja) {
+    if (false && covarde && !ja) {   // desligado na 21: quem é atacado entra em combate, nunca foge sem lutar
       out.p1.push(N.limpar(`${N.cap(NPC.ref(R, n, 'nome'))} não revida: larga o que tinha nas mãos e foge aos gritos, jurando que vai chamar a guarda. O que deixou para trás é pouco, mas o recado ficou: ${nomeChar} agora tem fama de violento${aeDe(a.char) === 'a' ? 'a' : ''} por aqui.`.replace('violentoa', 'violenta')));
       out.falas.push({ npc: n.nome, especie: n.esp, texto: NPC.aplicarVoz(R, n, R.pick(['Socorro! Guardas! Estão tentando me matar!', 'Você enlouqueceu! Vou contar a todo mundo o que você fez!', 'Fiquem longe de mim! Nunca mais volto a falar com vocês!'], 'atk_foge'), { mundo: E.mundoKey }) });
       n.status = 'ausente'; n.agenda = { tipo: 'noticia', prox: P.t + 4 }; P.conv = null; out.conversa = null; out.fatos.push(`${n.nome} fugiu para chamar ajuda.`);
