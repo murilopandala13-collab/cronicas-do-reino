@@ -162,3 +162,14 @@ test('Estado continua JSON e limitado depois de 200 eventos', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(st)), st);
   assert.doesNotThrow(() => M.migrar(undefined)); assert.doesNotThrow(() => M.migrar({ entidades: 5, eventos: 'x' }));
 });
+
+test('NPC que já conversou não se apresenta de novo', () => {
+  const a = M.reencontro('Ora, visitas. Em que posso ser útil?', 'Belan Dedos-Verdes');
+  assert.equal(a.mudou, true);
+  assert.ok(!/visitas|posso ser útil/i.test(a.texto) && a.texto.length > 5, a.texto);
+  const b = M.reencontro('Boas, Aria. Sou Belan, monge do santuário. O que traz vocês até aqui? A ponte caiu ontem à noite, e ninguém passa.', 'Belan');
+  assert.equal(b.texto, 'Boas, Aria. A ponte caiu ontem à noite, e ninguém passa.');
+  const c = M.reencontro('A ponte caiu ontem. Ninguém passa sem pagar ao barqueiro.', 'Belan');
+  assert.equal(c.mudou, false);
+  assert.equal(M.reencontro('Quem são vocês?', 'Belan').texto, M.reencontro('Quem são vocês?', 'Belan').texto, 'determinístico');
+});

@@ -303,5 +303,14 @@ function lembrar(st, texto) {
 const ganchoUsado = (st, texto) => { const k = chaveFrase(texto); return st.ganchos.some((g) => g === k || parecido(g, k)); };
 function gancho(st, texto) { const k = chaveFrase(texto).slice(0, 120); if (k && !ganchoUsado(st, texto)) { st.ganchos.push(k); cap(st.ganchos, MAX_GANCHOS); } }
 
-G.CRMundo = { novo, migrar, chave, registrar, matar, vivo, morto, aplicarFlags, relacao, evento, avancar, finais, avaliarFinal, resumo, filtrar, lembrar, gancho, ganchoUsado, FUNCOES };
+// v21.1: NPC que já conversou não se apresenta nem cumprimenta de novo como estranho.
+const RX_PRIMEIRA = /em que (?:posso|[\p{L}]+ pode) (?:ser [uú]til|ajudar)|o que (?:os |as |te |o |a )?tra(?:z|zem) (?:voc[eê]s? )?(?:at[eé] )?aqui|voc[eê] deve ser|n[aã]o costumo ver voc[eê]s|j[aá] ouvi falar de voc[eê]s|me chamam de|(?:^|[.!?]\s*)(?:eu )?sou [\p{Lu}][\p{L}-]+(?: [\p{Lu}][\p{L}-]+)*,|o nome [eé] |quem (?:s[aã]o voc[eê]s|[eé] voc[eê])|ora,? visitas|bem-vind[oa]s?|prazer em conhec|n[aã]o (?:os |as |te |o |a )?conhe[cç]o|nunca (?:os |as |te |o |a )?vi/iu;
+const DENOVO = ['Pois não, continue.', 'Você outra vez. O que foi agora?', 'Sim? Onde tínhamos parado?', 'Diga. Estou ouvindo.', 'Ainda aqui? Fale.'];
+function reencontro(texto, nome) {
+  const fs = frases(texto), fica = fs.filter((f) => !RX_PRIMEIRA.test(f));
+  if (fica.length === fs.length) return { texto: String(texto), mudou: false };
+  const resto = fica.join('').trim();
+  return { texto: resto.length > 8 ? resto : escolher(DENOVO, chave(nome) + norm(texto)), mudou: true };
+}
+G.CRMundo = { reencontro, novo, migrar, chave, registrar, matar, vivo, morto, aplicarFlags, relacao, evento, avancar, finais, avaliarFinal, resumo, filtrar, lembrar, gancho, ganchoUsado, FUNCOES };
 })(typeof window !== 'undefined' ? window : globalThis);

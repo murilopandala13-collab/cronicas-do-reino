@@ -197,6 +197,13 @@
     frio: ['Hmpf. Olá. Seja breve, {jog}.', 'Ah. É você. Diga logo o que quer.', 'Bom dia, se é que vale. Vá direto ao ponto.'],
     hostil: ['Não tenho nada a dizer a você, {jog}.', 'Sai da minha frente.', 'Volte quando tiver modos.'],
   };
+  // v21.1: quem já foi apresentado não cumprimenta como se fosse a primeira vez
+  const SAUDAR_DENOVO = {
+    quente: ['{jog}! De volta? Fale, estou ouvindo.', 'Você de novo, {jog}. Que bom. O que falta?', 'Diga, {jog}. Onde tínhamos parado?'],
+    morno: ['Pois não, {jog}. Continue.', 'Você outra vez. O que foi agora?', 'Ainda aqui, {jog}? Diga.', 'Sim? Onde tínhamos parado?'],
+    frio: ['De novo você. Seja breve.', 'Já falamos, {jog}. O que mais quer?', 'Ainda aqui? Diga logo.'],
+    hostil: ['Já disse que não tenho nada a dizer a você.', 'Você de novo. Suma.', 'Não insista, {jog}.'],
+  };
   const PRESENTE = ['Me chamam de {nome}. Sou {papel} por aqui e já vi coisa demais para me assustar fácil.', 'O nome é {nome}. {papel_c} da região, a seu dispor, dentro do razoável.', 'Eu? {nome}, {papel}. Não há muito mais a dizer, a não ser que você pergunte direito.', '{nome}, {papel}. Algumas pessoas dizem que falo demais; outras, que falo de menos.'];
   const SELF = {
     quer: ['Neste momento, o que eu mais quero é {quer}. Só isso.', 'Para ser franco, só penso em {quer}.', 'Vou dizer sem rodeios: preciso {quer_inf}, e não tenho ninguém para me ajudar.'],
@@ -321,7 +328,7 @@
     const condOk = (s) => !s.c || s.c === 'livre' || (s.c === 'confianca' && (relJog >= 1 || disp >= 1.5 || ok && crit)) || (s.c === 'medo' && n.humor === 'assustado') || (s.c === 'troca' && (ctx.pago || relJog >= 2 || disp >= 2.5)) || (ctx.confianca);
 
     if (int === 'saudar') {
-      r.ato = 'saudar'; partes.push(T(SAUDAR[c], 'sau_' + c)); abrir = false;
+      r.ato = 'saudar'; partes.push(n.apresentado || ctx.jaFalou ? T(SAUDAR_DENOVO[c], 'saud_' + c) : T(SAUDAR[c], 'sau_' + c)); abrir = false;
       if (!n.apresentado) { n.apresentado = 1; }
       if (ok && c !== 'hostil' && R.chance(0.5)) partes.push(T(GANCHO.pergunta, 'gp'));
     } else if (int === 'perguntar') {
