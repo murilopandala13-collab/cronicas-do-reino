@@ -9,7 +9,7 @@
 <title>Crônicas do Reino</title>
 <meta name="claude:search" content="RPG de mesa online para 1 a 8 jogadores com um Mestre de IA que narra a história. Cada jogador cria seu personagem, lê a cena, escolhe uma ação ou escreve a sua, rola o d20 e acompanha ficha, mochila, missões e um mapa ilustrado do reino. Quem abre uma mesa escolhe o mundo da história (reino de fantasia, fundo do mar, conto de fadas, espaço, heróis mascarados, mistério ou piratas) e cai num salão onde decide começar sozinho ou esperar os amigos. Em grupo, todos decidem ou passam a vez e o Mestre narra uma cena só. Convidados entram por código, leem um resumo da mesa e jogam ao vivo com os demais, com trilha sonora e visual escuro de fantasia.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Lora:ital,wght@0,400;0,500;1,400&family=Inter:wght@400;600;700;800&family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Lora:ital,wght@0,400;0,500;1,400&family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#efe3c8,#150f0a);--panel:light-dark(#fbf4e4,#221811);--panel2:light-dark(#f3e6c8,#2d2016);--ink:light-dark(#2a1c10,#f3e6cc);--soft:light-dark(#6b5338,#bba98a);--line:light-dark(#d8c49c,#3e2d1f);--ember:light-dark(#b5541c,#f0a340);--ember2:light-dark(#8a3a10,#ffcf7a);--teal:light-dark(#2f6f68,#7fc4b8);--red:light-dark(#a3271f,#ef6b5a);--title:'Cinzel',Georgia,serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -101,14 +101,14 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
       <g fill="#100a06" opacity=".9"><path d="M60 520c0-90 30-140 80-140s80 50 80 140z"/><circle cx="140" cy="350" r="34"/><path d="M500 520c0-80 26-125 70-125s70 45 70 125z"/><circle cx="570" cy="368" r="30"/></g>
     </svg>
     <div class="txt">
+      <small class="hero-sobre">Taverna · RPG de mesa narrado</small>
       <h1>Crônicas do Reino</h1>
       <p>Puxe uma cadeira. De 1 a 8 aventureiros, um Mestre que narra tudo, um dado de vinte faces e uma história que continua de onde vocês pararam.</p>
-      <button type="button" id="btnContinuar" class="btn cont-pill" hidden></button>
-      <button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 25.1</button>
-      <button type="button" id="btnRetorno" class="nov-pill ret-pill">Sugestões e problemas</button>
+      <div class="hero-acoes"><button type="button" id="btnContinuar" class="btn cont-pill" hidden></button><button type="button" class="btn sec hero-b" data-lobby="abrir">Nova mesa</button><button type="button" class="btn sec hero-b" data-lobby="mesas">Ver mesas</button></div>
+      <div class="hero-links"><button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 26</button><button type="button" id="btnRetorno" class="nov-pill ret-pill">Sugestões e problemas</button></div>
     </div>
   </div>
-  <div class="lobby-abas" role="tablist" aria-label="Seções da taverna"><button type="button" role="tab" data-lobby="perfil" aria-selected="false">Meu perfil</button><button type="button" role="tab" data-lobby="mesas" aria-selected="true">Mesas abertas</button><button type="button" role="tab" data-lobby="novo" aria-selected="false">Sou convidado</button><button type="button" role="tab" data-lobby="abrir" aria-selected="false">Abrir mesa</button></div>
+  <aside class="hub-nav" aria-label="Navegação da taverna"><small class="hub-rot">Taverna</small><div class="lobby-abas" role="tablist" aria-label="Seções da taverna"><button type="button" role="tab" data-lobby="perfil" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg><span>Perfil</span></button><button type="button" role="tab" data-lobby="mesas" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h18M5 10v9M19 10v9M7 10V6h10v4"/></svg><span>Mesas</span></button><button type="button" role="tab" data-lobby="novo" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg><span>Convites</span></button><button type="button" role="tab" data-lobby="abrir" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Nova mesa</span></button></div><div class="hub-conta" id="navConta"></div></aside>
   <div class="corpo" data-aba="mesas">
     <div class="caixa" id="lbPerfil"><p class="vazio">Abrindo o seu perfil…</p></div>
     <div class="caixa" id="lbMesas">
@@ -1486,6 +1486,7 @@ html[data-estilo=noite] .vez{border-radius:24px}
 </style>
 <link rel="stylesheet" href="/tema-reino.css">
 <link rel="stylesheet" href="/conforto.css">
+<link rel="stylesheet" href="/reino-ui.css">
 <style>
 .cor-btn{width:64px!important;height:44px!important;border-radius:14px!important;position:relative}
 .cor-btn::after{content:"";position:absolute;right:-6px;bottom:-6px;width:20px;height:20px;border-radius:50%;border:2px solid var(--panel,#1a1626);background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)}
@@ -1681,9 +1682,10 @@ async function nomesDe(ids) {
 }
 
 // ---------- Taverna ----------
+const haQuantoTempo = (t) => { const mn = Math.max(0, Math.round((Date.now() - t) / 60000)); return mn < 2 ? 'agora há pouco' : mn < 60 ? `há ${mn} min` : mn < 1440 ? `há ${Math.round(mn / 60)} h` : mn < 2880 ? 'ontem' : `há ${Math.round(mn / 1440)} dias`; };
 function atualizarContinuar() {
   const b = document.querySelector('#btnContinuar'); if (!b) return; let u = null; try { u = JSON.parse(localStorage.getItem('cr_ultima') || 'null'); } catch {}
-  b.hidden = !(u && u.id); if (u && u.id) { b.textContent = `Continuar: ${u.nome || 'última mesa'} →`; b.dataset.mesa = u.id; }
+  b.hidden = !(u && u.id); if (u && u.id) { b.textContent = `Continuar: ${u.nome || 'última mesa'}`; b.dataset.mesa = u.id; }
 }
 document.querySelector('#btnContinuar')?.addEventListener('click', (e) => { const id = e.currentTarget.dataset.mesa; if (id) location.hash = '#m-' + id; });
 function abaLobby(t) {
@@ -1708,8 +1710,11 @@ function renderLobby() {
     const js = Object.keys(m.jogadores || {});
     const minha = js.includes(S.me), cheia = js.length >= vagas(m);
     const cap = m.saga?.capitulo ? `Livro ${ROMANO[(m.saga.livro || 1) - 1]} · Capítulo ${m.saga.capitulo}` : m.iniciada ? 'Aventura em andamento' : m.espera && !cheia ? 'Esperando jogadores' : 'Ainda não começou';
+    const st = m.iniciada && (m.saga?.fim === true || m.mundoSt?.final) ? 'fim' : m.iniciada ? 'ativa' : cheia ? 'cheia' : 'aberta';
+    const dono = m.criador === S.me ? 'você' : S.nomes?.[m.criador] || '';
+    const meta = [dono && `Aberta por ${dono}`, Number(m.atualizadaEm) > 0 && `atividade ${haQuantoTempo(m.atualizadaEm)}`].filter(Boolean).join(' · ');
     const rostos = (S.lobbyChars[m.id]?.lista || []).slice(0, 8).map((c) => `<span>${avatarDe(c, 34)}</span>`).join('');
-    return `<div class="mesa"><div class="thumb">${cenaSVG(m.cena, 'l' + m.id)}<button type="button" class="mais-mesa" data-mesamenu="${esc(m.id)}" aria-label="Opções de ${esc(m.nome)}">⋯</button>${m.criador === S.me ? `<button type="button" class="lixo-mesa" data-excluir="${esc(m.id)}" aria-label="Excluir ${esc(m.nome)}" title="Excluir mesa">🗑</button>` : ''}${m.privada ? '<span class="cod-pill" title="Sala privada: só entra quem tem o código">🔒 Privada</span>' : m.codigo ? `<span class="cod-pill">${esc(m.codigo)}</span>` : ''}<span class="cap">${esc(m.local || '')}</span><span class="pill">${js.length}/${vagas(m)}</span></div><div class="info"><b>${esc(m.nome)}</b><small>${esc(cap)} · ${esc(m.tom || '')}</small><div class="rostos">${rostos}<em>${minha ? 'Você joga aqui' : m.criador === S.me ? 'Você criou esta mesa' : cheia ? 'Mesa cheia, pode assistir' : `${vagas(m) - js.length} ${vagas(m) - js.length === 1 ? 'vaga' : 'vagas'}`}</em></div><button class="btn sm" data-abrir="${esc(m.id)}">${minha ? (m.iniciada ? 'Continuar' : 'Abrir o salão') : cheia ? 'Assistir' : 'Entrar na mesa'}</button></div></div>`;
+    return `<div class="mesa" data-st="${st}"><div class="thumb"><span class="st-pill">${{ fim: "Concluída", ativa: "Em andamento", cheia: "Cheia", aberta: "Aberta" }[st]}</span>${cenaSVG(m.cena, 'l' + m.id)}<button type="button" class="mais-mesa" data-mesamenu="${esc(m.id)}" aria-label="Opções de ${esc(m.nome)}">⋯</button>${m.criador === S.me ? `<button type="button" class="lixo-mesa" data-excluir="${esc(m.id)}" aria-label="Excluir ${esc(m.nome)}" title="Excluir mesa">🗑</button>` : ''}${m.privada ? '<span class="cod-pill" title="Sala privada: só entra quem tem o código">🔒 Privada</span>' : m.codigo ? `<span class="cod-pill">${esc(m.codigo)}</span>` : ''}<span class="cap">${esc(m.local || '')}</span><span class="pill">${js.length}/${vagas(m)}</span></div><div class="info"><b>${esc(m.nome)}</b><small>${esc(cap)} · ${esc(m.tom || '')}</small>${meta ? `<small class="mesa-meta">${esc(meta)}</small>` : ''}<div class="rostos">${rostos}<em>${minha ? 'Você joga aqui' : m.criador === S.me ? 'Você criou esta mesa' : cheia ? 'Mesa cheia, pode assistir' : `${vagas(m) - js.length} ${vagas(m) - js.length === 1 ? 'vaga' : 'vagas'}`}</em></div><button class="btn sm" data-abrir="${esc(m.id)}">${minha ? (m.iniciada ? 'Continuar' : 'Abrir o salão') : cheia ? 'Assistir' : 'Entrar na mesa'}</button></div></div>`;
   };
   const grupo = (t, dica, l) => (l.length ? `<div class="lobby-sec"><span>${t}<small>${dica}</small></span></div>${l.map(cartao).join('')}` : '');
   box.innerHTML = grupo('Mesas abertas', 'qualquer pessoa pode entrar', paraEntrar) + (paraEntrar.length ? '' : '<p class="vazio" style="margin:.2rem 0 .6rem">Nenhuma mesa aberta com cadeira livre agora. Abra a sua ou entre com um código.</p>') + grupo('Suas mesas', 'você joga ou criou', minhasL) + grupo('Mesas cheias', 'dá para assistir', cheias) +
@@ -3685,7 +3690,7 @@ function filtroMesas(l) {
 }
 const statusMesa = (m) => (m.saga?.fim === true || m.mundoSt?.final ? 'Concluída' : m.iniciada ? `Em andamento · ato ${m.mundoSt?.ato || 1}` : 'Esperando jogadores');
 const linkDaMesa = (m) => linkBase() + (m.codigo ? '?mesa=' + m.codigo : '#m-' + m.id);
-const cartaoChar = (f, modo) => `<div class="pf-char"><span class="ret">${avatarDe(f, 64)}</span><div class="pf-char-t"><b>${esc(f.nome)}</b><small>${esc([RACAS[f.raca]?.nome, ARQ[f.arquetipo]?.nome, GEN[f.genero]?.nome].filter(Boolean).join(' · '))}</small></div><div class="pf-char-a">${modo === 'mesa'
+const cartaoChar = (f, modo) => `<div class="pf-char"><span class="ret">${avatarDe(f, 96)}</span><div class="pf-char-t">${f.nivel ? `<em class="pf-nv">Nível ${Number(f.nivel) || 1}</em>` : ""}<b>${esc(f.nome)}</b><small>${esc([RACAS[f.raca]?.nome, ARQ[f.arquetipo]?.nome, GEN[f.genero]?.nome].filter(Boolean).join(' · '))}</small></div><div class="pf-char-a">${modo === 'mesa'
   ? `<button type="button" class="btn sm" data-usar="${esc(f.cid)}">Entrar como está</button><button type="button" class="btn sec sm" data-adaptar="${esc(f.cid)}">Adaptar à mesa</button>`
   : `<button type="button" class="btn sec sm" data-pfchar="editar" data-cid="${esc(f.cid)}">Editar</button><button type="button" class="btn sec sm" data-pfchar="apagar" data-cid="${esc(f.cid)}">Excluir</button>`}</div></div>`;
 function renderPerfil() {
@@ -3696,16 +3701,17 @@ function renderPerfil() {
   const livres = S.mesas.filter((m) => !m.jogadores?.[S.me] && m.criador !== S.me && Object.keys(m.jogadores || {}).length < vagas(m)).length;
   const rosto = avatarDe(S.meusChars[0] || { nome }, 84);
   box.innerHTML = `<div class="pf-topo"><span class="pf-ret">${rosto}</span><div class="pf-quem"><small class="sobre">SUA CONTA</small><h2>${esc(nome)}</h2><span class="tag-j${clsTag(ativa)}">${esc(ativa.nome)}</span><p class="pf-mail">${S.conta?.email ? esc(S.conta.email) : 'Sem e-mail ligado'}${S.conta?.google ? ' · entra pelo Google' : ''}</p></div>
-<div class="pf-acoes"><button type="button" class="btn sec sm" data-pf="config">Configurações</button><button type="button" class="btn sec sm" data-pf="email">E-mail da conta</button><button type="button" class="btn sec sm" data-pf="sair">Trocar de conta</button></div></div>
+<details class="pf-menu"><summary>Conta</summary><div class="pf-acoes"><button type="button" class="btn sec sm" data-pf="config">Configurações</button><button type="button" class="btn sec sm" data-pf="email">E-mail da conta</button><button type="button" class="btn sec sm" data-pf="sair">Trocar de conta</button></div></details><div class="pf-nums"><span><b>${S.meusChars.length}</b>${S.meusChars.length === 1 ? "personagem" : "personagens"}</span><span><b>${minhas.length}</b>${minhas.length === 1 ? "mesa sua" : "mesas suas"}</span><span><b>${livres}</b>com cadeira livre</span></div></div>
 ${S.conta?.guardado === false ? `<p class="pf-aviso"><b>Este servidor ainda não guarda as contas.</b> Conta, personagens e tags somem a cada atualização do site, até o volume de dados ser ligado na hospedagem.${S.conta?.dono ? ' Você é o dono: na Railway, clique com o botão direito na área do projeto, escolha Volume, ligue ao serviço e use o caminho /dados.' : ''}</p>` : ''}
-<div class="lobby-sec"><span>Tags<small>toque na que deve aparecer ao lado do seu nome</small></span></div>
-<div class="pf-tags">${tags.map((t) => `<button type="button" class="tag-j${clsTag(t)}" data-tag="${esc(t.id)}" aria-pressed="${t.id === ativa.id}">${esc(t.nome)}</button>`).join('')}${falta.map((t) => `<button type="button" class="tag-j trancada" data-dica="${esc(t.nome + ': ' + t.como)}" aria-expanded="false" title="${esc(t.como)}">🔒 ${esc(t.nome)}</button>`).join('')}<button type="button" class="tag-j trancada" data-dica="Herói da Campanha: conclua uma campanha; a tag leva o nome da mesa." aria-expanded="false">🔒 Herói da Campanha</button></div>
+<div class="lobby-sec"><span>Tags<small>toque para usar ao lado do nome; as apagadas mostram como conquistar</small></span></div>
+<div class="pf-tags">${tags.map((t) => `<button type="button" class="tag-j${clsTag(t)}" data-tag="${esc(t.id)}" aria-pressed="${t.id === ativa.id}">${esc(t.nome)}</button>`).join('')}${falta.map((t) => `<button type="button" class="tag-j trancada" data-dica="${esc(t.nome + ': ' + t.como)}" aria-expanded="false" title="${esc(t.como)}">${esc(t.nome)}</button>`).join('')}<button type="button" class="tag-j trancada" data-dica="Herói da Campanha: conclua uma campanha; a tag leva o nome da mesa." aria-expanded="false">Herói da Campanha</button></div>
 <p class="pf-dica" id="pfDica" hidden></p>
 <div class="lobby-sec"><span>Seus personagens<small>${S.meusChars.length}/${MAX_SALVOS} · prontos para qualquer mesa</small></span><button type="button" data-pf="novoChar">+ Criar personagem</button></div>
 <div class="pf-chars">${S.meusChars.map((f) => cartaoChar(f, 'hub')).join('') || '<p class="vazio">Nenhum personagem guardado. Crie um agora e entre nas mesas com ele pronto.</p>'}</div>
 <div class="lobby-sec"><span>Mesas que você abriu<small>${minhas.length}</small></span><button type="button" data-lobby="abrir" class="pf-so-cel">Abrir mesa</button></div>
 <div class="pf-mesas">${minhas.map((m) => `<div class="pf-mesa"><div><b>${esc(m.nome)}</b><small>${esc(statusMesa(m))} · ${Object.keys(m.jogadores || {}).length}/${vagas(m)} ${m.privada ? '· 🔒 privada' : '· aberta'}</small></div><div class="pf-char-a"><button type="button" class="btn sm" data-abrir="${esc(m.id)}">Abrir</button><button type="button" class="btn sec sm" data-pf="link" data-mid="${esc(m.id)}">Copiar link</button><button type="button" class="btn sec sm" data-excluir="${esc(m.id)}">Excluir</button></div></div>`).join('') || '<p class="vazio">Você ainda não abriu nenhuma mesa.</p>'}</div>
 <div class="lobby-sec"><span>Mesas abertas<small>${livres} com cadeira livre</small></span><button type="button" data-lobby="mesas">Ver e buscar</button></div>`;
+  { const nc = $('#navConta'); if (nc) nc.innerHTML = `<span class="ret">${avatarDe(S.meusChars[0] || { nome }, 40)}</span><span class="hc-t"><b>${esc(nome)}</b><small>${esc(ativa.nome)}</small></span><button type="button" class="hc-b" data-pf="config" aria-label="Configurações" title="Configurações"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.4"/><circle cx="10" cy="17" r="2.4"/></svg></button><button type="button" class="hc-b" data-pf="sair" aria-label="Trocar de conta" title="Trocar de conta"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg></button>`; }
 }
 async function salvarNaConta(ficha, cid, auto) {
   if (!S.me || S.soLeitura) return;
@@ -3823,8 +3829,9 @@ function iniciarConta() {
   const ac = $('#mAcesso'); if (ac && ls.get('cr-mesa-acesso') === 'privada') ac.value = 'privada';
 }
 // ---------- Notas de atualização ----------
-const VERSAO = 25.1;
+const VERSAO = 26;
 const NOVIDADES = [
+  { v: 26, data: '29/12/2026', titulo: 'Visual novo de ponta a ponta', novo: ['Identidade nova: fundo azul-noite em camadas, letras de interface modernas e o dourado reservado para o que é do reino.', 'Salão com menu lateral, sua conta no rodapé do menu e, no telefone, barra de navegação embaixo.', 'Entrada mais baixa, com Continuar, Nova mesa e Ver mesas à mão.', 'Perfil com números da conta, menu Conta e tags em grade.', 'Personagens e mesas em cartões: retrato maior, situação da mesa, quem abriu e última atividade.', 'Mesa de jogo com painéis, abas e opções no visual novo.'], corrigido: [] },
   { v: 25.1, data: '29/12/2026', titulo: 'Salão em painel e notas que abrem', novo: ['O salão virou um painel: menu fixo à esquerda no computador e o conteúdo ao lado.', 'Botão "Continuar" no topo leva direto à última mesa em que você esteve.', 'Barra do topo e botões mais limpos, sem círculos e pílulas em tudo.'], corrigido: ['A janela de novidades não abria.'] },
   { v: 25, data: '29/12/2026', titulo: 'Conforto de leitura', novo: ['Visual mais calmo: fundo escuro azulado, cartões com borda fina e o dourado só onde importa.', 'Entrada mais baixa: o seu perfil e as mesas aparecem logo, e abrir mesa ganhou a própria aba.', 'Filtros de mesa sem texto cortado, e as tags trancadas explicam como destravar quando você toca nelas.', 'Na mesa, a história tem largura de leitura, as opções ficam em linhas compactas e os painéis laterais podem ser recolhidos.', 'No telefone, a folha de Ficha, Bolsa e Equipe fecha arrastando para baixo.', 'As contas agora ficam guardadas entre as atualizações.'] },
   { v: 24.1, data: '29/12/2026', titulo: 'Escolhas que saem da cena', novo: ['As opções do turno agora nascem da última fala: se o NPC cobra 4 moedas ou fala de um item, as opções citam o valor e o item.', 'O que você carrega muda as opções: sem o item ou sem moedas, a opção de entregar ou pagar não aparece.', 'De 2 a 4 opções conforme a cena, cada uma dizendo por que usa aquela perícia. Ir embora tem custo, e ele vem escrito.', 'Avisos do sistema (vida máxima, ato, XP) ficam juntos antes da narração, e não mais entre a fala do NPC e a sua resposta.'] },

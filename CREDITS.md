@@ -10,3 +10,7 @@ Tudo o que está nesta lista é gratuito e fica hospedado junto com o jogo; nada
 | Música e efeitos sonoros sintetizados | `publico/som.js` | Projeto Crônicas do Reino | do próprio projeto |
 
 Ao adicionar um pacote de arte novo, registre aqui a origem e a licença antes de commitar.
+
+## Fontes da interface (atualização 26)
+
+- **Plus Jakarta Sans** e **Inter** (interface), **Cinzel** e **Lora** (títulos do reino e narração): servidas pelo Google Fonts, licença SIL Open Font License 1.1.

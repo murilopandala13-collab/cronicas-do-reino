@@ -115,24 +115,6 @@ html[data-estilo=noite] .m-jog.eu{background:#1f3152;border-color:#4f7fd955}
 /* Com as opções abertas no telefone a cena some: o botão de recolher ia parar em cima da vida do inimigo. */
 @media(max-width:900px){.palco[data-modo]:not([data-modo=ler]):not([data-modo=livre]) #recolherCena{display:none}}
 
-/* ---------- 25.1: salão em painel, barra do topo limpa, formas menos arredondadas ---------- */
-html[data-estilo=noite] header.top{background:#0c1017f2;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-html[data-estilo=noite] .topo-btn{border-radius:10px;background:transparent;border:1px solid transparent;box-shadow:none}
-html[data-estilo=noite] .topo-btn:hover,html[data-estilo=noite] .topo-btn[aria-pressed=true]{background:var(--panel2);border-color:var(--line)}
-html[data-estilo=noite] .btn{border-radius:12px}
-html[data-estilo=noite] :is(input,select,textarea){border-radius:12px}
-html[data-estilo=noite] .caixa{border-radius:16px}
-#lobby .hero .cont-pill{margin:0;min-height:40px;padding:.4rem 1rem;font-family:inherit;font-weight:800;font-size:.92rem;background:var(--sol)!important;color:#1a1408!important;border-radius:999px!important;box-shadow:0 4px 14px #0006}
-html[data-estilo=noite] .lobby-abas button{border-radius:10px}
-@media(min-width:1000px){
-  #lobby:not([hidden]){display:grid;grid-template-columns:230px minmax(0,1fr);grid-template-areas:"hero hero" "nav corpo";column-gap:1.4rem;align-items:start;max-width:1280px;margin-inline:auto;padding:0 1.2rem 2.5rem}
-  #lobby .hero{grid-area:hero;border-radius:0 0 18px 18px}
-  .lobby-abas{grid-area:nav;flex-direction:column;flex-wrap:nowrap;position:sticky;top:74px;max-width:none;margin:1.2rem 0 0;padding:.55rem;gap:.2rem;background:var(--panel);border:1px solid var(--line);border-radius:16px}
-  html[data-estilo=noite] .lobby-abas button{width:100%;text-align:left;justify-content:flex-start;border:0;background:transparent;padding:.65rem .9rem;font-size:.86rem;color:var(--soft)}
-  html[data-estilo=noite] .lobby-abas button:hover{background:var(--panel2);color:var(--ink)}
-  html[data-estilo=noite] .lobby-abas button[aria-selected=true]{background:#e2b35a1f;color:var(--sol);box-shadow:inset 3px 0 0 var(--sol)}
-  #lobby .corpo{grid-area:corpo;max-width:none;margin:1.2rem 0 0;padding:0}
-}
 /* Computador: em luta a faixa de combate substitui a cena, e as opções ficam mais baixas, para a história ter espaço. */
 @media(min-width:901px){
   .palco .cena.luta{display:none}
