@@ -188,17 +188,14 @@
     return falas;
   }
   const ACAO_FIM = [
-    ['Agradecer a {n} e ir examinar {poi}', 'Investigação', 'media'], ['Deixar {n} e seguir para {destino}', 'Sobrevivência', 'media'], ['Encerrar a conversa e voltar ao que importa', 'Intuição', 'media'], ['Se afastar de {n} e vigiar os arredores', 'Percepção', 'simples'], ['Dar as costas a {n} e verificar {poi}', 'Percepção', 'simples'],
+    ['Agradecer a {n} e ir examinar {poi}', 'Investigação', 'media'], ['Se afastar de {n} e vigiar os arredores', 'Percepção', 'simples'], ['Dar as costas a {n} e verificar {poi}', 'Percepção', 'simples'],
   ];
-  function sugContexto(R, conv, out, vars) {
-    const ult = [...out.falas].reverse().find((f) => f.npc === conv.nome); const r = [];
-    if (!ult) return r;
-    const t = ult.texto; const n = vars.n;
-    if (conv.ofertaPreco) { r.push(sg(R, N.limpar(`Aceito o preço de ${conv.ofertaPreco} moedas, ${n}. Fale.`), 'Negociação', 'media', 'fala'), sg(R, `Isso é caro demais, ${n}. Faço por metade.`, 'Negociação', 'complexa', 'fala')); }
-    else if (/\?\s*["”]?$/.test(t.trim()) || /\?/.test(t.slice(-60))) { r.push(sg(R, R.pick(['Responder com franqueza: viemos deter o que ameaça esta terra.', 'Dizer que o grupo veio ajudar, sem entrar em detalhes.'], 'ctx_resp'), 'Persuasão', 'simples', 'fala'), sg(R, R.pick(['Inventar uma desculpa e esperar que ele acredite.', 'Dizer que estão só de passagem e mudar de assunto.'], 'ctx_men'), 'Enganação', 'media', 'fala'), sg(R, `Devolver a pergunta: e você, ${n}, o que esconde?`, 'Intuição', 'complexa', 'fala')); }
-    else if (/favor|ajud|preciso|pedir/i.test(t)) { r.push(sg(R, `Aceitar ajudar ${n}, mas pedir algo em troca.`, 'Negociação', 'media', 'fala'), sg(R, `Recusar com educação e explicar os motivos.`, 'Persuasão', 'simples', 'fala')); }
-    else if (/segredo|cuidado|perigo|rastro|apontam/i.test(t)) { r.push(sg(R, `Perguntar mais sobre o que ${n} acabou de dizer.`, 'Intuição', 'media', 'fala'), sg(R, `Duvidar em voz alta: ${n}, como sabe disso?`, 'Intuição', 'complexa', 'fala')); }
-    return r;
+  /** Opções da conversa saem da última fala do NPC e do estado do grupo (publico/proc/escolhas.js). Sem molde fixo. */
+  function sugContexto(R, conv, out, vars, E) {
+    const CE = G.CREscolhas; const ult = [...out.falas].reverse().find((f) => f.npc === conv.nome);
+    if (!ult || !CE) return [];
+    const chars = (E && E.chars) || [];
+    return CE.gerar({ fala: ult.texto, npc: { nome: conv.nome, relacao: conv.relacao || 0 }, precoOferta: conv.ofertaPreco, inventario: chars.flatMap((c) => (c.inventario || []).map(CE.nomeItem)), moedas: Math.max(0, ...chars.map((c) => c.moedas || 0)), ferido: chars.some((c) => c.vida <= (c.vidaMax || 1) * 0.4), permitida: (p) => permitida(p, E) }).map((o) => Object.assign(o, { ancorada: true }));
   }
   function melhorAtaque(E) {
     const c = E.chars[0]; const hab = c.hab || {};
@@ -260,6 +257,7 @@
     const ok = (s) => s && s.texto && s.texto.length <= (s.tipo === 'fala' ? 110 : 140) && !vistos.has(N.norm(s.texto)) && permitida(s.pericia, E);
     const first = cands.filter(ok);
     if (conv) {
+      const anc = cands.filter((s) => s.ancorada); if (anc.length >= 2) return anc.slice(0, 4);
       const falas = []; const acoes = [];
       for (const s of first) { if (s.tipo === 'fala' && falas.length < 2 && !falas.some((x) => x.pericia === s.pericia)) falas.push(s); }
       for (const s of first) { if (s.tipo !== 'fala' && acoes.length < 1) acoes.push(s); }
@@ -944,7 +942,7 @@
     if (vivos.length && !out.vitoria) cands = sugCombate(R, W, P, E, vivos);
     else if (conv) {
       const vars = { n: NPC.primeiroNome(conv.nome), destino: A.destino ? A.destino.nome : A.lugarVilao, coisa: A.coisa, vilao: A.vilao.nome };
-      const falas = sugContexto(R, conv, out, vars).concat(sugConversa(R, W, P, E, conv, vars));
+      const falas = sugContexto(R, conv, out, vars, E).concat(sugConversa(R, W, P, E, conv, vars));
       const pois = (P.cena && P.cena.pois) || [];
       const acs = R.sample(ACAO_FIM, 3).map((x) => sg(R, N.limpar(R.tpl(x[0], { n: NPC.primeiroNome(conv.nome), poi: pois.length ? R.pick(pois, 'af_poi').n : 'o lugar', destino: A.destino ? A.destino.nome : (P.lugares.find((l) => l.nome !== E.mesa.local) || { nome: 'a estrada' }).nome, passo: (objetivoAtual(P) || 'o próximo passo').slice(0, 60) })), x[1], x[2]));
       cands = falas.concat(acs, sugGeral(R, W, P, E));
@@ -987,8 +985,8 @@
     ef.local = ef.local ? N.txt(ef.local, 60) : null; ef.cena = ef.cena || null; ef.regiao = ef.regiao || null;
     if (resp.teste) { const t = resp.teste; if (!uids.has(t.uid) || !N.HAB.includes(t.pericia)) resp.teste = null; else { t.nota = N.clamp(t.nota, 4, 19); t.dificuldade = ['simples', 'media', 'complexa', 'extrema', 'impossivel'].includes(t.dificuldade) ? t.dificuldade : 'complexa'; if (!/^\d+d\d+$/.test(t.dano_se_falhar || '')) t.dano_se_falhar = null; } }
     if (resp.teste_grupo) { const t = resp.teste_grupo; if (resp.teste || !N.HAB.includes(t.pericia)) resp.teste_grupo = null; else t.nota = N.clamp(t.nota, 1, 19); }
-    for (const s of resp.sugestoes) { if (!N.HAB.includes(s.pericia)) s.pericia = 'Percepção'; s.nota = N.clamp(s.nota, 1, 19); s.texto = N.txt(s.texto, s.tipo === 'fala' ? 110 : 140); delete s.destino; delete s.alvo; }
-    resp.sugestoes = resp.sugestoes.slice(0, 3); resp.falas = resp.falas.slice(0, 3);
+    for (const s of resp.sugestoes) { if (!N.HAB.includes(s.pericia)) s.pericia = 'Percepção'; s.nota = N.clamp(s.nota, 1, 19); s.texto = N.txt(s.texto, s.tipo === 'fala' ? 110 : 140); delete s.destino; delete s.alvo; delete s.ancorada; }
+    resp.sugestoes = resp.sugestoes.slice(0, 4); resp.falas = resp.falas.slice(0, 3);
     if (typeof resp.narracao !== 'string' || !resp.narracao) resp.narracao = 'O momento se estende, e o grupo precisa decidir o que fazer.';
     resp.narracao = N.txt(resp.narracao, 3000);
     return resp;

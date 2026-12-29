@@ -103,7 +103,7 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
     <div class="txt">
       <h1>Crônicas do Reino</h1>
       <p>Puxe uma cadeira. De 1 a 8 aventureiros, um Mestre que narra tudo, um dado de vinte faces e uma história que continua de onde vocês pararam.</p>
-      <button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 24</button>
+      <button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 24.1</button>
       <button type="button" id="btnRetorno" class="nov-pill ret-pill">Sugestões e problemas</button>
     </div>
   </div>
@@ -591,7 +591,7 @@ header.top .marca{font-family:var(--title);font-weight:700;font-size:1.15rem;col
 }
 @media(min-width:901px){
   .cena{height:clamp(190px,30vh,300px)}
-  #sug{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem;padding:0 1.1rem .8rem}
+  #sug{display:grid;grid-template-columns:repeat(var(--ops-col,3),minmax(0,1fr));gap:.7rem;padding:0 1.1rem .8rem}
   #sug .acao{grid-template-columns:46px minmax(0,1fr);align-items:start;min-height:118px;padding:.7rem .75rem .6rem;position:relative}
   #sug .acao .xpb{position:absolute;top:-12px;right:-8px}
   #sug .acao .t{font-size:1.02rem;margin-top:.15rem}
@@ -1448,6 +1448,11 @@ html[data-estilo=noite] .m-dado .n.g-mal{border-color:#ef4444;color:#ffb9b9}
 html[data-estilo=noite] .m-dado .n.g-meio{border-color:#e7b53c;color:#ffe28a}
 html[data-estilo=noite] .m-sis{font-size:.8rem;font-weight:500;opacity:.85}
 #log .m-sis+.m-sis{margin-top:-.55rem}
+.acao .pq,.acao .risco{display:block;font-size:.72rem;line-height:1.25;margin-top:.15rem;opacity:.8;font-weight:500}
+.acao .risco{color:#e9a04d;opacity:1}
+#log .m-avisos{display:flex;flex-direction:column;gap:.2rem;padding:.35rem .6rem;border-radius:.6rem;background:light-dark(#0000000d,#ffffff12)}
+#log .m-avisos>*{margin:0!important}
+#log .m-avisos .m-sis{border-left:0;padding-left:0;font-size:.78rem}
 html[data-estilo=noite] .m-cap{border-top:0;margin-top:.2rem}
 html[data-estilo=noite] .m-cap::before{content:"✦";display:block;width:min(280px,72%);margin:0 auto .8rem;color:var(--sol);font-size:.85rem;line-height:1;background:linear-gradient(90deg,transparent,#6b5420 40%,transparent 40%,transparent 60%,#6b5420 60%,transparent) center/100% 1px no-repeat}
 html[data-estilo=noite] #sug .acao{border-radius:20px;border:1px solid color-mix(in srgb,var(--cor) 30%,var(--line));background:linear-gradient(105deg,color-mix(in srgb,var(--cor) 18%,#151222),#151222 58%);transition:transform .18s,border-color .18s}
@@ -1500,6 +1505,7 @@ html[data-estilo=noite] .vez{border-radius:24px}
 <script src="/proc/combate.js"></script>
 <script src="/proc/manejo.js"></script>
 <script src="/proc/enredo.js"></script>
+<script src="/proc/escolhas.js"></script>
 <script src="/proc/mestre.js"></script>
 <script src="/proc/regras.js"></script>
 <script src="/proc/mundo.js"></script>
@@ -2566,7 +2572,7 @@ function podeAgir() { const m = S.mesa; return Boolean(m?.iniciada && meuChar() 
 function modoPalco() { const m = S.mesa; if (!movel() || !m?.iniciada || !meuChar() || !sentado()) return 'livre'; return podeAgir() ? (S.modoAcao || 'ler') : 'ler'; }
 function sugAtuais() {
   if (declarei()) return [];
-  for (let k = S.msgs.length - 1; k >= 0; k--) { const x = S.msgs[k]; if ((x.autor === 'mestre' || x.autor === 'npc') && x.sugestoes?.length) return x.sugestoes.slice(0, 3).map(normSug).filter(Boolean); if (x.autor === 'jogador' && x.respondida) return []; }
+  for (let k = S.msgs.length - 1; k >= 0; k--) { const x = S.msgs[k]; if ((x.autor === 'mestre' || x.autor === 'npc') && x.sugestoes?.length) return x.sugestoes.slice(0, 4).map(normSug).filter(Boolean); if (x.autor === 'jogador' && x.respondida) return []; }
   return [];
 }
 /** Bloco "Sua vez" no fim do texto: revela as opções ou a caixa de escrever. */
@@ -2597,9 +2603,10 @@ function renderSug() {
   const sug = sugAtuais();
   S.sugAtual = sug;
   const c = meuChar();
-  el.innerHTML = c && sentado() && !S.mesa?.teste && !(S.mesa?.pensando && S.mesa.pensando.ate > Date.now()) ? sug.map((g, i) => { const gr = GRUPOS[HAB[g.pericia]] || GRUPOS.social; const m = modDe(habDe(c)[g.pericia] ?? 6) + bonusPericia(c, g.pericia).b; const cd = notaDe(g); return `<button type="button" class="acao${g.fala ? ' fala' : ''}" data-sugi="${i}" style="--cor:${gr.cor}" aria-label="${esc(g.texto)}. ${esc(g.pericia)} ${fmtMod(m)}, nota ${cd}"><span class="ic">${icone(gr.ic, 22)}</span><span><span class="t">${g.fala ? '“' + esc(g.texto.replace(/^["“]|["”]$/g, '')) + '”' : esc(g.texto)}</span><span class="meta"><b>${esc(g.pericia)}</b><span class="cdb ${m >= 0 ? 'pos' : 'neg'}">${fmtMod(m)}</span><span>Nota ${cd} · ${CD_NOME[g.dif]}</span></span></span>${custoMana({ ...g, custo: g.custo }) ? `<span class="xpb pmb">${custoMana({ ...g, custo: g.custo })}<small>PM</small></span>` : `<span class="xpb dz">🎲</span>`}</button>`; }).join('') : '';
+  el.innerHTML = c && sentado() && !S.mesa?.teste && !(S.mesa?.pensando && S.mesa.pensando.ate > Date.now()) ? sug.map((g, i) => { const gr = GRUPOS[HAB[g.pericia]] || GRUPOS.social; const m = modDe(habDe(c)[g.pericia] ?? 6) + bonusPericia(c, g.pericia).b; const cd = notaDe(g); return `<button type="button" class="acao${g.fala ? ' fala' : ''}" data-sugi="${i}" style="--cor:${gr.cor}" aria-label="${esc(g.texto)}. ${esc(g.pericia)} ${fmtMod(m)}, nota ${cd}"><span class="ic">${icone(gr.ic, 22)}</span><span><span class="t">${g.fala ? '“' + esc(g.texto.replace(/^["“]|["”]$/g, '')) + '”' : esc(g.texto)}</span><span class="meta"><b>${esc(g.pericia)}</b><span class="cdb ${m >= 0 ? 'pos' : 'neg'}">${fmtMod(m)}</span><span>Nota ${cd} · ${CD_NOME[g.dif]}</span></span>${g.porque ? `<span class="pq">${esc(g.pericia)}: ${esc(g.porque)}</span>` : ''}${g.risco ? `<span class="risco">Risco: ${esc(g.risco)}</span>` : ''}</span>${custoMana({ ...g, custo: g.custo }) ? `<span class="xpb pmb">${custoMana({ ...g, custo: g.custo })}<small>PM</small></span>` : `<span class="xpb dz">🎲</span>`}</button>`; }).join('') : '';
   if (S.mesa?.conversa && el.querySelector('.acao')) { const n = npcDe(S.mesa.conversa); el.insertAdjacentHTML('afterbegin', `<div class="conv"><span class="ret">${npcSVG({ ...n, nome: S.mesa.conversa }, 26)}</span>Conversando com <b>${esc(S.mesa.conversa)}</b></div>`); }
   el.classList.toggle('falas', Boolean(el.querySelector('.acao.fala')));
+  { const nOps = el.querySelectorAll('.acao').length; el.style.setProperty('--ops-col', nOps === 2 || nOps === 4 ? 2 : 3); }
   { const cartoes = el.querySelectorAll('.acao'), chave = `${S.ultMestre}|${cartoes.length}|${modoPalco()}`; if (chave !== S.sugChave) { S.sugChave = chave; S.sugT = performance.now(); }
     const e = performance.now() - S.sugT; if (AJ.anim && e < 1300) cartoes.forEach((c, i) => { c.style.animation = 'sugEntra .42s cubic-bezier(.2,.9,.3,1.15) both'; c.style.animationDelay = `${Math.round(i * 85 - e)}ms`; }); }
   const pl = document.querySelector('.palco'); if (pl) pl.dataset.modo = modoPalco();
@@ -2622,7 +2629,9 @@ function renderLog() {
   const perto = el.scrollHeight - el.scrollTop - el.clientHeight < 140, topoAntes = el.scrollTop;
   const um = [...S.msgs].reverse().find((x) => x.autor === 'mestre')?.id || ''; if (um !== S.ultMestre) { S.ultMestre = um; S.modoAcao = null; S.modoFala = null; }
   const tts = Boolean(S.tts);
+  const vis = ordemLeitura(S.msgs);
   const bruto = (m) => {
+    if (m.autor === 'avisos') return `<div class="m-avisos">${m.itens.map(bruto).join('')}</div>`;
     const ouvir = tts && (m.autor === 'mestre' || m.autor === 'npc') ? `<button class="ouvir" data-ouvir="${esc(m.id)}">Ouvir</button>` : '';
     if (m.autor === 'mestre') { const e = idadeMsg(m); return `<div class="m-mestre"${e === null ? '' : ` data-rev="${esc(m.id)}"`}><div class="m-cab"><span>Mestre</span>${ouvir}</div><div class="q">${narracaoHTML(m.texto, e)}</div></div>`; }
     if (m.autor === 'npc') { const n = npcDe(m.nome); return `<div class="m-npc"><span class="ret">${npcSVG({ ...n, nome: m.nome, especie: n.especie || m.especie }, 44)}</span><div><div class="m-cab"><b>${esc(m.nome)}</b>${n.relacao ? ' ' + relacaoChip(n.relacao) : ''}${ouvir}</div>${n.papel ? `<small class="np">${esc(n.papel)}</small>` : ''}<div class="q">“${esc(m.texto)}”</div></div></div>`; }
@@ -2639,17 +2648,17 @@ function renderLog() {
     if (m.xp && CAMINHOS[m.tipo]) return `<div class="m-xp"><span style="--cor:${CAMINHOS[m.tipo].cor}"><span class="ic">${icone(m.tipo, 14)}</span>${esc(m.nome || '')} <b>+${esc(m.xp)} XP</b> ${esc(CAMINHOS[m.tipo].nome)}${m.motivo ? ' · ' + esc(m.motivo) : ''}</span></div>`;
     return `<div class="m-sis">${esc(m.texto)}</div>`;
   };
-  el.innerHTML = S.msgs.map((m) => { const h = bruto(m); if (m.autor === 'mestre') return h; const e = idadeMsg(m); return e === null ? h : h.replace(/^<div /, `<div${entra(e)} `); }).join('') || '<p class="vazio" style="text-align:center">A história ainda não começou.</p>';
+  el.innerHTML = vis.map((m) => { const h = bruto(m); if (m.autor === 'mestre') return h; const e = idadeMsg(m); return e === null ? h : h.replace(/^<div /, `<div${entra(e)} `); }).join('') || '<p class="vazio" style="text-align:center">A história ainda não começou.</p>';
   el.insertAdjacentHTML('beforeend', vezHTML());
   renderSug();
   // Leitura: a cada turno novo a tela vai para o INÍCIO dele, e o leitor desce até o bloco "Sua vez".
   // No celular o início é a última ação de jogador; no PC (opções sempre à vista) é a narração.
-  const iJog = S.msgs.map((x) => x.autor).lastIndexOf('jogador');
-  const iNar = S.msgs.findIndex((x, i) => i > iJog && (x.autor === 'mestre' || x.autor === 'capitulo'));
-  const chave = `${S.msgs[iJog]?.id || 'ini'}|${S.msgs[iNar]?.id || ''}|${S.msgs.length ? 1 : 0}`;
+  const iJog = vis.map((x) => x.autor).lastIndexOf('jogador');
+  const iNar = vis.findIndex((x, i) => i > iJog && (x.autor === 'mestre' || x.autor === 'capitulo'));
+  const chave = `${vis[iJog]?.id || 'ini'}|${vis[iNar]?.id || ''}|${S.msgs.length ? 1 : 0}`;
   el.scrollTop = topoAntes;
   const novoTurno = chave !== S.ancora, parado = S.ancoraTop != null && Math.abs(topoAntes - S.ancoraTop) < 4;
-  if (novoTurno ? (perto || S.msgs[iJog]?.uid === S.me || !renderLog.feito) : parado) {
+  if (novoTurno ? (perto || vis[iJog]?.uid === S.me || !renderLog.feito) : parado) {
     const alvo = el.children[!movel() && iNar > -1 ? iNar : Math.max(0, iJog)];
     if (alvo) el.scrollTop += alvo.getBoundingClientRect().top - el.getBoundingClientRect().top - 10;
     S.ancoraTop = el.scrollTop;
@@ -2738,7 +2747,7 @@ function mochilaHTML(c) {
 function bastidoresHTML(m) {
   const st = estadoMundo(m), fins = CRMundo.finais(st), mortos = Object.values(st.entidades).filter((e) => e.status === 'DEAD');
   const ATO = { 1: 'Ato I — Preparação', 2: 'Ato II — Travessia e provação', 3: 'Ato III — Retorno e resolução' };
-  return `<details class="sec bastidores"><summary>Bastidores do Mestre</summary><ul class="lista"><li><b>${ATO[st.ato]}</b> · turno ${st.turno} · ${st.marcos} ${st.marcos === 1 ? 'marco' : 'marcos'}</li><li>Função dramática da vez: <b>${esc(st.funcoes[st.funcoes.length - 1] || 'ainda não definida')}</b></li>${S.iaRecusas ? `<li>Respostas da IA trocadas pelo motor local nesta sessão: <b>${S.iaRecusas}</b> (última: ${esc((S.iaMotivos || []).join(', '))})</li>` : ''}<li>Finais possíveis: ${fins.map((f) => esc(f.titulo)).join(', ')}</li>${st.final ? `<li>Desfecho: <b>${esc(st.final.titulo)}</b></li>` : ''}${mortos.length ? `<li>Mortos: ${mortos.map((e) => `${esc(e.nome)} (turno ${e.turn_of_death}, ${esc(e.cause_of_death)})`).join('; ')}</li>` : ''}</ul><div class="acoes-ficha"><button type="button" class="btn sec sm" data-exportar="texto">Copiar resumo</button><button type="button" class="btn sec sm" data-exportar="json">Baixar JSON</button></div></details>`;
+  return `<details class="sec bastidores"><summary>Bastidores do Mestre</summary><ul class="lista"><li><b>${ATO[st.ato]}</b> · turno ${st.turno} · ${st.marcos} ${st.marcos === 1 ? 'marco' : 'marcos'}</li><li>Função dramática da vez: <b>${esc(st.funcoes[st.funcoes.length - 1] || 'ainda não definida')}</b></li>${S.escolhasTrocadas ? `<li>Opções recusadas pelo conferente nesta sessão: <b>${S.escolhasTrocadas}</b> (${esc((S.escolhasMotivos || []).join(', '))})</li>` : ''}${S.iaRecusas ? `<li>Respostas da IA trocadas pelo motor local nesta sessão: <b>${S.iaRecusas}</b> (última: ${esc((S.iaMotivos || []).join(', '))})</li>` : ''}<li>Finais possíveis: ${fins.map((f) => esc(f.titulo)).join(', ')}</li>${st.final ? `<li>Desfecho: <b>${esc(st.final.titulo)}</b></li>` : ''}${mortos.length ? `<li>Mortos: ${mortos.map((e) => `${esc(e.nome)} (turno ${e.turn_of_death}, ${esc(e.cause_of_death)})`).join('; ')}</li>` : ''}</ul><div class="acoes-ficha"><button type="button" class="btn sec sm" data-exportar="texto">Copiar resumo</button><button type="button" class="btn sec sm" data-exportar="json">Baixar JSON</button></div></details>`;
 }
 function resumoCampanha() {
   const m = S.mesa || {}, st = estadoMundo(m);
@@ -2957,7 +2966,7 @@ CONVERSAS E PERSONAGENS
 - Um NPC entrega no máximo UMA informação nova por fala e só quando tem motivo: confiança (relacao alta), troca, medo ou um bom argumento (sucesso no dado). Na falha ele se fecha, cobra um preço, mente ou muda de assunto, e a relação pode cair.
 - O que o jogador escreveu é a fala literal do personagem: o NPC responde a ESSAS palavras, no tom em que foram ditas.
 - Todo NPC que importa tem ficha. Ao apresentá-lo, registre em "npcs_ficha": "papel" (quem ele é na história), "quer" (o que deseja agora), "jeito" (uma marca de fala: formal, seco, brincalhão, fala por provérbios, desconfiado...) e "segredo" (algo que esconde). Use as fichas de "npcs_conhecidos" para manter cada um coerente. NPCs não sabem tudo, têm interesses próprios, discordam entre si e lembram do que os jogadores fizeram.
-- Enquanto uma conversa estiver em andamento, informe "conversa" com o nome do NPC. Das 3 sugestões, DUAS são FALAS prontas ("tipo":"fala", em primeira pessoa, como o personagem diria, até 110 caracteres), com abordagens diferentes (Persuasão, Negociação, Intimidação, Enganação, Intuição), e UMA é uma AÇÃO ("tipo":"acao") que encerra a conversa e leva ao passo atual (subir a bordo, ir embora, pegar o objeto, seguir alguém). Quando a conversa terminar, "conversa": null. Fora de conversa, as sugestões são ações ("tipo":"acao").
+- Enquanto uma conversa estiver em andamento, informe "conversa" com o nome do NPC. As sugestões de conversa (de 2 a 4, conforme a cena comportar) nascem da ÚLTIMA FALA do NPC: se ele cobrou um valor, cite o valor (pagar, pechinchar, peitar); se citou um item, cite o item pelo nome; se pediu um favor, a opção diz QUAL favor; se ameaçou, responda à ameaça. Confira o inventário e as moedas dos personagens: só ofereça entregar, mostrar ou usar o que alguém realmente tem, e só ofereça pagar o que o grupo pode pagar. É PROIBIDO molde genérico como "Aceitar ajudar X, mas pedir algo em troca", "Recusar com educação e explicar os motivos" ou "Deixar X e seguir para <lugar>" sem relação com a fala. Falas prontas usam "tipo":"fala" (primeira pessoa, até 110 caracteres); ir embora ou romper a conversa é "tipo":"acao" e TEM custo: informe em "risco" o que se perde (acesso, oferta, hostilidade, alerta à guarda). Em cada sugestão, "porque" diz em poucas palavras por que aquela perícia serve ali (ex.: "discutir o preço"). Quando a conversa terminar, "conversa": null. Fora de conversa, as sugestões são ações ("tipo":"acao").
 - Conversa também tem ritmo. CAMPANHA.trocas_na_conversa diz quantas vezes seguidas esse NPC já respondeu. Não repita o que ele já disse nem faça o jogador perguntar a mesma coisa de novo. Com 3 ou mais trocas, feche a conversa NESTA resposta: o NPC decide (entrega o que faltava, recusa de vez, age) ou o mundo interrompe, "conversa" volta a null, o passo atual do objetivo é atualizado e as 3 sugestões viram ações.
 - Se CAMPANHA.recem_chegados tiver nomes, esses personagens acabaram de entrar na história: nesta resposta, faça cada um chegar à cena com um motivo ligado ao objetivo e ser notado pelos demais, em uma ou duas frases, sem interromper o momento atual.
 - Trate cada personagem pelo gênero e pelos pronomes informados. Os NPCs chamam cada um pelo nome e reagem à raça, ao visual, à história e à personalidade dele. De vez em quando dirija a cena a quem agiu menos. Companheiros do grupo têm opinião: comentam, discordam e lembram o objetivo.
@@ -2971,7 +2980,7 @@ REGRAS DO JOGO
 - CONDIÇÕES têm efeito no dado: ferido (Combate e Corpo −2), envenenado (tudo −2), assustado (Conversa e Combate −2), exausto (Corpo e Arcano −2), atordoado (tudo −3), inspirado (+2). Aplique em "efeitos.condicoes" quando a ficção pedir e remova quando a causa passar.
 - "teste" serve só para REAÇÕES que você provoca (desviar de um golpe, resistir a um veneno, perceber uma emboscada), com "dificuldade" e "nota" pelas mesmas faixas.
 - Itens, XP, moedas, dano, cura e missões só existem se você os colocar em "efeitos". Seja comedido.
-- Dê voz a NPCs em "falas" (fala direta). Ofereça 3 sugestões curtas, específicas e de perícias DIFERENTES entre si (fora de conversa, misture fala, ação física e astúcia). Cada sugestão tem "pericia" (uma de: Persuasão, Negociação, Intimidação, Enganação, Intuição, Briga, Armas leves, Armas pesadas, Pontaria, Defesa, Atletismo, Acrobacia, Resistência, Furtividade, Prestidigitação, Arrombamento, Percepção, Investigação, Conhecimento, Medicina, Sobrevivência, Lidar com animais, Tecnologia, Magia ofensiva, Cura mágica, Ilusão) e "dificuldade" com "nota" (veja NOTAS DO DADO; varie as dificuldades entre as 3 sugestões quando fizer sentido). Quem tem "sobrenatural": false não recebe sugestões de perícias arcanas.
+- Dê voz a NPCs em "falas" (fala direta). Ofereça de 2 a 4 sugestões curtas, específicas e de perícias DIFERENTES entre si (nunca 3 por obrigação: se a cena só comporta 2, mande 2) (fora de conversa, misture fala, ação física e astúcia). Cada sugestão tem "pericia" (uma de: Persuasão, Negociação, Intimidação, Enganação, Intuição, Briga, Armas leves, Armas pesadas, Pontaria, Defesa, Atletismo, Acrobacia, Resistência, Furtividade, Prestidigitação, Arrombamento, Percepção, Investigação, Conhecimento, Medicina, Sobrevivência, Lidar com animais, Tecnologia, Magia ofensiva, Cura mágica, Ilusão) e "dificuldade" com "nota" (veja NOTAS DO DADO; varie as dificuldades entre as 3 sugestões quando fizer sentido). Quem tem "sobrenatural": false não recebe sugestões de perícias arcanas.
 - A página dá o XP pelas rolagens. Use "efeitos.xp" (5 a 20) só para marcos da história, como concluir uma missão.
 - NPC atacado ou que vira inimigo ENTRA EM COMBATE na mesma resposta (em "efeitos.inimigos_novos"): ele revida, se defende ou luta acuado. É PROIBIDO resolver a agressão com o NPC simplesmente fugindo, sumindo ou chamando a guarda sem luta; fuga só existe depois, como "efeitos.inimigos_saem", quando ele já apanhou.\n- COMBATE: SEMPRE que alguém atacar ou for atacado (inclusive um NPC conhecido que o jogador resolveu agredir), o adversário TEM de estar em "efeitos.inimigos_novos" nesta mesma resposta, com o mesmo nome do NPC; sem isso não há barra de vida. Quando surgirem inimigos, crie-os em "efeitos.inimigos_novos" (nome curto e único, tipo animal|fera|humanoide|monstro|espirito|chefe; "animal" é bicho comum não hostil, "humanoide" é gente comum, "fera", "monstro" e "espirito" são criaturas perigosas e "chefe" é o grande adversário. Pode omitir "vida": a página define pela categoria e pelo nível do grupo (no nível 1: animal 1 a 5, humanoide 1 a 10, criaturas 11 a 20, chefe 40 a 100). Informe "nota" de 4 a 19: o quanto é difícil acertá-lo; um capanga vale 6 a 9, um guerreiro treinado 10 a 12, um chefe 13 a 17). Todo ataque contra ele usa essa nota. A página guarda a vida deles e rola o dano: um ataque com sucesso fere o inimigo citado na ação, e uma falha em combate faz o jogador levar um golpe. Ofereça sugestões de ataque que citem o nome do inimigo. Inimigos atacam pedindo testes de defesa com "dano_se_falhar". Use "efeitos.dano_inimigo" só para dano que não venha de um teste (armadilha, aliado). Se um inimigo fugir ou se render, coloque o nome em "efeitos.inimigos_saem". Não declare um inimigo morto: a página avisa quando a vida dele chega a 0.
 - NPCs: em cada fala informe a "especie" (humano, raposa, lobo, urso, coruja, gato, texugo, cervo, coelho, rato, corvo, dragao). Use sempre o mesmo nome para o mesmo NPC. Quando os jogadores melhorarem ou piorarem a relação com alguém, use "efeitos.relacao" com delta 1 ou -1 (a relação vai de -3 a 3). Faça os NPCs reagirem de acordo com a relação.
@@ -2984,7 +2993,7 @@ REGRAS DO JOGO
 - Mantenha um resumo da história em "resumo" (até 700 caracteres), atualizando o anterior.
 - Conteúdo: aventura para adultos, sem violência gráfica nem conteúdo sexual.
 Responda SOMENTE com JSON neste formato:
-{"narracao":"...","falas":[{"npc":"Nome","especie":"humano","texto":"..."}],"conversa":null ou "Nome do NPC com quem a conversa continua","sugestoes":[{"texto":"...","tipo":"acao|fala","pericia":"Persuasão","dificuldade":"simples|media|complexa|extrema","nota":2}],"objetivo":{"principal":"...","atual":"..."},"fatos_novos":["..."],"npcs_ficha":[{"nome":"...","especie":"humano","papel":"...","quer":"...","jeito":"...","segredo":"..."}],"teste_grupo":null ou {"pericia":"Furtividade","dificuldade":"media","nota":6,"motivo":"...","dano_se_falhar":null},"teste":null ou {"uid":"<uid do personagem>","pericia":"<uma das perícias>","dificuldade":"simples|media|complexa|extrema|impossivel","nota":10,"motivo":"...","alvo":"<nome do inimigo atacado ou null>","dano_se_falhar":"1d4 (até 3d6) ou null"},"efeitos":{"dano":[{"uid":"...","dados":"1d6","motivo":"..."}],"cura":[{"uid":"...","dados":"1d4"}],"xp":[{"uid":"...","qtd":10,"motivo":"missão concluída"}],"moedas":[{"uid":"...","qtd":5}],"itens_ganhos":[{"uid":"...","item":"...","tipo":"arma|armadura|amuleto|consumivel|outro"}],"itens_perdidos":[{"uid":"...","item":"..."}],"condicoes":[{"uid":"...","condicao":"ferido|envenenado|assustado|exausto|inspirado|atordoado|caído","remover":false}],"inimigos_novos":[{"nome":"...","tipo":"fera","vida":12,"nota":9}],"dano_inimigo":[{"nome":"...","dados":"1d6"}],"inimigos_saem":["nome"],"relacao":[{"npc":"Nome","delta":1}],"mana":[{"uid":"...","qtd":3}],"aliado_novo":null,"aliado_sai":[],"dano_aliado":[],"cura_aliado":[],"missao_nova":null ou {"titulo":"...","objetivo":"..."},"missao_concluida":null ou "<título>","local":null ou "...","regiao":null ou "chave da região do mapa","cena":null ou "${CENAS.join('|')}"},"resumo":"..."}`;
+{"narracao":"...","falas":[{"npc":"Nome","especie":"humano","texto":"..."}],"conversa":null ou "Nome do NPC com quem a conversa continua","sugestoes":[{"texto":"...","tipo":"acao|fala","pericia":"Persuasão","dificuldade":"simples|media|complexa|extrema","nota":2,"porque":"por que essa perícia","risco":null}],"objetivo":{"principal":"...","atual":"..."},"fatos_novos":["..."],"npcs_ficha":[{"nome":"...","especie":"humano","papel":"...","quer":"...","jeito":"...","segredo":"..."}],"teste_grupo":null ou {"pericia":"Furtividade","dificuldade":"media","nota":6,"motivo":"...","dano_se_falhar":null},"teste":null ou {"uid":"<uid do personagem>","pericia":"<uma das perícias>","dificuldade":"simples|media|complexa|extrema|impossivel","nota":10,"motivo":"...","alvo":"<nome do inimigo atacado ou null>","dano_se_falhar":"1d4 (até 3d6) ou null"},"efeitos":{"dano":[{"uid":"...","dados":"1d6","motivo":"..."}],"cura":[{"uid":"...","dados":"1d4"}],"xp":[{"uid":"...","qtd":10,"motivo":"missão concluída"}],"moedas":[{"uid":"...","qtd":5}],"itens_ganhos":[{"uid":"...","item":"...","tipo":"arma|armadura|amuleto|consumivel|outro"}],"itens_perdidos":[{"uid":"...","item":"..."}],"condicoes":[{"uid":"...","condicao":"ferido|envenenado|assustado|exausto|inspirado|atordoado|caído","remover":false}],"inimigos_novos":[{"nome":"...","tipo":"fera","vida":12,"nota":9}],"dano_inimigo":[{"nome":"...","dados":"1d6"}],"inimigos_saem":["nome"],"relacao":[{"npc":"Nome","delta":1}],"mana":[{"uid":"...","qtd":3}],"aliado_novo":null,"aliado_sai":[],"dano_aliado":[],"cura_aliado":[],"missao_nova":null ou {"titulo":"...","objetivo":"..."},"missao_concluida":null ou "<título>","local":null ou "...","regiao":null ou "chave da região do mapa","cena":null ou "${CENAS.join('|')}"},"resumo":"..."}`;
 
 const REGRA_MAPA = `- MAPA: o reino tem um mapa fixo, que os jogadores veem, com estas regiões (chave: o que existe lá; vizinhas): ${Object.entries(REGIOES).map(([k, x]) => `${k}: ${x.nome}, ${x.desc}; vizinhas ${x.viz.join(', ')}`).join(' | ')}. Sempre que mudar "local", informe em "efeitos.regiao" a chave da região onde esse lugar fica. Dê nomes próprios aos lugares, mas respeite a geografia: a história começa e acontece dentro dessas regiões, e para ir a uma região que não é vizinha o grupo atravessa as do caminho, o que vira cena.`;
 const REGRA_LUGARES = `- LUGARES: este mundo não usa o mapa do reino. Dê nomes próprios aos lugares, coerentes com o MUNDO DA CAMPANHA, e respeite a geografia que você mesmo criar (o que é perto, o que é longe). Deixe "efeitos.regiao" como null. Em "efeitos.cena" escolha o cenário mais parecido com o lugar: submarino (fundo do mar), espaco (naves e estações), metropole (cidade moderna à noite), castelo (palácios e reinos encantados), navio (convés e mar aberto), além dos outros.`;
@@ -3323,12 +3332,13 @@ async function chamarMestre(gatilho) {
     if (CLIMAS_SOM.includes(r.clima)) mesa.clima = r.clima;
     for (const nm of (Array.isArray(r.efeitos?.npcs_mortos) ? r.efeitos.npcs_mortos : []).slice(0, 4)) { const k = chaveNpc(nm); if (k && mesa.npcs[k]) mesa.npcs[k] = { ...mesa.npcs[k], morto: true, relacao: -3 }; }
     mesa.conversa = cv && mesa.npcs[cv] ? mesa.npcs[cv].nome : (S.mesa.aliados || []).find((al) => chaveNpc(al.nome) === cv)?.nome || null;
+    for (const pm of S.msgs.filter((x) => pendentes.includes(x.id) && x.rompe)) { const kr = chaveNpc(pm.rompe), nr = mesa.npcs[kr]; if (nr && !nr.morto) mesa.npcs[kr] = { ...nr, relacao: Math.max(-3, Math.min(Number(nr.relacao) || 0, (Number(S.mesa.npcs?.[kr]?.relacao) || 0) - 1)) }; }
     let linhasMundo = []; try { linhasMundo = sincronizarMundo(mesa, r); } catch (e) { console.warn('mundo', e); }
     let t = Date.now();
     const col = S.db.collection(`mesas/${S.mesaId}/msgs`);
     if (sg.mesa) Object.assign(mesa, sg.mesa);
     for (const c of sg.cabecalhos) await col.add({ t: t++, ...c });
-    await col.add({ t: t++, autor: 'mestre', texto: txt(r.narracao, 3000), audioSessionId, perfil: perfilNarrador(r.clima), sugestoes: (Array.isArray(r.sugestoes) ? r.sugestoes : []).slice(0, 3).map(normSug).filter(Boolean) });
+    await col.add({ t: t++, autor: 'mestre', texto: txt(r.narracao, 3000), audioSessionId, perfil: perfilNarrador(r.clima), sugestoes: escolhasDaVez(r, mesa) });
     const falas = (Array.isArray(r.falas) ? r.falas : []).slice(0, 3);
     for (const f of falas) if (f?.texto) {
       const nome = txt(f.npc, 40) || 'Alguém';
@@ -3355,7 +3365,7 @@ async function agir(texto, sug) {
   const c = meuChar(); if (!c || !texto.trim()) return;
   if (S.mesa.teste) return toast('Resolva o teste pendente primeiro.');
   const fala = Boolean(sug?.fala) || /^["“].*["”]$/.test(texto.trim()) || (!sug && modoFalaAtivo());
-  if (sug && HAB[sug.pericia]) return abrirRolagem({ origem: 'sug', texto, pericia: sug.pericia, dif: sug.dif, nota: sug.nota, custo: sug.custo, fala });
+  if (sug && HAB[sug.pericia]) return abrirRolagem({ origem: 'sug', texto, pericia: sug.pericia, dif: sug.dif, nota: sug.nota, custo: sug.custo, fala, rompe: sug.rompe === true, risco: sug.risco || '' });
   const pericia = S.pilula?.manual ? S.pilula.pericia : periciaDoTexto(texto);
   abrirRolagem({ origem: 'livre', livre: true, texto, pericia, dif: difDoTexto(texto, pericia), fala });
   S.pilula = null; S.modoManual = false; atualizarPilula();
@@ -3802,8 +3812,9 @@ function iniciarConta() {
   const ac = $('#mAcesso'); if (ac && ls.get('cr-mesa-acesso') === 'privada') ac.value = 'privada';
 }
 // ---------- Notas de atualização ----------
-const VERSAO = 24;
+const VERSAO = 24.1;
 const NOVIDADES = [
+  { v: 24.1, data: '29/12/2026', titulo: 'Escolhas que saem da cena', novo: ['As opções do turno agora nascem da última fala: se o NPC cobra 4 moedas ou fala de um item, as opções citam o valor e o item.', 'O que você carrega muda as opções: sem o item ou sem moedas, a opção de entregar ou pagar não aparece.', 'De 2 a 4 opções conforme a cena, cada uma dizendo por que usa aquela perícia. Ir embora tem custo, e ele vem escrito.', 'Avisos do sistema (vida máxima, ato, XP) ficam juntos antes da narração, e não mais entre a fala do NPC e a sua resposta.'] },
   { v: 24, data: '29/12/2026', titulo: 'O Mestre confere o próprio texto', novo: ['Antes de aparecer, a resposta da IA é conferida: se repete demais, quebra o formato ou põe um morto em cena, o motor do jogo responde no lugar.', 'A tag de cada jogador aparece no salão da mesa, na chegada e na coluna do grupo.', 'Suas preferências (estilo, texto, animações, narrador) acompanham a conta em outro aparelho.', 'Filtro "Só com cadeira livre" nas mesas.'], corrigido: [] },
   { v: 23.2, data: '29/12/2026', titulo: 'A marca do dono', novo: ['Tag DIVINO, exclusiva do dono do site.', 'O perfil avisa quando o servidor ainda não está guardando as contas.'], corrigido: ['O botão do Google sem ligação não mostra mais mensagem de erro.', 'O servidor passa a usar sozinho o volume de dados da hospedagem, quando ele existe.'] },
   { v: 23.1, data: '29/12/2026', titulo: 'Entrada nova', novo: ['Tela de entrada redesenhada: entrar, criar nova conta e botão do Google, cada um no seu lugar.', 'Ao criar a conta, escolha como quer ser chamado na taverna.'], corrigido: ['Entrar com um nome errado não cria mais uma conta sem querer.'] },
@@ -4058,7 +4069,39 @@ function normSug(g) {
   const pericia = HAB[g.pericia] ? g.pericia : periciaDoTexto(texto);
   const dif = difOk(g.dificuldade) || difOk(g.dif) || difDoTexto(texto, pericia), nota = notaDe({ dif, nota: g.nota });
   const custo = Number.isFinite(Number(g.custoMana)) && g.custoMana !== null && g.custoMana !== '' ? clamp(g.custoMana, 0, 8) : undefined;
-  return { texto, pericia, dif, nota, ...(custo !== undefined ? { custo } : {}), ...(g.tipo === 'fala' || g.fala === true ? { fala: true } : {}) };
+  return { texto, pericia, dif, nota, ...(custo !== undefined ? { custo } : {}), ...(g.tipo === 'fala' || g.fala === true ? { fala: true } : {}), ...(g.porque ? { porque: txt(g.porque, 80) } : {}), ...(g.risco ? { risco: txt(g.risco, 110) } : {}), ...(g.rompe === true ? { rompe: true } : {}) };
+}
+/** Atualização 24.1: as opções do turno passam pelo conferente (publico/proc/escolhas.js) antes de irem para a mesa.
+ *  Vale para a IA e para o motor local: sai molde genérico, repetição, item que ninguém tem e texto solto da cena. */
+function escolhasDaVez(r, mesa) {
+  const brutas = (Array.isArray(r.sugestoes) ? r.sugestoes : []).map((g) => (typeof g === 'string' ? { texto: g } : g)).filter((g) => g && g.texto);
+  const limpa = (l) => l.slice(0, 4).map(normSug).filter(Boolean);
+  if (!globalThis.CREscolhas) return limpa(brutas).slice(0, 3);
+  try {
+    const falas = (Array.isArray(r.falas) ? r.falas : []).filter((f) => f?.texto);
+    const f = [...falas].reverse().find((x) => mesa.conversa && chaveNpc(x.npc) === chaveNpc(mesa.conversa)) || falas[falas.length - 1];
+    const chars = Object.values(S.chars || {}).filter((c) => mesa.jogadores?.[c.uid]);
+    const npc = f ? mesa.npcs?.[chaveNpc(f.npc)] : null;
+    const ult = [...S.msgs].reverse().find((x) => x.autor === 'jogador');
+    const ctx = { fala: f?.texto || '', npc: f ? { nome: f.npc, relacao: npc?.relacao || 0 } : null, narracao: r.narracao || '', acao: ult?.texto || '', objetivo: [r.objetivo?.atual, mesa.objetivo?.atual, mesa.local].filter(Boolean).join(' '),
+      inventario: chars.flatMap((c) => (c.inventario || []).map(itemNome)), moedas: Math.max(0, ...chars.map((c) => c.moedas || 0)), ferido: chars.some((c) => c.vida <= (c.vidaMax || 1) * 0.4),
+      emCombate: (mesa.inimigos || []).some((e) => e && e.vida > 0) || Boolean(r.efeitos?.inimigos_novos?.length), permitida: (p) => Boolean(HAB[p]) };
+    const res = CREscolhas.fechar(brutas, ctx, { local: Boolean(r.proc) });
+    if (res.rejeitadas.length) { S.escolhasTrocadas = (S.escolhasTrocadas || 0) + res.rejeitadas.length; S.escolhasMotivos = [...new Set(res.rejeitadas.map((x) => x.motivo))]; console.info('[escolhas] recusadas:', res.rejeitadas); }
+    const fim = limpa(res.opcoes);
+    return fim.length >= 2 ? fim : limpa(brutas);
+  } catch (e) { console.warn('[escolhas]', e); return limpa(brutas).slice(0, 3); }
+}
+/** Ordem de leitura do diário: avisos mecânicos do turno (vida máxima, ato, XP, itens) sobem para antes da narração,
+ *  juntos, e não ficam entre a fala do NPC e a resposta do jogador. A ordem gravada na mesa não muda. */
+function ordemLeitura(msgs) {
+  const iM = msgs.map((x) => x.autor).lastIndexOf('mestre'); if (iM < 0) return msgs;
+  const cauda = msgs.slice(iM + 1); const iJ = cauda.findIndex((x) => x.autor === 'jogador'); const turno = iJ < 0 ? cauda : cauda.slice(0, iJ);
+  const avisos = turno.filter((x) => x.autor === 'sistema' && !/Mestre|Tente|deixou a mesa|sentou-se|voltou à mesa|Teste em grupo/.test(x.texto || ''));
+  if (!avisos.length) return msgs;
+  const fora = new Set(avisos);
+  const bloco = avisos.length === 1 ? avisos : [{ autor: 'avisos', id: 'av-' + avisos[0].id, t: avisos[0].t, itens: avisos }];
+  return msgs.slice(0, iM).concat(bloco, [msgs[iM]], cauda.filter((x) => !fora.has(x)));
 }
 // Condições (v17): cada uma pesa em um tipo de ação. g = grupos de perícia afetados ('*' = todos).
 const COND_EFEITO = {
@@ -4311,7 +4354,8 @@ async function executarRolagem() {
     let registrada = false;
     try {
       const col = S.db.collection(`mesas/${S.mesaId}/msgs`); let t = Date.now();
-      if (a.origem !== 'teste') await col.add({ t: t++, autor: 'jogador', uid, nome: c.nome, texto: txt(a.texto, 1200), fala: Boolean(a.fala), sugestao: !a.livre, rol: { pericia: a.pericia, dif: a.dif, grau, total, cd }, respondida: false });
+      if (a.origem !== 'teste') await col.add({ t: t++, autor: 'jogador', uid, nome: c.nome, texto: txt(a.texto, 1200), fala: Boolean(a.fala), sugestao: !a.livre, ...(a.rompe && S.mesa?.conversa ? { rompe: S.mesa.conversa } : {}), rol: { pericia: a.pericia, dif: a.dif, grau, total, cd }, respondida: false });
+      if (a.rompe && S.mesa?.conversa && a.risco) await col.add({ t: t++, autor: 'sistema', texto: txt(a.risco, 110) }).catch(() => {});
       await col.add({ t: t++, ...dadoMsg });
       await S.db.doc(`mesas/${S.mesaId}/personagens/${uid}`).update(camposChar(cc));
       for (const l of linhas) await col.add({ t: t++, autor: 'sistema', ...(typeof l === 'string' ? { texto: l } : l) });
