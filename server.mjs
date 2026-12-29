@@ -14,6 +14,11 @@ const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 carregarEnv(path.join(RAIZ, '.env'));
 const PORTA = Number(process.env.PORTA || process.env.PORT || 8080);
 const DADOS = path.resolve(RAIZ, process.env.DADOS || 'dados');
+// v22: canal de sugestões. O relay (FormSubmit, Formspree ou outro) é configurável; nenhum segredo vai para o navegador.
+const RETORNO_EMAIL = process.env.RETORNO_EMAIL || 'murilo.bispo2007@gmail.com';
+const RETORNO_URL = process.env.RETORNO_URL === 'off' ? '' : (process.env.RETORNO_URL || `https://formsubmit.co/ajax/${RETORNO_EMAIL}`);
+const RETORNO_ORIGEM = process.env.RETORNO_ORIGEM || 'https://cronicas-do-reinoo-production.up.railway.app';
+const retornos = new Map();
 // Sem IA_PROVEDOR, uma chave do Google (AQ. ou AIza) já liga o Gemini: no servidor basta definir IA_CHAVE.
 const IA = (process.env.IA_PROVEDOR || (/^(AQ\.|AIza)/.test(process.env.IA_CHAVE || '') ? 'gemini' : 'local')).toLowerCase();
 const LIMITE_DIA = Number(process.env.LIMITE_DIARIO || 300);
@@ -620,6 +625,18 @@ const srv = http.createServer(async (req, res) => {
         } catch (e) { console.error('[amostra]', e.message); return json(res, 502, { erro: 'Não foi possível gerar a amostra agora.' }); }
       }
       if (p === '/api/musica' && req.method === 'GET') return servirMusica(req, res, url, uid, json);
+      if (p === '/api/retorno' && req.method === 'POST') {   // v22: sugestões e problemas
+        const d = await corpo(req, 6000), texto = String(d?.texto || '').trim().slice(0, 2000), tipo = ['sugestao', 'problema', 'elogio'].includes(d?.tipo) ? d.tipo : 'sugestao';
+        if (texto.length < 5) return json(res, 400, { erro: 'Mensagem curta demais.' });
+        const agora = Date.now(), usos = (retornos.get(uid) || []).filter((t) => agora - t < 3600000);
+        if (usos.length >= 5) return json(res, 429, { erro: 'Muitas mensagens. Tente mais tarde.' });
+        usos.push(agora); retornos.set(uid, usos);
+        const reg = { t: new Date(agora).toISOString(), uid, nome: contas[uid]?.nome || '', tipo, versao: String(d?.versao || '').slice(0, 10), mesa: String(d?.mesa || '').slice(0, 40), texto };
+        let guardado = false; try { fs.mkdirSync(DADOS, { recursive: true }); fs.appendFileSync(path.join(DADOS, 'retornos.jsonl'), JSON.stringify(reg) + '\n'); guardado = true; } catch {}
+        let enviado = false;
+        if (RETORNO_URL) { try { const r = await fetch(RETORNO_URL, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', origin: RETORNO_ORIGEM, referer: RETORNO_ORIGEM + '/' }, body: JSON.stringify({ _subject: `Crônicas do Reino: ${tipo}`, _template: 'table', _captcha: 'false', tipo, jogador: reg.nome, versao: reg.versao, mesa: reg.mesa, mensagem: texto }), signal: AbortSignal.timeout(8000) }); const j = await r.json().catch(() => ({})); enviado = r.ok && String(j.success) !== 'false'; } catch {} }
+        return json(res, 200, { ok: true, enviado, guardado, email: RETORNO_EMAIL });
+      }
       if (p === '/api/trava' && req.method === 'POST') {
         const { caminho, ttlMs = 3000 } = await corpo(req, 2000);
         const t = travas.get(caminho);

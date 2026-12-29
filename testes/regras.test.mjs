@@ -94,3 +94,33 @@ test('Catálogo de raças completo', () => {
   assert.ok(R.RACAS.pequenino.mods.hab['Armas pesadas'] < 0);
   assert.equal(R.aplicarRaca({}, 'anao').vigor, 3);
 });
+
+test('Raridade: cinco níveis, multiplicadores e cores', () => {
+  assert.deepEqual(R.ORDEM_RARIDADE, ['comum', 'incomum', 'raro', 'epico', 'lendario']);
+  assert.equal(R.raridade('Espada longa'), 'comum');
+  assert.equal(R.raridade('Espada longa (rara)'), 'raro');
+  assert.equal(R.raridade('Machado épico do norte'), 'epico');
+  assert.equal(R.raridade({ nome: 'Adaga', raridade: 'lendario' }), 'lendario');
+  assert.equal(R.raridade('Caravela de brinquedo'), 'comum');
+  const danos = R.ORDEM_RARIDADE.map((id) => R.efeitoItem({ nome: 'Espada longa', raridade: id }).dano);
+  assert.deepEqual(danos, [2, 3, 3, 4, 5]);
+  assert.equal(R.efeitoItem('Espada longa').teste, 1, 'comum mantém o bônus de sempre');
+  assert.equal(R.efeitoItem({ nome: 'Cota de malha', raridade: 'lendario' }).reducao, 3);
+  assert.equal(R.efeitoItem('Cota de malha').reducao, 1);
+  const cores = R.ORDEM_RARIDADE.map((id) => R.RARIDADES[id].cor); assert.equal(new Set(cores).size, 5);
+  const c = { nivel: 1, vida: 1, vidaMax: 40, mana: 10, manaMax: 14, inventario: ['Poção de cura', { nome: 'Poção de cura', raridade: 'epico' }] };
+  assert.equal(R.useConsumable(c, 0).ganho, 6); assert.equal(R.useConsumable(c, 1).ganho, 12); assert.equal(R.useConsumable(c, 1).rolouDado, false);
+  const inv = { nivel: 1, vida: 10, vidaMax: 20, mana: 10, manaMax: 14, atrib: {}, inventario: ['Varinha de aprendiz', { nome: 'Varinha de aprendiz', raridade: 'lendario' }] };
+  assert.ok(R.useInvocationItem(inv, 1, 15).potencia > R.useInvocationItem(inv, 0, 15).potencia);
+  assert.equal(R.sortearRaridade(1, 1), 'comum'); assert.equal(R.sortearRaridade(100, 1), 'epico'); assert.equal(R.sortearRaridade(100, 40), 'lendario'); assert.equal(R.sortearRaridade(75, 1), 'incomum');
+  assert.equal(R.sortearRaridade(50, 20), R.sortearRaridade(50, 20));
+});
+
+test('Arte dedicada por item', () => {
+  const tipos = new Set();
+  for (const cl of Object.keys(R.KIT_CLASSE)) for (const m of ['medieval', 'contemporaneo', 'fantastico', 'futurista']) { const k = R.kitDaClasse(cl, m); for (const it of [...k.grupos.flatMap((g) => g.opcoes), ...k.fixos]) { const t = R.tipoArte(it); assert.notEqual(t, 'generico', it + ' sem arte'); tipos.add(t); const svg = R.arteItem(it); assert.match(svg, /^<svg class="arte-item rar-comum"/); assert.ok(!/NaN|undefined|\.500/.test(svg), it); } }
+  assert.ok(tipos.size >= 18, 'tipos de arte: ' + tipos.size);
+  assert.match(R.arteItem({ nome: 'Espada longa', raridade: 'lendario' }), /rar-lendario/);
+  assert.match(R.arteItem({ nome: 'Espada longa', raridade: 'lendario' }), /#f0a20b/);
+  assert.equal(R.tipoArte('Pedra esquisita'), 'generico');
+});

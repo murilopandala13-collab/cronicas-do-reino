@@ -98,7 +98,7 @@ const custoInvocacao = (item) => (item && typeof item === 'object' && Number.isF
 /** Junta itens iguais: [{ nome, qtd, indices, cat }]. */
 function agrupar(inventario) {
   const mapa = new Map();
-  (inventario || []).forEach((it, i) => { const n = nomeItem(it); if (!n) return; const g = mapa.get(n) || { nome: n, qtd: 0, indices: [], cat: categoria(it) }; g.qtd += 1; g.indices.push(i); mapa.set(n, g); });
+  (inventario || []).forEach((it, i) => { const n = nomeItem(it); if (!n) return; const rr = raridade(it), ch = n + '|' + rr, g = mapa.get(ch) || { nome: n, qtd: 0, indices: [], cat: categoria(it), raridade: rr }; g.qtd += 1; g.indices.push(i); mapa.set(ch, g); });
   return [...mapa.values()];
 }
 /** Equipar ou tirar: nunca rola dado e nunca gasta PM. */
@@ -116,7 +116,7 @@ function useConsumable(c, indice, opts = {}) {
   const inv = c.inventario || [], it = inv[indice]; if (!it) return { ok: false, erro: 'Item não encontrado.', rolouDado: false };
   if (categoria(it) !== 'consumivel') return { ok: false, erro: 'Esse item não é um consumível.', rolouDado: false };
   const nome = nomeItem(it), nv = limitarNivel(c.nivel || 1), instavel = RX.instavel.test(nome) || Boolean(it && it.instavel);
-  let valor = 6 + Math.floor(nv / 5), rolouDado = false;
+  let valor = Math.round((6 + Math.floor(nv / 5)) * RARIDADES[raridade(it)].mult), rolouDado = false;
   if (instavel) { const d = clamp(int(opts.d6, 3), 1, 6); valor = d === 1 ? 0 : 2 + d * 2; rolouDado = true; }
   const deMana = RX.mana.test(nome) && !/po[cç][aã]o de cura|cura/i.test(nome);
   const vidaMax = int(c.vidaMax, 1), manaMax = int(c.manaMax, 0), vida0 = int(c.vida), mana0 = int(c.mana ?? manaMax);
@@ -132,7 +132,7 @@ function useInvocationItem(c, indice, d20, opts = {}) {
   if (mana0 < custo) return { ok: false, erro: `Faltam PM: ${nome} custa ${custo} e você tem ${mana0}.`, custo };
   const mod = bonusAtrib(atribDe(c).inteligencia) + (c.sobrenatural ? 1 : 0), total = dado + mod, cd = int(opts.cd, CD_INVOCACAO);
   const grau = dado === 1 ? 'falha crítica' : dado === 20 ? 'sucesso crítico' : total >= cd ? 'sucesso' : 'falha';
-  const base = 5 + Math.floor(limitarNivel(c.nivel || 1) / 4) + Math.max(0, mod);
+  const base = Math.round((5 + Math.floor(limitarNivel(c.nivel || 1) / 4) + Math.max(0, mod)) * RARIDADES[raridade(it)].mult);
   const unico = RX.usoUnico.test(nome);
   const r = { ok: true, nome, grau, d20: dado, mod, total, cd, rolouDado: true, custo, pmGasto: custo, potencia: 0, danoProprio: 0, itemPerdido: false };
   if (grau === 'falha crítica') { r.danoProprio = 2; r.itemPerdido = true; }
@@ -211,7 +211,77 @@ function montarKit(arq, mundo, escolha) {
   return { itens, escolha: usado, equip };
 }
 
+// ---------- Raridade e arte dos itens (atualização 22) ----------
+const RARIDADES = {
+  comum: { id: 'comum', nome: 'Comum', mult: 1, bonus: 0, cor: '#9aa0a6' },
+  incomum: { id: 'incomum', nome: 'Incomum', mult: 1.25, bonus: 1, cor: '#3fae5a' },
+  raro: { id: 'raro', nome: 'Raro', mult: 1.5, bonus: 2, cor: '#3b82f6' },
+  epico: { id: 'epico', nome: 'Épico', mult: 2, bonus: 3, cor: '#9b5de5' },
+  lendario: { id: 'lendario', nome: 'Lendário', mult: 2.5, bonus: 4, cor: '#f0a20b' },
+};
+const ORDEM_RARIDADE = ['comum', 'incomum', 'raro', 'epico', 'lendario'];
+const RX_RARIDADE = [[/lend[aá]ri[oa]/i, 'lendario'], [/[eé]pic[oa]/i, 'epico'], [/(^|[^a-zà-ú])rar[oa]([^a-zà-ú]|$)/i, 'raro'], [/incomum/i, 'incomum']];
+/** Raridade do item: campo "raridade" ou a palavra no nome ("Espada longa (rara)"). */
+function raridade(item) {
+  if (item && typeof item === 'object' && RARIDADES[item.raridade]) return item.raridade;
+  const n = nomeItem(item);
+  for (const [re, id] of RX_RARIDADE) if (re.test(n)) return id;
+  return 'comum';
+}
+/** O que o item faz, já com a raridade aplicada. Comum mantém os valores de sempre. */
+function efeitoItem(item) {
+  const cat = categoria(item), r = RARIDADES[raridade(item)];
+  const e = { cat, raridade: r.id, nomeRaridade: r.nome, cor: r.cor, mult: r.mult, dano: 0, teste: 0, reducao: 0, potencia: r.mult };
+  if (cat === 'arma') { e.dano = Math.round(2 * r.mult); e.teste = 1 + Math.floor(r.bonus / 2); }
+  else if (cat === 'armadura') { e.reducao = Math.round(1 * r.mult); e.teste = 1 + Math.floor(r.bonus / 2); }
+  else if (cat === 'amuleto') { e.teste = 1 + Math.floor(r.bonus / 2); }
+  e.descricao = cat === 'arma' ? `+${e.teste} em ataques e +${e.dano} de dano` : cat === 'armadura' ? `reduz em ${e.reducao} todo dano recebido e +${e.teste} em Defesa` : cat === 'amuleto' ? `+${e.teste} em testes sociais, arcanos e de saber` : cat === 'consumivel' ? `efeito ×${r.mult}` : cat === 'invocacao' ? `potência ×${r.mult}` : '';
+  return e;
+}
+/** Raridade de um achado: d100 (1 a 100) e o nível. Mesmo dado e nível dão sempre a mesma raridade. */
+function sortearRaridade(d100, nivel) {
+  const d = clamp(int(d100, 1), 1, 100), nv = limitarNivel(nivel);
+  const lend = nv >= 30 ? 2 : nv >= 15 ? 1 : 0, epi = lend + (nv >= 20 ? 5 : nv >= 8 ? 3 : 1), raro = epi + (nv >= 10 ? 12 : 7), inc = raro + 22;
+  return d > 100 - lend ? 'lendario' : d > 100 - epi ? 'epico' : d > 100 - raro ? 'raro' : d > 100 - inc ? 'incomum' : 'comum';
+}
+const comRaridade = (item, id) => ({ ...(typeof item === 'object' && item ? item : { nome: nomeItem(item) }), raridade: RARIDADES[id] ? id : 'comum' });
+// Desenho de cada tipo de item (32×32, traço). A moldura leva a cor da raridade.
+const ARTE = {
+  espada: '<path d="M22 4l6 0 0 6L13 25l-6-6z"/><path d="M6 20l6 6M4 28l5-5"/>',
+  machado: '<path d="M9 27L23 7"/><path d="M17 6c5-2 9 1 10 6-4 0-7-1-9-3z"/><path d="M17 6c-1 3 0 6 2 8"/>',
+  maca: '<path d="M7 27l12-14"/><circle cx="21.5" cy="10.5" r="5.5"/><path d="M21.5 3v2.5M28 10.5h-2.5M27 6l-2 1.7M16 6l2 1.7"/>',
+  adaga: '<path d="M24 5l3 0 0 3L14 21l-3-3z"/><path d="M9 17l6 6M6 26l5-5"/>',
+  arco: '<path d="M8 4c12 2 18 12 16 24"/><path d="M8 4l16 24"/><path d="M5 27l14-14M19 13l-1 5M19 13l-5 1"/>',
+  besta: '<path d="M5 12c7-6 15-6 22 0"/><path d="M16 8v20M5 12l11 4 11-4"/><path d="M13 26h6"/>',
+  lanca: '<path d="M5 27L22 10"/><path d="M27 5l-2 8-6-6z"/>',
+  cajado: '<path d="M10 28L20 9"/><circle cx="22" cy="7" r="3.5"/><path d="M14 20l3 1"/>',
+  punho: '<path d="M8 14c0-3 4-3 4 0V9c0-3 4-3 4 0v-1c0-3 4-3 4 0v2c0-3 4-3 4 0v9c0 6-4 9-9 9s-7-4-7-9z"/>',
+  pistola: '<path d="M4 10h20v6H13l-2 4H7l1-4H4z"/><path d="M24 12h4M13 16c0 3 3 3 4 0"/>',
+  escudo: '<path d="M16 4l11 4v8c0 7-5 10.500-11 12.500C10 26.500 5 23 5 16V8z"/><path d="M16 9v15M9.500 13h13"/>',
+  armadura: '<path d="M11 5l5 3 5-3 6 4-3 6v12H8V15L5 9z"/><path d="M12 15h8M12 20h8"/>',
+  manto: '<path d="M12 5c2 2 6 2 8 0l6 22H6z"/><path d="M16 7v20"/>',
+  amuleto: '<path d="M9 4l7 9 7-9"/><circle cx="16" cy="20" r="7"/><circle cx="16" cy="20" r="2.500"/>',
+  pocao: '<path d="M12 4h8M13 4v7l-6 11a4 4 0 0 0 3.500 6h11a4 4 0 0 0 3.500-6l-6-11V4"/><path d="M9.500 19h13"/>',
+  frasco: '<path d="M13 4h6v6l5 6v9a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3v-9l5-6z"/><path d="M8 19h16M14 23l1 2M19 22l-1 3"/>',
+  pergaminho: '<path d="M8 6h15a3 3 0 0 1 3 3v2h-5"/><path d="M8 6a3 3 0 0 0-3 3v14a3 3 0 0 0 3 3h13V9"/><path d="M10 13h7M10 17h7M10 21h5"/>',
+  varinha: '<path d="M6 26L20 12"/><path d="M24 4l1.200 3.800L29 9l-3.800 1.200L24 14l-1.200-3.800L19 9l3.800-1.200z"/>',
+  livro: '<path d="M5 7h9a2 2 0 0 1 2 2v17a2 2 0 0 0-2-2H5zM27 7h-9a2 2 0 0 0-2 2v17a2 2 0 0 1 2-2h9z"/>',
+  corda: '<path d="M10 6c8-2 14 4 12 10s-12 4-10-2 8-2 6 4-6 8-10 10"/>',
+  ferramenta: '<path d="M20 5a6 6 0 0 0-5 9L5 24l3 3 10-10a6 6 0 0 0 9-5l-4 2-3-3z"/>',
+  instrumento: '<path d="M21 5l6 6-3 3-2-2-6 6a6 6 0 1 1-4-4l6-6-2-2z"/><circle cx="11.500" cy="20.500" r="1.500"/>',
+  tocha: '<path d="M13 15h6l-2 13h-2z"/><path d="M16 3c4 4 5 7 3 10h-6c-2-3-1-5 1-7 0 2 1 3 2 3 0-2 0-4 0-6z"/>',
+  generico: '<path d="M5 11l11-6 11 6v10l-11 6-11-6z"/><path d="M5 11l11 6 11-6M16 17v10"/>',
+};
+const RX_ARTE = [[/espada|sabre|katana|florete|taco/i, 'espada'], [/machado|alabarda|foice/i, 'machado'], [/ma[cç]a\b|martelo|clava|cassetete/i, 'maca'], [/adaga|punhal|faca/i, 'adaga'], [/\barco\b|rifle|zarabatana/i, 'arco'], [/besta/i, 'besta'], [/pistola/i, 'pistola'], [/lan[cç]a|tridente/i, 'lanca'], [/cajado|bast[aã]o/i, 'cajado'], [/soqueira|manopla/i, 'punho'], [/escudo/i, 'escudo'], [/manto|capa\b|quimono/i, 'manto'], [/gib[aã]o|armadura|cota|colete|capacete|elmo|coura[cç]a|jaqueta|traje/i, 'armadura'], [/amuleto|anel|colar|talism|pingente|medalh|rel[ií]quia/i, 'amuleto'], [/mana|ess[eê]ncia|energ[eé]tico|c[eé]lula|elixir/i, 'frasco'], [/po[cç][aã]o|t[oô]nico|ervas?|bandage|curativo|ung[uü]ento|rem[eé]dio|socorros|injetor/i, 'pocao'], [/pergaminho|selo|carta|credencial|cart[aã]o|mapa/i, 'pergaminho'], [/varinha|foco|orbe|totem|runa|apito|sineta|sinalizador|drone|holograma/i, 'varinha'], [/livro|grim[oó]rio|tomo|caderno|tablet/i, 'livro'], [/corda|cabo/i, 'corda'], [/ferramenta|gazua|decodificador|armadilha|mina/i, 'ferramenta'], [/ala[uú]de|viol[aã]o|flauta|sintetizador|tambor/i, 'instrumento'], [/tocha|lanterna/i, 'tocha']];
+const tipoArte = (item) => { const n = nomeItem(item); return (RX_ARTE.find(([re]) => re.test(n)) || [])[1] || 'generico'; };
+/** SVG do item, com a moldura na cor da raridade. */
+function arteItem(item, tam = 32) {
+  const r = RARIDADES[raridade(item)], t = tipoArte(item), brilho = r.id === 'lendario' || r.id === 'epico';
+  return `<svg class="arte-item rar-${r.id}" data-arte="${t}" viewBox="0 0 32 32" width="${tam}" height="${tam}" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="7" fill="${r.cor}" fill-opacity="${brilho ? 0.26 : 0.14}" stroke="${r.cor}" stroke-width="${r.id === 'comum' ? 1.2 : 2}"/><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" transform="translate(3.2 3.2) scale(.8)">${ARTE[t].replace(/(\d)\.500/g, '$1.5').replace(/\.(\d)00/g, '.$1')}</g></svg>`;
+}
+
 G.CRRegras = {
+  RARIDADES, ORDEM_RARIDADE, raridade, efeitoItem, sortearRaridade, comRaridade, arteItem, tipoArte,
   NIVEL_MAX, ATRIB_MAX, ATRIB_BASE, NIVEIS_POR_PONTO, CD_INVOCACAO, ATRIBUTOS, RACAS, KIT_CLASSE, ARMADURA_PESADA,
   limitarAtrib, bonusAtrib, atribDe, limitarNivel, pontosAtribAte, pontosAtribGanhos, subirNivel, aplicarPontoAtrib, fichaValida, aplicarRaca,
   categoria, custoInvocacao, agrupar, equipItem, useConsumable, useInvocationItem, kitDaClasse, montarKit, nomeItem,
