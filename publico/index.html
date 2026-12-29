@@ -103,7 +103,7 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
     <div class="txt">
       <h1>Crônicas do Reino</h1>
       <p>Puxe uma cadeira. De 1 a 8 aventureiros, um Mestre que narra tudo, um dado de vinte faces e uma história que continua de onde vocês pararam.</p>
-      <button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 24.1</button>
+      <button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 25</button>
       <button type="button" id="btnRetorno" class="nov-pill ret-pill">Sugestões e problemas</button>
     </div>
   </div>
@@ -112,8 +112,8 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
     <div class="caixa" id="lbPerfil"><p class="vazio">Abrindo o seu perfil…</p></div>
     <div class="caixa" id="lbMesas">
       <h2>Mesas da taverna</h2>
-      <form class="entrar-cod" id="formCodigo2" style="margin-bottom:.7rem"><input id="inCodigo2" maxlength="6" placeholder="Tem um código de sala privada?" aria-label="Código da sala" autocomplete="off"><button class="btn sec" type="submit">Entrar</button></form>
-      <div class="filtro-mesas"><input id="buscaMesa" type="search" maxlength="60" placeholder="Buscar por nome, tema ou ato" aria-label="Buscar mesa"><select id="filtroMundo" aria-label="Tema da mesa"><option value="">Todos os temas</option></select><select id="filtroStatus" aria-label="Momento da campanha"><option value="">Qualquer momento</option><option value="nova">Ainda não começou</option><option value="andando">Em andamento</option><option value="vaga">Só com cadeira livre</option></select></div>
+      <form class="entrar-cod" id="formCodigo2" style="margin-bottom:.7rem"><input id="inCodigo2" maxlength="6" placeholder="Código de sala privada" aria-label="Código da sala" autocomplete="off"><button class="btn sec" type="submit">Entrar</button></form>
+      <div class="filtro-mesas"><input id="buscaMesa" type="search" maxlength="60" placeholder="Buscar por nome, tema ou ato" aria-label="Buscar mesa"><select id="filtroMundo" aria-label="Tema da mesa"><option value="">Todos os temas</option></select><select id="filtroStatus" aria-label="Momento da campanha"><option value="">Qualquer fase</option><option value="nova">Ainda não começou</option><option value="andando">Em andamento</option><option value="vaga">Só com cadeira livre</option></select></div>
       <div class="mesas" id="listaMesas"><p class="vazio">Acendendo as velas…</p></div>
     </div>
     <div class="caixa" id="lbNovo">
@@ -444,7 +444,9 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
     </form>
     <div id="assistindo" hidden><span>Você está assistindo esta mesa.</span><button type="button" class="btn sm" id="querJogar">Quero jogar</button></div>
   </div>
+  <button type="button" class="rec-lado" id="recEsq" aria-label="Recolher o grupo">‹</button><button type="button" class="rec-lado" id="recDir" aria-label="Recolher o painel">›</button>
   <aside class="lado fechado" id="lado">
+    <button type="button" class="pega" id="pegaLado" aria-label="Fechar painel"></button>
     <div class="abas" role="tablist">
       <button role="tab" data-t="livro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5h6a2 2 0 0 1 2 2V20a2 2 0 0 0-2-2H4zM20 4.5h-6a2 2 0 0 0-2 2V20a2 2 0 0 1 2-2h6z"/></svg>Livro</button>
       <button role="tab" data-t="ficha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>Ficha</button>
@@ -931,7 +933,7 @@ html[data-estilo=noite] :is(.m-mestre .q,.saga .m-mestre .q,.pagina,#anterior p)
 html[data-estilo=noite] .m-npc{background:#191527;border-color:var(--line);border-radius:16px}
 html[data-estilo=noite] .m-npc .q{font-family:'Lora',Georgia,serif;font-style:italic;color:#d9d2ec}
 html[data-estilo=noite] .m-jog{background:#1b1730;border-color:#3b3166;border-radius:16px}
-html[data-estilo=noite] .m-jog.eu{background:#211a3d;border-color:#5b47a8}
+html[data-estilo=noite] .m-jog.eu{background:#211a3d;border-color:#4f7fd9}
 html[data-estilo=noite] .m-dado{background:var(--panel2);border-color:var(--line)}
 html[data-estilo=noite] .m-dado .n{background:#0b0912;color:#fff;border:1px solid #5b4f86;transform:none;font-family:'Cinzel',serif}
 html[data-estilo=noite] .m-sis{color:var(--soft)}
@@ -946,7 +948,7 @@ html[data-estilo=noite] .abas{background:var(--panel);border-color:var(--line)}
 html[data-estilo=noite] .abas button{font-family:'Inter',sans-serif;font-weight:700}
 html[data-estilo=noite] .abas button[aria-selected=true]{background:var(--panel2);border-color:var(--line);color:var(--ember2)}
 html[data-estilo=noite] .chip,html[data-estilo=noite] .tag{background:var(--panel2);border-color:var(--line);color:var(--ink)}
-html[data-estilo=noite] .tag.ori{background:#2a1f4d;color:#cfc2ff}
+html[data-estilo=noite] .tag.ori{background:#1c2a41;color:#dbe6fb}
 html[data-estilo=noite] .medidor .trilho{background:#0b0912;border-color:var(--line)}
 html[data-estilo=noite] .medidor .trilho i{box-shadow:none}
 html[data-estilo=noite] .medidor .ico{border-color:var(--line)}
@@ -968,11 +970,11 @@ html[data-estilo=noite] .aviso{background:#14111dF2;border-color:var(--line)}
 html[data-estilo=noite] .entrada{background:#14111dF2}
 html[data-estilo=noite] .mp-fundo{fill:#17132a}.mp-onda{stroke:#241e3d}.mp-no{fill:#1d1930}.mp-txt{fill:#efeaf8;stroke:#17132a}.mp-txt2{fill:#efeaf8}
 html[data-estilo=noite] .pilula{background:#151222}
-html[data-estilo=noite] .subabas button[aria-selected=true]{background:#2a1f4d;color:#e6ddff;border-color:#5b47a8}
+html[data-estilo=noite] .subabas button[aria-selected=true]{background:#1c2a41;color:#dbe6fb;border-color:#4f7fd9}
 html[data-estilo=noite] .lista li,html[data-estilo=noite] .arco li{background:var(--panel2);border-color:var(--line)}
-html[data-estilo=noite] .arq[aria-pressed=true],html[data-estilo=noite] .opcoes button[aria-pressed=true],html[data-estilo=noite] .passos button[aria-current=step]{background:#2a1f4d;color:#fff;border-color:#8b5cf6}
+html[data-estilo=noite] .arq[aria-pressed=true],html[data-estilo=noite] .opcoes button[aria-pressed=true],html[data-estilo=noite] .passos button[aria-current=step]{background:#1c2a41;color:#fff;border-color:#4f7fd9}
 html[data-estilo=noite] .arq[aria-pressed=true] small{color:#d9ceff}
-html[data-estilo=noite] .seg-dif button[aria-pressed=true],html[data-estilo=noite] #modal .seg button[aria-pressed=true]{background:#2a1f4d;border-color:#8b5cf6}
+html[data-estilo=noite] .seg-dif button[aria-pressed=true],html[data-estilo=noite] #modal .seg button[aria-pressed=true]{background:#1c2a41;border-color:#4f7fd9}
 html[data-estilo=noite] .inimigo{background:var(--panel)}
 html[data-estilo=noite] .combate{background:#7f1d1d;border-color:#b91c1c}
 html[data-estilo=noite] .folha-topo .alca{background:#3a3356}
@@ -1471,7 +1473,7 @@ html[data-estilo=noite] #lobby .hero{border-radius:0 0 34px 34px}
 html[data-estilo=noite] .mesa{border-radius:24px;transition:transform .2s,border-color .2s}
 html[data-estilo=noite] .mesa:hover{transform:translateY(-3px)}
 html[data-estilo=noite] #acao textarea{background:#0f0c1a;border:1px solid var(--line)}
-html[data-estilo=noite] #acao textarea:focus{border-color:var(--ember);outline:0;box-shadow:0 0 0 3px rgba(139,92,246,.25)!important}
+html[data-estilo=noite] #acao textarea:focus{border-color:var(--ember);outline:0;box-shadow:0 0 0 3px rgba(79,127,217,.25)!important}
 html[data-estilo=noite] .vez{border-radius:24px}
 @media(max-width:900px){html[data-estilo=noite] #objetivo{margin:6px 8px 0;padding:.38rem .8rem}html[data-estilo=noite] .m-jog{max-width:92%}}
 @media(prefers-reduced-motion:reduce){.amb,.festa,#tituloLocal{display:none!important}}
@@ -1482,6 +1484,7 @@ html[data-estilo=noite] .vez{border-radius:24px}
 .vols input[type=range]{width:100%;accent-color:var(--ember);min-height:32px;padding:0}
 </style>
 <link rel="stylesheet" href="/tema-reino.css">
+<link rel="stylesheet" href="/conforto.css">
 <style>
 .cor-btn{width:64px!important;height:44px!important;border-radius:14px!important;position:relative}
 .cor-btn::after{content:"";position:absolute;right:-6px;bottom:-6px;width:20px;height:20px;border-radius:50%;border:2px solid var(--panel,#1a1626);background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)}
@@ -2633,7 +2636,7 @@ function renderLog() {
   const bruto = (m) => {
     if (m.autor === 'avisos') return `<div class="m-avisos">${m.itens.map(bruto).join('')}</div>`;
     const ouvir = tts && (m.autor === 'mestre' || m.autor === 'npc') ? `<button class="ouvir" data-ouvir="${esc(m.id)}">Ouvir</button>` : '';
-    if (m.autor === 'mestre') { const e = idadeMsg(m); return `<div class="m-mestre"${e === null ? '' : ` data-rev="${esc(m.id)}"`}><div class="m-cab"><span>Mestre</span>${ouvir}</div><div class="q">${narracaoHTML(m.texto, e)}</div></div>`; }
+    if (m.autor === 'mestre') { const e = idadeMsg(m); return `<div class="m-mestre${capitularOk(m.texto) ? '' : ' sem-cap'}"${e === null ? '' : ` data-rev="${esc(m.id)}"`}><div class="m-cab"><span>Mestre</span>${ouvir}</div><div class="q">${narracaoHTML(m.texto, e)}</div></div>`; }
     if (m.autor === 'npc') { const n = npcDe(m.nome); return `<div class="m-npc"><span class="ret">${npcSVG({ ...n, nome: m.nome, especie: n.especie || m.especie }, 44)}</span><div><div class="m-cab"><b>${esc(m.nome)}</b>${n.relacao ? ' ' + relacaoChip(n.relacao) : ''}${ouvir}</div>${n.papel ? `<small class="np">${esc(n.papel)}</small>` : ''}<div class="q">“${esc(m.texto)}”</div></div></div>`; }
     if (m.autor === 'jogador' && m.passou) return `<div class="m-sis">${esc(m.nome)} passa a vez.</div>`;
     if (m.autor === 'jogador') return `<div class="m-jog ${m.uid === S.me ? 'eu' : ''}"><div class="m-cab">${esc(m.nome)}${m.rol ? ` <span class="rolchip ${/Sucesso/.test(m.rol.grau) ? 'pos' : 'neg'}">${esc(m.rol.pericia)} · ${esc(m.rol.total)} vs ${esc(m.rol.cd)} · ${esc(m.rol.grau)}</span>` : ''}</div><div class="q">${m.fala && !/^["“]/.test(m.texto) ? '“' + esc(m.texto) + '”' : esc(m.texto)}</div></div>`;
@@ -3688,8 +3691,8 @@ function renderPerfil() {
 <div class="pf-acoes"><button type="button" class="btn sec sm" data-pf="config">Configurações</button><button type="button" class="btn sec sm" data-pf="email">E-mail da conta</button><button type="button" class="btn sec sm" data-pf="sair">Trocar de conta</button></div></div>
 ${S.conta?.guardado === false ? `<p class="pf-aviso"><b>Este servidor ainda não guarda as contas.</b> Conta, personagens e tags somem a cada atualização do site, até o volume de dados ser ligado na hospedagem.${S.conta?.dono ? ' Você é o dono: na Railway, clique com o botão direito na área do projeto, escolha Volume, ligue ao serviço e use o caminho /dados.' : ''}</p>` : ''}
 <div class="lobby-sec"><span>Tags<small>toque na que deve aparecer ao lado do seu nome</small></span></div>
-<div class="pf-tags">${tags.map((t) => `<button type="button" class="tag-j${clsTag(t)}" data-tag="${esc(t.id)}" aria-pressed="${t.id === ativa.id}">${esc(t.nome)}</button>`).join('')}${falta.map((t) => `<span class="tag-j trancada" title="${esc(t.como)}">🔒 ${esc(t.nome)}</span>`).join('')}</div>
-${falta.length ? `<ul class="pf-como">${falta.map((t) => `<li><b>${esc(t.nome)}:</b> ${esc(t.como)}</li>`).join('')}<li><b>Herói da Campanha:</b> conclua uma campanha; a tag leva o nome da mesa.</li></ul>` : ''}
+<div class="pf-tags">${tags.map((t) => `<button type="button" class="tag-j${clsTag(t)}" data-tag="${esc(t.id)}" aria-pressed="${t.id === ativa.id}">${esc(t.nome)}</button>`).join('')}${falta.map((t) => `<button type="button" class="tag-j trancada" data-dica="${esc(t.nome + ': ' + t.como)}" aria-expanded="false" title="${esc(t.como)}">🔒 ${esc(t.nome)}</button>`).join('')}<button type="button" class="tag-j trancada" data-dica="Herói da Campanha: conclua uma campanha; a tag leva o nome da mesa." aria-expanded="false">🔒 Herói da Campanha</button></div>
+<p class="pf-dica" id="pfDica" hidden></p>
 <div class="lobby-sec"><span>Seus personagens<small>${S.meusChars.length}/${MAX_SALVOS} · prontos para qualquer mesa</small></span><button type="button" data-pf="novoChar">+ Criar personagem</button></div>
 <div class="pf-chars">${S.meusChars.map((f) => cartaoChar(f, 'hub')).join('') || '<p class="vazio">Nenhum personagem guardado. Crie um agora e entre nas mesas com ele pronto.</p>'}</div>
 <div class="lobby-sec"><span>Mesas que você abriu<small>${minhas.length}</small></span><button type="button" data-lobby="abrir" class="pf-so-cel">Abrir mesa</button></div>
@@ -3812,8 +3815,9 @@ function iniciarConta() {
   const ac = $('#mAcesso'); if (ac && ls.get('cr-mesa-acesso') === 'privada') ac.value = 'privada';
 }
 // ---------- Notas de atualização ----------
-const VERSAO = 24.1;
+const VERSAO = 25;
 const NOVIDADES = [
+  { v: 25, data: '29/12/2026', titulo: 'Conforto de leitura', novo: ['Visual mais calmo: fundo escuro azulado, cartões com borda fina e o dourado só onde importa.', 'Entrada mais baixa: o seu perfil e as mesas aparecem logo, e abrir mesa ganhou a própria aba.', 'Filtros de mesa sem texto cortado, e as tags trancadas explicam como destravar quando você toca nelas.', 'Na mesa, a história tem largura de leitura, as opções ficam em linhas compactas e os painéis laterais podem ser recolhidos.', 'No telefone, a folha de Ficha, Bolsa e Equipe fecha arrastando para baixo.', 'As contas agora ficam guardadas entre as atualizações.'] },
   { v: 24.1, data: '29/12/2026', titulo: 'Escolhas que saem da cena', novo: ['As opções do turno agora nascem da última fala: se o NPC cobra 4 moedas ou fala de um item, as opções citam o valor e o item.', 'O que você carrega muda as opções: sem o item ou sem moedas, a opção de entregar ou pagar não aparece.', 'De 2 a 4 opções conforme a cena, cada uma dizendo por que usa aquela perícia. Ir embora tem custo, e ele vem escrito.', 'Avisos do sistema (vida máxima, ato, XP) ficam juntos antes da narração, e não mais entre a fala do NPC e a sua resposta.'] },
   { v: 24, data: '29/12/2026', titulo: 'O Mestre confere o próprio texto', novo: ['Antes de aparecer, a resposta da IA é conferida: se repete demais, quebra o formato ou põe um morto em cena, o motor do jogo responde no lugar.', 'A tag de cada jogador aparece no salão da mesa, na chegada e na coluna do grupo.', 'Suas preferências (estilo, texto, animações, narrador) acompanham a conta em outro aparelho.', 'Filtro "Só com cadeira livre" nas mesas.'], corrigido: [] },
   { v: 23.2, data: '29/12/2026', titulo: 'A marca do dono', novo: ['Tag DIVINO, exclusiva do dono do site.', 'O perfil avisa quando o servidor ainda não está guardando as contas.'], corrigido: ['O botão do Google sem ligação não mostra mais mensagem de erro.', 'O servidor passa a usar sozinho o volume de dados da hospedagem, quando ele existe.'] },
@@ -4092,6 +4096,33 @@ function escolhasDaVez(r, mesa) {
     return fim.length >= 2 ? fim : limpa(brutas);
   } catch (e) { console.warn('[escolhas]', e); return limpa(brutas).slice(0, 3); }
 }
+// ===== Atualização 25: conforto de leitura (capitular, painéis recolhíveis, folha de baixo, dica das tags) =====
+function capitularOk(t) { return /^[“"«(]?[A-ZÀ-Ý][a-zà-ÿ]*[\s,;:]/.test(String(t || '').trim()); }
+function aplicarPaineis(muda) {
+  let p = {}; try { p = JSON.parse(localStorage.getItem('cr_paineis') || '{}') || {}; } catch {}
+  if (muda) { p[muda] = !p[muda]; try { localStorage.setItem('cr_paineis', JSON.stringify(p)); } catch {} }
+  const j = document.querySelector('#jogo'); if (!j) return;
+  j.classList.toggle('sem-grupo', Boolean(p.esq)); j.classList.toggle('sem-painel', Boolean(p.dir));
+  const rot = (el, fechado, nome, abre, fecha) => { if (!el) return; el.textContent = fechado ? abre : fecha; el.title = (fechado ? 'Mostrar ' : 'Recolher ') + nome; el.setAttribute('aria-label', el.title); el.setAttribute('aria-pressed', String(Boolean(fechado))); };
+  rot(document.querySelector('#recEsq'), p.esq, 'o grupo', '›', '‹'); rot(document.querySelector('#recDir'), p.dir, 'o painel', '‹', '›');
+}
+document.querySelector('#recEsq')?.addEventListener('click', () => aplicarPaineis('esq'));
+document.querySelector('#recDir')?.addEventListener('click', () => aplicarPaineis('dir'));
+aplicarPaineis();
+{ const pega = document.querySelector('#pegaLado'), lado = document.querySelector('#lado'); let y0 = null, dy = 0;
+  if (pega && lado) {
+    pega.addEventListener('pointerdown', (e) => { y0 = e.clientY; dy = 0; try { pega.setPointerCapture(e.pointerId); } catch {} });
+    pega.addEventListener('pointermove', (e) => { if (y0 === null) return; dy = Math.max(0, e.clientY - y0); lado.style.transition = 'none'; lado.style.transform = `translateY(${dy}px)`; });
+    const solta = () => { if (y0 === null) return; const fechar = dy > 70 || dy < 6; y0 = null; lado.style.transition = ''; lado.style.transform = ''; if (fechar) abrirAba(null); };
+    pega.addEventListener('pointerup', solta); pega.addEventListener('pointercancel', solta);
+  } }
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('[data-dica]'); if (!b) return; const p = document.querySelector('#pfDica'); if (!p) return;
+  const aberto = b.getAttribute('aria-expanded') === 'true';
+  document.querySelectorAll('[data-dica]').forEach((x) => x.setAttribute('aria-expanded', 'false'));
+  if (aberto) { p.hidden = true; return; }
+  b.setAttribute('aria-expanded', 'true'); p.hidden = false; p.textContent = b.dataset.dica;
+});
 /** Ordem de leitura do diário: avisos mecânicos do turno (vida máxima, ato, XP, itens) sobem para antes da narração,
  *  juntos, e não ficam entre a fala do NPC e a resposta do jogador. A ordem gravada na mesa não muda. */
 function ordemLeitura(msgs) {
