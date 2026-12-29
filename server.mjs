@@ -481,16 +481,21 @@ const srv = http.createServer(async (req, res) => {
       const ip = req.socket.remoteAddress; const n = (tentativas.get(ip) || []).filter((t) => Date.now() - t < 60000);
       if (n.length > 10) return json(res, 429, { erro: 'Muitas tentativas. Espere um minuto.' });
       tentativas.set(ip, [...n, Date.now()]);
-      const { nome = '', senha = '', codigo = '' } = await corpo(req);
+      const { nome = '', senha = '', codigo = '', modo = '', apelido = '' } = await corpo(req);
       const bruto = String(nome).trim(), sh = String(senha), ehEmail = bruto.includes('@');
       if (ehEmail && !E_MAIL.test(bruto)) return json(res, 400, { erro: 'Confira o e-mail: ele parece incompleto.' });
       const nm = ehEmail ? bruto.split('@')[0].slice(0, 30) : bruto.slice(0, 30), em = ehEmail ? normEmail(bruto) : '';
       if (nm.length < 2 || sh.length < 4) return json(res, 400, { erro: 'Nome com 2+ letras (ou um e-mail) e senha com 4+ caracteres.' });
-      const id = ehEmail ? contaPorEmail(em) || idDe('mail:' + em) : idDe(nm);
+      let id = ehEmail ? contaPorEmail(em) || idDe('mail:' + em) : idDe(nm);
+      // Quem criou a conta com e-mail e apelido também entra pelo apelido, se ele for de uma conta só.
+      if (!ehEmail && !contas[id]) { const iguais = Object.keys(contas).filter((i) => String(contas[i].nome || '').toLowerCase() === nm.toLowerCase()); if (iguais.length === 1) id = iguais[0]; }
+      const apel = String(apelido).replace(/[<>]/g, '').trim().slice(0, 30);
+      if (contas[id] && modo === 'criar') return json(res, 409, { erro: 'Já existe uma conta com este nome ou e-mail. Toque em "Já tenho conta".' });
+      if (!contas[id] && modo === 'entrar') return json(res, 404, { erro: 'Não achei esta conta. Confira o que escreveu ou toque em "Criar nova conta".' });
       if (!contas[id]) {
         if (CODIGO && codigo !== CODIGO) return json(res, 403, { erro: 'Código de convite inválido.' });
         const sal = crypto.randomBytes(16).toString('hex');
-        contas[id] = { nome: nm, sal, hash: hashSenha(sh, sal), criada: Date.now(), ...(em ? { email: em } : {}) }; gravar();
+        contas[id] = { nome: apel.length >= 2 ? apel : nm, sal, hash: hashSenha(sh, sal), criada: Date.now(), ...(em ? { email: em } : {}) }; gravar();
       } else if (!contas[id].hash) {
         return json(res, 401, { erro: 'Esta conta entra pelo botão do Google.' });
       } else if (!crypto.timingSafeEqual(Buffer.from(hashSenha(sh, contas[id].sal), 'hex'), Buffer.from(contas[id].hash, 'hex'))) {

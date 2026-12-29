@@ -103,7 +103,7 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
     <div class="txt">
       <h1>Crônicas do Reino</h1>
       <p>Puxe uma cadeira. De 1 a 8 aventureiros, um Mestre que narra tudo, um dado de vinte faces e uma história que continua de onde vocês pararam.</p>
-      <button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 23</button>
+      <button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 23.1</button>
       <button type="button" id="btnRetorno" class="nov-pill ret-pill">Sugestões e problemas</button>
     </div>
   </div>
@@ -3776,8 +3776,9 @@ function iniciarConta() {
   const ac = $('#mAcesso'); if (ac && ls.get('cr-mesa-acesso') === 'privada') ac.value = 'privada';
 }
 // ---------- Notas de atualização ----------
-const VERSAO = 23;
+const VERSAO = 23.1;
 const NOVIDADES = [
+  { v: 23.1, data: '29/12/2026', titulo: 'Entrada nova', novo: ['Tela de entrada redesenhada: entrar, criar nova conta e botão do Google, cada um no seu lugar.', 'Ao criar a conta, escolha como quer ser chamado na taverna.'], corrigido: ['Entrar com um nome errado não cria mais uma conta sem querer.'] },
   { v: 23, data: '29/12/2026', titulo: 'Sua conta, seus personagens', novo: ['Meu perfil: sua conta, sua tag, seus personagens e as mesas que você abriu, tudo num lugar.', 'Personagens guardados na conta: crie antes de entrar em qualquer mesa e entre com ele pronto, como está ou adaptado à história.', 'Tags: Aventureiro, Anfitrião da Taverna, Explorador de Campanhas, Mestre da História e Herói da Campanha com o nome da mesa concluída.', 'Entrada por e-mail além do nome; ligue um e-mail à conta pelo perfil.', 'Busca e filtros nas mesas abertas, por nome, tema e momento.', 'Privacidade da tag e mesas privadas por padrão, nas Configurações.', 'Links ?mesa=CÓDIGO também abrem a mesa.'], corrigido: ['Tela de entrada: os rótulos Nome e Senha voltaram a aparecer.', 'O servidor lembra de quem já entrou mesmo depois de reiniciar.'] },
   { v: 22, data: '29/12/2026', titulo: 'Tesouros e bastidores', novo: ['Itens com raridade: Comum, Incomum, Raro, Épico e Lendário. Quanto mais raro, mais dano, defesa e efeito.', 'Cada item tem o seu desenho, com a moldura na cor da raridade.', 'Bastidores do Mestre na aba Equipe: ato, função dramática da vez, finais possíveis e mortos.', 'Copiar o resumo da campanha ou baixar em JSON.', 'Botão "Sugestões e problemas" na taverna.', 'No celular, um botão recolhe a cena para sobrar tela para o texto.'], corrigido: ['Anão agora ignora 1 ponto de dano de cada golpe, como a raça promete.'] },
   { v: 21.1, data: '23/12/2026', titulo: 'Conversa que continua', novo: [], corrigido: ['Quem já conversou com você não cumprimenta de novo como se fosse um estranho.'] },

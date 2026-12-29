@@ -16,28 +16,59 @@
     if (eu.id) return;
     await new Promise((ok) => {
       const st = document.createElement('style');
-      st.textContent = `#login{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:#1c1430 radial-gradient(#ffffff0d 1.2px,transparent 1.4px) 0 0/22px 22px;padding:1rem;font-family:Nunito,system-ui,sans-serif}
-#login form{width:min(400px,100%);background:#fffaf0;color:#2b1d14;border:3px solid #2b1d14;border-radius:24px;box-shadow:0 8px 0 #0c0816;padding:1.5rem}
-#login h1{font-family:Fredoka,Nunito,sans-serif;margin:0 0 .3rem;font-size:1.9rem;color:#c2410c}
-#login p{margin:0 0 1rem;color:#7a5a3c;font-weight:600}
-#login label{display:block;font-weight:800;margin:.6rem 0 .25rem;font-size:.9rem;color:#2b1d14}
-#login .ou{text-align:center;margin:.9rem 0 .5rem;color:#7a5a3c;font-weight:800;font-size:.85rem}
-#lgGoogle{display:flex;justify-content:center;min-height:44px}
-#login input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:.65rem .75rem;border:2.5px solid #2b1d14;border-radius:14px;background:#fff}
-#login button{margin-top:1rem;width:100%;min-height:48px;border:2.5px solid #2b1d14;border-radius:14px;background:#ff7a2f;color:#fff;font:700 1.05rem Fredoka,Nunito,sans-serif;box-shadow:0 4px 0 #2b1d14;cursor:pointer}
-#login .erro{color:#c2412d;font-weight:800;min-height:1.3em;margin:.6rem 0 0}`;
+      st.textContent = `#login{position:fixed;inset:0;z-index:100;display:grid;place-items:center;overflow:auto;background:#141019 radial-gradient(#ffffff0a 1.2px,transparent 1.4px) 0 0/22px 22px;padding:1rem;font-family:Nunito,system-ui,sans-serif;color:#f3efe8}
+#login form{width:min(420px,100%);background:#1e1a24;border:1px solid #3a3443;border-radius:22px;box-shadow:0 18px 50px #0009;padding:1.6rem 1.4rem 1.3rem}
+#login h1{font-family:Cinzel,Fredoka,Nunito,serif;margin:0 0 .15rem;font-size:1.7rem;color:#f0b35a;text-align:center}
+#login h2{margin:1.1rem 0 .8rem;font-size:1.02rem;font-weight:800;color:#f3efe8}
+#login .sub{margin:0;color:#a79fb3;font-weight:600;font-size:.88rem;text-align:center}
+#login label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#login input{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:.95rem 1rem;margin:0 0 .7rem;border:1px solid #4a4356;border-radius:14px;background:#1e1a24;color:#f3efe8}
+#login input::placeholder{color:#a79fb3}
+#login input:focus{outline:2px solid #f0b35a;outline-offset:1px;border-color:#f0b35a}
+#login button{font:800 1rem Nunito,system-ui,sans-serif;cursor:pointer;min-height:48px;width:100%;border-radius:999px;margin:0}
+#login .principal{margin-top:.5rem;border:0;background:#e8792b;color:#fff}
+#login .principal:disabled{opacity:.55;cursor:default}
+#login .elo{display:block;width:auto;min-height:44px;margin:.5rem auto 0;background:none;border:0;color:#f3efe8;font-size:.92rem;padding:0 .8rem}
+#login .nota{margin:.2rem 0 0;padding:.7rem .8rem;border-radius:12px;background:#2a2532;color:#d8d2e0;font-size:.86rem;line-height:1.45}
+#login .sep{height:1px;background:#3a3443;margin:1.1rem 0}
+#login .google{display:flex;align-items:center;justify-content:center;gap:.55rem;border:0;background:#2a2532;color:#f3efe8;margin-bottom:.7rem}
+#lgGoogle{display:flex;justify-content:center;min-height:44px;margin-bottom:.7rem;color-scheme:light}
+#login .outra{border:1.5px solid #f0b35a;background:none;color:#f0b35a}
+#login .erro{color:#ff8f7a;font-weight:800;min-height:1.3em;margin:.6rem 0 0;font-size:.9rem;text-align:center}
+#login .mudo{position:fixed;top:14px;right:14px;width:48px;height:48px;min-height:0;border-radius:50%;font-size:1.3rem;background:#2a2532;border:1px solid #3a3443;color:#fff}`;
       document.head.append(st);
+      const G = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.5z"/><path fill="#34A853" d="M12 23.5c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.3 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3A11.5 11.5 0 0 0 12 23.5z"/><path fill="#FBBC05" d="M5.6 14.2a6.9 6.9 0 0 1 0-4.4v-3H1.8a11.5 11.5 0 0 0 0 10.4z"/><path fill="#EA4335" d="M12 5.1c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 0 0 1.8 6.8l3.8 3C6.5 7.1 9 5.1 12 5.1z"/></svg>';
       const f = document.createElement('div'); f.id = 'login';
-      f.innerHTML = `<form><h1>Crônicas do Reino</h1><p>Entre com um nome ou e-mail e uma senha. Se for novo, a conta é criada na hora.</p>
-<label for="lgNome">Nome ou e-mail</label><input id="lgNome" autocomplete="username" maxlength="120" required>
-<label for="lgSenha">Senha</label><input id="lgSenha" type="password" autocomplete="current-password" required minlength="4">
-${eu.convite ? '<label for="lgCod">Código de convite (só para contas novas)</label><input id="lgCod" autocomplete="off">' : ''}
-<button>Entrar na taverna</button><div class="ou" hidden>ou</div><div id="lgGoogle" hidden></div><p class="erro" role="alert"></p></form>`;
+      f.innerHTML = `<form novalidate><h1>Crônicas do Reino</h1><p class="sub">A taverna está aberta.</p><h2 id="lgTitulo">Entrar na taverna</h2>
+<label for="lgApelido">Como quer ser chamado</label><input id="lgApelido" maxlength="30" autocomplete="nickname" placeholder="Como quer ser chamado na taverna" hidden>
+<label for="lgNome">Nome de usuário ou e-mail</label><input id="lgNome" autocomplete="username" maxlength="120" placeholder="Nome de usuário ou e-mail">
+<label for="lgSenha">Senha</label><input id="lgSenha" type="password" autocomplete="current-password" placeholder="Senha">
+${eu.convite ? '<label for="lgCod">Código de convite</label><input id="lgCod" autocomplete="off" placeholder="Código de convite (só para conta nova)" hidden>' : ''}
+<button class="principal" id="lgEntrar">Entrar</button>
+<button type="button" class="elo" id="lgEsqueci">Esqueceu a senha?</button><p class="nota" id="lgNota" hidden>Ainda não existe recuperação automática de senha: o jogo não envia e-mails. Se a sua conta entra pelo Google, use o botão do Google. Se não, crie uma conta nova.</p>
+<p class="erro" role="alert"></p><div class="sep"></div>
+<div id="lgGoogle" hidden></div><button type="button" class="google" id="lgGoogleOff">${G}<span>Entrar com o Google</span></button>
+<button type="button" class="outra" id="lgTrocar">Criar nova conta</button></form>`;
       document.body.append(f);
+      const q = (x) => f.querySelector(x), erro = q('.erro');
+      // Dois modos na mesma tela: entrar numa conta que existe, ou criar uma nova.
+      let modo = 'entrar';
+      const pintarModo = () => {
+        const criar = modo === 'criar';
+        q('#lgTitulo').textContent = criar ? 'Criar nova conta' : 'Entrar na taverna';
+        q('#lgApelido').hidden = !criar; if (q('#lgCod')) q('#lgCod').hidden = !criar;
+        q('#lgNome').placeholder = criar ? 'Nome de usuário ou e-mail para entrar' : 'Nome de usuário ou e-mail';
+        q('#lgSenha').placeholder = criar ? 'Senha (4 ou mais caracteres)' : 'Senha'; q('#lgSenha').autocomplete = criar ? 'new-password' : 'current-password';
+        q('#lgEntrar').textContent = criar ? 'Criar conta e entrar' : 'Entrar';
+        q('#lgTrocar').textContent = criar ? 'Já tenho conta' : 'Criar nova conta';
+        q('#lgEsqueci').hidden = criar; if (criar) q('#lgNota').hidden = true; erro.textContent = '';
+      };
+      q('#lgTrocar').addEventListener('click', () => { modo = modo === 'criar' ? 'entrar' : 'criar'; pintarModo(); (modo === 'criar' ? q('#lgApelido') : q('#lgNome')).focus(); });
+      q('#lgEsqueci').addEventListener('click', () => { q('#lgNota').hidden = !q('#lgNota').hidden; });
+      q('#lgGoogleOff').addEventListener('click', () => { erro.textContent = 'A entrada pelo Google ainda não foi ligada neste servidor. Use nome ou e-mail e senha.'; });
       // Música calma na entrada (começa no primeiro toque, como o navegador exige) e botão de mudo.
       try {
-        const S0 = window.CRSom, mudo = document.createElement('button'); mudo.type = 'button'; mudo.setAttribute('aria-label', 'Ligar ou desligar a música');
-        mudo.style.cssText = 'position:fixed;top:14px;right:14px;width:48px;height:48px;min-height:0;margin:0;border-radius:50%;font-size:1.3rem;background:#2a1f4d;box-shadow:0 3px 0 #0c0816';
+        const S0 = window.CRSom, mudo = document.createElement('button'); mudo.type = 'button'; mudo.className = 'mudo'; mudo.setAttribute('aria-label', 'Ligar ou desligar a música');
         const pinta = () => { mudo.textContent = S0 && S0.musica ? '🎵' : '🔇'; };
         const tocar = () => { if (!S0 || !f.isConnected) return; S0.desbloquear().then(() => { if (f.isConnected) S0.clima({ humor: 'login', cena: 'lobby', mundo: 'livre' }); }).catch(() => {}); };
         mudo.addEventListener('click', (e) => { e.stopPropagation(); if (!S0) return; S0.musica = !S0.musica; pinta(); tocar(); });
@@ -46,29 +77,32 @@ ${eu.convite ? '<label for="lgCod">Código de convite (só para contas novas)</l
       } catch (e) { console.warn('[som]', e); }
       // /api/entrar só devolve id e nome; a configuração de voz e música vem de /api/eu.
       const entrou = async (r) => { eu = { ...r, ...(await api('/api/eu').catch(() => ({}))) }; f.remove(); ok(); };
-      // v23: botão do Google, só quando o servidor tem GOOGLE_CLIENT_ID. Sem rede até o Google, fica o formulário normal.
+      // Botão oficial do Google, só quando o servidor tem GOOGLE_CLIENT_ID. Sem ele (ou sem rede até o Google), fica o botão de aviso.
       if (eu.googleClientId) {
         const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
         sc.onload = () => {
           try {
             window.google.accounts.id.initialize({ client_id: eu.googleClientId, callback: async (resp) => {
-              try { await entrou(await api('/api/entrar/google', { credential: resp.credential, codigo: f.querySelector('#lgCod')?.value || '' })); }
-              catch (err) { f.querySelector('.erro').textContent = err.message; }
+              try { await entrou(await api('/api/entrar/google', { credential: resp.credential, codigo: q('#lgCod')?.value || '' })); }
+              catch (err) { erro.textContent = err.message; }
             } });
-            const cx = f.querySelector('#lgGoogle');
-            window.google.accounts.id.renderButton(cx, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill', locale: 'pt-BR', width: 280 });
-            cx.hidden = false; f.querySelector('.ou').hidden = false;
+            const cx = q('#lgGoogle');
+            window.google.accounts.id.renderButton(cx, { theme: 'filled_black', size: 'large', text: 'signin_with', shape: 'pill', locale: 'pt-BR', width: Math.min(340, f.querySelector('form').clientWidth - 40) });
+            cx.hidden = false; q('#lgGoogleOff').hidden = true;
           } catch (e) { console.warn('[google]', e); }
         };
         document.head.append(sc);
       }
       f.querySelector('form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        try {
-          await entrou(await api('/api/entrar', { nome: f.querySelector('#lgNome').value, senha: f.querySelector('#lgSenha').value, codigo: f.querySelector('#lgCod')?.value || '' }));
-        } catch (err) { f.querySelector('.erro').textContent = err.message; }
+        const nome = q('#lgNome').value.trim(), senha = q('#lgSenha').value;
+        if (nome.length < 2) { erro.textContent = 'Escreva o seu nome de usuário ou e-mail.'; q('#lgNome').focus(); return; }
+        if (senha.length < 4) { erro.textContent = 'A senha precisa de 4 ou mais caracteres.'; q('#lgSenha').focus(); return; }
+        const bt = q('#lgEntrar'); bt.disabled = true; erro.textContent = '';
+        try { await entrou(await api('/api/entrar', { nome, senha, modo, apelido: modo === 'criar' ? q('#lgApelido').value.trim() : '', codigo: q('#lgCod')?.value || '' })); }
+        catch (err) { erro.textContent = err.message; bt.disabled = false; }
       });
-      f.querySelector('#lgNome').focus();
+      q('#lgNome').focus();
     });
   })();
 
