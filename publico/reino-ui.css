@@ -462,3 +462,16 @@ button.tag-j.t-anfitriao[aria-pressed=true]{background:#d9773c;color:#fff}
 .item .dar:hover,.moedas .dar:hover{opacity:1}
 @media(max-width:900px){.iniciativa{font-size:.74rem}.item .dar,.moedas .dar,.iniciativa .in-passar{min-height:40px}}
 @media(prefers-reduced-motion:reduce){.espec-op{transition:none}}
+
+/* 16. v32: diário do viajante, atributos, viagem e poderes divinos na ficha */
+.diario-topo{display:grid;gap:6px;padding:12px 14px;border-radius:14px;border:1px solid #d5ad6744;background:#d5ad6712;margin:6px 0 4px}
+.diario-topo .dia-n{font-size:1.15rem;color:#d5ad67}
+.diario-topo span{font-size:.9rem;line-height:1.45}
+.dias{display:grid;gap:10px;max-height:38vh;overflow:auto;padding-right:4px}
+.dia{padding:10px 12px;border-radius:12px;border:1px solid #ffffff14;background:#ffffff08}
+.dia>b{display:block;margin-bottom:4px;color:#d5ad67;font-size:.85rem;letter-spacing:.04em;text-transform:uppercase}
+.dia .lista{margin:0}
+.dia .lista li{font-size:.88rem;line-height:1.45}
+.atb-ficha .atb-ef{display:block;font-style:normal;font-size:.68rem;line-height:1.25;opacity:.75;margin-top:2px}
+.mapa-info .mi-ir{margin-left:auto;white-space:nowrap}
+.divino-ficha{width:100%;margin-bottom:10px;min-height:44px}

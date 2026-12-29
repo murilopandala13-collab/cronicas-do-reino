@@ -24,10 +24,10 @@ Músicas de **Murilo** ([@murilopandala13-collab](https://github.com/murilopanda
 | Morning at the Stone Hearth | `morning-at-the-stone-hearth.mp3` | entrada, salão, taverna e momentos calmos |
 | Sundial over Stone | `sundial-over-stone.mp3` | criação de personagem, aventura, exploração e viagem |
 | Saffron and Stone | `saffron-and-stone.mp3` | exploração e aventura |
-| Salt Water Drift | `salt-water-drift.mp3` | viagem e exploração |
+| Salt Water Drift | `salt-water-drift.mp3` | viagem e exploração; toca sempre em cenas de mar e navio |
 | Before the Blade Falls | `before-the-blade-falls.mp3` | combate, momentos épicos e chefes |
 | March of the Quickened | `march-of-the-quickened.mp3` | combate e momentos épicos |
-| Low Tide in the Thicket | `low-tide-in-the-thicket.mp3` | mistério, tensão e desconfiança |
+| Low Tide in the Thicket | `low-tide-in-the-thicket.mp3` | mistério, tensão e desconfiança; toca sempre em cenas de pântano |
 | Liturgy of the Fallen Sun | `liturgy-of-the-fallen-sun.mp3` | chefes, tensão, terror e tristeza |
 | Before the Altar | `before-the-altar.mp3` | tela de derrota, escolhas e romance |
 
