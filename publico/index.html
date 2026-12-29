@@ -103,7 +103,8 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
     <div class="txt">
       <h1>Crônicas do Reino</h1>
       <p>Puxe uma cadeira. De 1 a 8 aventureiros, um Mestre que narra tudo, um dado de vinte faces e uma história que continua de onde vocês pararam.</p>
-      <button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 25</button>
+      <button type="button" id="btnContinuar" class="btn cont-pill" hidden></button>
+      <button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 25.1</button>
       <button type="button" id="btnRetorno" class="nov-pill ret-pill">Sugestões e problemas</button>
     </div>
   </div>
@@ -1680,7 +1681,13 @@ async function nomesDe(ids) {
 }
 
 // ---------- Taverna ----------
+function atualizarContinuar() {
+  const b = document.querySelector('#btnContinuar'); if (!b) return; let u = null; try { u = JSON.parse(localStorage.getItem('cr_ultima') || 'null'); } catch {}
+  b.hidden = !(u && u.id); if (u && u.id) { b.textContent = `Continuar: ${u.nome || 'última mesa'} →`; b.dataset.mesa = u.id; }
+}
+document.querySelector('#btnContinuar')?.addEventListener('click', (e) => { const id = e.currentTarget.dataset.mesa; if (id) location.hash = '#m-' + id; });
 function abaLobby(t) {
+  atualizarContinuar();
   S.lobbyAba = t; $('#lobby .corpo').dataset.aba = t;
   document.querySelectorAll('[data-lobby]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.lobby === t)));
   if (t === 'perfil') { try { renderPerfil(); } catch (e) { console.warn('[perfil]', e); } }
@@ -2432,6 +2439,7 @@ function abrirMesa(id) {
 }
 
 function renderMesa() {
+  try { if (S.mesaId && S.mesa?.nome) localStorage.setItem('cr_ultima', JSON.stringify({ id: S.mesaId, nome: String(S.mesa.nome).slice(0, 60) })); } catch {}
   const m = S.mesa; if (!m) return;
   $('#onde').textContent = m.nome;
   const eu = meuChar();
@@ -3815,8 +3823,9 @@ function iniciarConta() {
   const ac = $('#mAcesso'); if (ac && ls.get('cr-mesa-acesso') === 'privada') ac.value = 'privada';
 }
 // ---------- Notas de atualização ----------
-const VERSAO = 25;
+const VERSAO = 25.1;
 const NOVIDADES = [
+  { v: 25.1, data: '29/12/2026', titulo: 'Salão em painel e notas que abrem', novo: ['O salão virou um painel: menu fixo à esquerda no computador e o conteúdo ao lado.', 'Botão "Continuar" no topo leva direto à última mesa em que você esteve.', 'Barra do topo e botões mais limpos, sem círculos e pílulas em tudo.'], corrigido: ['A janela de novidades não abria.'] },
   { v: 25, data: '29/12/2026', titulo: 'Conforto de leitura', novo: ['Visual mais calmo: fundo escuro azulado, cartões com borda fina e o dourado só onde importa.', 'Entrada mais baixa: o seu perfil e as mesas aparecem logo, e abrir mesa ganhou a própria aba.', 'Filtros de mesa sem texto cortado, e as tags trancadas explicam como destravar quando você toca nelas.', 'Na mesa, a história tem largura de leitura, as opções ficam em linhas compactas e os painéis laterais podem ser recolhidos.', 'No telefone, a folha de Ficha, Bolsa e Equipe fecha arrastando para baixo.', 'As contas agora ficam guardadas entre as atualizações.'] },
   { v: 24.1, data: '29/12/2026', titulo: 'Escolhas que saem da cena', novo: ['As opções do turno agora nascem da última fala: se o NPC cobra 4 moedas ou fala de um item, as opções citam o valor e o item.', 'O que você carrega muda as opções: sem o item ou sem moedas, a opção de entregar ou pagar não aparece.', 'De 2 a 4 opções conforme a cena, cada uma dizendo por que usa aquela perícia. Ir embora tem custo, e ele vem escrito.', 'Avisos do sistema (vida máxima, ato, XP) ficam juntos antes da narração, e não mais entre a fala do NPC e a sua resposta.'] },
   { v: 24, data: '29/12/2026', titulo: 'O Mestre confere o próprio texto', novo: ['Antes de aparecer, a resposta da IA é conferida: se repete demais, quebra o formato ou põe um morto em cena, o motor do jogo responde no lugar.', 'A tag de cada jogador aparece no salão da mesa, na chegada e na coluna do grupo.', 'Suas preferências (estilo, texto, animações, narrador) acompanham a conta em outro aparelho.', 'Filtro "Só com cadeira livre" nas mesas.'], corrigido: [] },
@@ -3863,7 +3872,7 @@ const NOVIDADES = [
 function abrirNovidades() {
   try { ls.set('cr-versao', String(VERSAO)); } catch {}
   $('#btnNovidades')?.classList.remove('nova');
-  const el = modal(`<small class="sobre">NOTAS DE ATUALIZAÇÃO</small><h2>O que mudou no jogo</h2><div class="novs">${NOVIDADES.map((n) => `<section class="nov"><h3><span>Atualização ${n.v}</span>${esc(n.titulo)}<small>${n.data}</small></h3>${n.novo.length ? `<h4>Novo</h4><ul>${n.novo.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${n.corrigido.length ? `<h4 class="fix">Corrigido</h4><ul>${n.corrigido.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</section>`).join('')}</div><div class="acoes"><button class="btn" data-nv="ok">Fechar</button></div>`, '[data-nv]');
+  const el = modal(`<small class="sobre">NOTAS DE ATUALIZAÇÃO</small><h2>O que mudou no jogo</h2><div class="novs">${NOVIDADES.map((n) => `<section class="nov"><h3><span>Atualização ${n.v}</span>${esc(n.titulo)}<small>${n.data}</small></h3>${(n.novo || []).length ? `<h4>Novo</h4><ul>${n.novo.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${(n.corrigido || []).length ? `<h4 class="fix">Corrigido</h4><ul>${n.corrigido.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</section>`).join('')}</div><div class="acoes"><button class="btn" data-nv="ok">Fechar</button></div>`, '[data-nv]');
   el.onclick = (e) => { if (e.target === el || e.target.closest('[data-nv]')) { el.onclick = null; fecharModal(); } };
 }
 function comoJogar() {
