@@ -21,6 +21,14 @@
 #cenarioVivo{position:fixed;left:0;top:0;width:100%;height:100%;z-index:-1;pointer-events:none;display:block}
 
 /* 0b. Minimizar blocos, avisos discretos, forma e toque (todos os estilos) */
+.aj-abas{display:flex;gap:.25rem;padding:.25rem;margin:.2rem 0 1rem;border-radius:999px;background:var(--panel2);box-shadow:inset 0 0 0 1px var(--line);overflow-x:auto;scrollbar-width:none}
+.aj-abas button{flex:1 0 auto;min-height:40px;padding:0 .9rem;border:0;border-radius:999px;background:transparent;color:var(--soft);font:700 .86rem/1 inherit;box-shadow:none;cursor:pointer;white-space:nowrap}
+.aj-abas button[aria-selected=true]{background:var(--ember);color:#fff}
+.aj-abas::-webkit-scrollbar{display:none}
+@media(max-width:520px){.aj-abas button{padding:0 .6rem;font-size:.78rem}}
+.aj-corpo{min-height:15rem}
+.aj-corpo>b{display:block;margin:.9rem 0 .35rem;font-size:.82rem;letter-spacing:.02em;color:var(--soft)}
+.aj-corpo>b:first-child{margin-top:0}
 .mini-btn{flex:none;align-self:flex-end;position:relative;z-index:4;margin:.3rem .7rem -1.8rem auto;min-width:1.5rem;height:1.5rem;padding:0 .45rem;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--soft);font:700 .74rem/1 system-ui,sans-serif;cursor:pointer;opacity:.75;box-shadow:none}
 .mini-btn:hover,.mini-btn:focus-visible{opacity:1}
 .mini-btn::before{content:"";position:absolute;inset:-11px -8px}
