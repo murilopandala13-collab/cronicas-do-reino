@@ -124,3 +124,27 @@ test('Arte dedicada por item', () => {
   assert.match(R.arteItem({ nome: 'Espada longa', raridade: 'lendario' }), /#f0a20b/);
   assert.equal(R.tipoArte('Pedra esquisita'), 'generico');
 });
+
+test('v29.2: comando de desistir da vida é reconhecido, e frases comuns não', () => {
+  for (const t of ['me mato', 'Eu tiro minha própria vida', 'desisto de viver', 'Desisto da vida.', 'cometo suicídio', 'vou me matar', 'quero morrer']) assert.equal(R.ehDesistencia(t), true, t);
+  for (const t of ['mato o goblin', 'é uma missão suicida, mas vou', 'desisto da luta e fujo', 'tiro a vida do bandido', 'pergunto se ele quer morrer', 'me mato de rir? não, ataco']) assert.equal(R.ehDesistencia(t), t.startsWith('me mato'), t);
+});
+
+test('v29.2: voltar sozinho custa metade do nível', () => {
+  const caido = ficha({ nivel: 9, vida: 0, vidaMax: 30, manaMax: 26, condicoes: ['ferido', 'caído'] });
+  const r = R.reviverComPerda(caido);
+  assert.equal(r.ok, true); assert.equal(r.nivel, 4); assert.equal(r.perdidos, 5); assert.equal(r.vidaMax, 20); assert.equal(r.vida, 10); assert.equal(r.manaMax, 16);
+  assert.deepEqual(r.condicoes, ['ferido']);
+  const n1 = R.reviverComPerda(ficha({ nivel: 1, vida: 0, condicoes: ['caído'] })); assert.equal(n1.nivel, 1); assert.equal(n1.perdidos, 0); assert.equal(n1.vidaMax, 20);
+  assert.equal(R.reviverComPerda(ficha({ nivel: 5 })).ok, false, 'quem está de pé não revive');
+});
+
+test('v29.2: aliado só revive com item de ressurreição, e o item é gasto', () => {
+  const alvo = ficha({ vida: 0, vidaMax: 21, condicoes: ['caído'] });
+  assert.equal(R.reviverPorAliado(ficha({ inventario: ['Poção de cura'] }), alvo).ok, false);
+  const r = R.reviverPorAliado(ficha({ inventario: ['Corda', R.ITEM_RESSURREICAO, 'Tocha'] }), alvo);
+  assert.equal(r.ok, true); assert.deepEqual(r.inventario, ['Corda', 'Tocha']); assert.equal(r.vida, 11); assert.deepEqual(r.condicoes, []);
+  assert.equal(R.reviverPorAliado(ficha({ inventario: [R.ITEM_RESSURREICAO], condicoes: ['caído'] }), alvo).ok, false, 'caído não revive caído');
+  assert.equal(R.reviverPorAliado(ficha({ inventario: [R.ITEM_RESSURREICAO] }), ficha()).ok, false, 'alvo de pé');
+  assert.equal(R.ehRessurreicao({ nome: 'Pena de Fênix', cat: 'geral' }), true); assert.equal(R.ehRessurreicao('Poção de cura'), false);
+});

@@ -280,7 +280,34 @@ function arteItem(item, tam = 32) {
   return `<svg class="arte-item rar-${r.id}" data-arte="${t}" viewBox="0 0 32 32" width="${tam}" height="${tam}" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="7" fill="${r.cor}" fill-opacity="${brilho ? 0.26 : 0.14}" stroke="${r.cor}" stroke-width="${r.id === 'comum' ? 1.2 : 2}"/><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" transform="translate(3.2 3.2) scale(.8)">${ARTE[t].replace(/(\d)\.500/g, '$1.5').replace(/\.(\d)00/g, '.$1')}</g></svg>`;
 }
 
+// ----- v29.2: morte, desistência e volta -----
+const ITEM_RESSURREICAO = 'Pena de fênix';
+const semAcento = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const RX_DESISTIR = /\b(me mato\b|(vou|quero|decido|resolvo|tento) me matar\b|me suicid|comet(o|er) suicidio|^suicidio\b|(tiro|tirar|tirando|acabo com|acabar com|dou fim a|dar fim a|ponho fim a|por fim a) (a )?minha (propria )?vida|desist(o|ir|indo) (de viver|da vida|da minha vida)|quero morrer\b|me deixo morrer|me entrego a morte|aceito a morte|me jogo (no|do|ao) abismo)/;
+/** O texto é um comando de desistir da vida do personagem? */
+function ehDesistencia(texto) { return RX_DESISTIR.test(semAcento(texto).replace(/\s+/g, ' ').trim()); }
+const RX_RESSURREICAO = /pena de fenix|ressurrei|ressuscit|sopro da vida|lagrima de fenix/;
+function ehRessurreicao(item) { return RX_RESSURREICAO.test(semAcento(nomeItem(item))); }
+function indiceRessurreicao(inv) { return (inv || []).findIndex(ehRessurreicao); }
+const estaCaido = (c) => Boolean(c) && (c.condicoes || []).includes('caído');
+/** Voltar por conta própria: custa metade do nível (arredonda para baixo, mínimo 1). */
+function reviverComPerda(c) {
+  if (!estaCaido(c)) return { ok: false, erro: 'Esse personagem não caiu.' };
+  const antes = limitarNivel(c.nivel || 1), nivel = Math.max(1, Math.floor(antes / 2)), perdidos = antes - nivel;
+  const vidaMax = Math.max(6, (c.vidaMax || 6) - 2 * perdidos), manaMax = Math.max(4, (c.manaMax || 4) - 2 * perdidos);
+  return { ok: true, nivel, perdidos, vidaMax, vida: Math.ceil(vidaMax / 2), manaMax, mana: Math.min(manaMax, Math.ceil(manaMax / 2)), condicoes: (c.condicoes || []).filter((x) => x !== 'caído'), aguarda: false };
+}
+/** Um aliado gasta um item de ressurreição da própria bolsa para levantar o caído. Sem dado. */
+function reviverPorAliado(aliado, alvo) {
+  if (!estaCaido(alvo)) return { ok: false, erro: 'Esse personagem não caiu.' };
+  if (estaCaido(aliado)) return { ok: false, erro: 'Você também caiu.' };
+  const i = indiceRessurreicao(aliado?.inventario);
+  if (i < 0) return { ok: false, erro: 'Você precisa de uma ' + ITEM_RESSURREICAO + ' na bolsa.' };
+  return { ok: true, item: nomeItem(aliado.inventario[i]), inventario: aliado.inventario.filter((_, k) => k !== i), vida: Math.max(1, Math.ceil((alvo.vidaMax || 2) / 2)), condicoes: (alvo.condicoes || []).filter((x) => x !== 'caído'), aguarda: false };
+}
+
 G.CRRegras = {
+  ITEM_RESSURREICAO, ehDesistencia, ehRessurreicao, indiceRessurreicao, estaCaido, reviverComPerda, reviverPorAliado,
   RARIDADES, ORDEM_RARIDADE, raridade, efeitoItem, sortearRaridade, comRaridade, arteItem, tipoArte,
   NIVEL_MAX, ATRIB_MAX, ATRIB_BASE, NIVEIS_POR_PONTO, CD_INVOCACAO, ATRIBUTOS, RACAS, KIT_CLASSE, ARMADURA_PESADA,
   limitarAtrib, bonusAtrib, atribDe, limitarNivel, pontosAtribAte, pontosAtribGanhos, subirNivel, aplicarPontoAtrib, fichaValida, aplicarRaca,

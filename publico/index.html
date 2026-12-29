@@ -105,7 +105,7 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
       <h1>Crônicas do Reino</h1>
       <p>Puxe uma cadeira. De 1 a 8 aventureiros, um Mestre que narra tudo, um dado de vinte faces e uma história que continua de onde vocês pararam.</p>
       <div class="hero-acoes"><button type="button" id="btnContinuar" class="btn cont-pill" hidden></button><button type="button" class="btn sec hero-b" data-lobby="abrir">Nova mesa</button><button type="button" class="btn sec hero-b" data-lobby="mesas">Ver mesas</button></div>
-      <div class="hero-links"><button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 29.1</button><button type="button" id="btnRetorno" class="nov-pill ret-pill">Sugestões e problemas</button></div>
+      <div class="hero-links"><button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 29.2</button><button type="button" id="btnRetorno" class="nov-pill ret-pill">Sugestões e problemas</button></div>
     </div>
   </div>
   <aside class="hub-nav" aria-label="Navegação da taverna"><small class="hub-rot">Taverna</small><div class="lobby-abas" role="tablist" aria-label="Seções da taverna"><button type="button" role="tab" data-lobby="perfil" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg><span>Perfil</span></button><button type="button" role="tab" data-lobby="mesas" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h18M5 10v9M19 10v9M7 10V6h10v4"/></svg><span>Mesas</span></button><button type="button" role="tab" data-lobby="novo" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg><span>Convites</span></button><button type="button" role="tab" data-lobby="abrir" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Nova mesa</span></button></div><div class="hub-conta" id="navConta"></div></aside>
@@ -2312,6 +2312,7 @@ async function avancar() {
   const manaMax = Math.max(6, (MANA_ARQ[C.arq] || 14) + (RACAS[C.raca]?.mana || 0));
   const nome = $('#cNome').value.trim();
   const kitIni = CRRegras.montarKit(C.arq, C.genero, C.kit); for (const it of g.kit) if (CRRegras.categoria(it) === 'geral' && !kitIni.itens.includes(it)) kitIni.itens.push(it);
+  kitIni.itens.push(CRRegras.ITEM_RESSURREICAO);
   { const v = CRRegras.fichaValida({ nivel: 1, atrib, pontosAtr: 0 }); if (!v.ok) return toast('Ficha inválida: ' + v.erros[0]); }
   $('#pAvancar').disabled = true;
   if (S.mesa?.iniciada) S.recemChegado = true;
@@ -2319,7 +2320,7 @@ async function avancar() {
     const ficha = {
       uid: S.me, nome, descricao: $('#cDesc').value.trim().slice(0, 200), genero: C.genero, identidade: IDENT[C.ident][0], pronomes: $('#cPron').value.trim() || IDENT[C.ident][1], idade: $('#cIdade').value.trim(),
       conceito: $('#cConceito').value.trim(), historia: $('#cHist').value.trim(), tracos: [...C.tracos], aparencia: { ...C.av },
-      raca: C.raca, especie: C.raca === 'fera' ? C.especie : 'humano', mana: manaMax, manaMax, arquetipo: C.arq, atrib, desv, hab, prat: {}, pontos: 0, sobrenatural: C.genero === 'fantastico' || Boolean(ARQ[C.arq].sobrenatural) || (Boolean(ARQ[C.arq].livre) && Object.keys(C.extra).some((q) => HAB[q] === 'arcano' && C.extra[q] > 0)), vida, vidaMax: vida, xp: 0, nivel: 1, moedas: g.moedas, inventario: kitIni.itens, equip: kitIni.equip, condicoes: [], criadoEm: Date.now(),
+      raca: C.raca, especie: C.raca === 'fera' ? C.especie : 'humano', mana: manaMax, manaMax, arquetipo: C.arq, atrib, desv, hab, prat: {}, pontos: 0, fenix: true, sobrenatural: C.genero === 'fantastico' || Boolean(ARQ[C.arq].sobrenatural) || (Boolean(ARQ[C.arq].livre) && Object.keys(C.extra).some((q) => HAB[q] === 'arcano' && C.extra[q] > 0)), vida, vidaMax: vida, xp: 0, nivel: 1, moedas: g.moedas, inventario: kitIni.itens, equip: kitIni.equip, condicoes: [], criadoEm: Date.now(),
       base: { ident: C.ident, atrib: { ...(C.atrib || {}) }, extra: { ...C.extra }, kit: C.kit ? { ...C.kit } : null, desv },
     };
     if (C.previo) { await salvarNaConta(ficha, C.previo === 'novo' ? null : C.previo); sairDoCriadorPrevio(); toast(`${nome} está guardado na sua conta.`); return; }
@@ -2416,7 +2417,7 @@ function editarVisual() {
 
 // ---------- Mesa ----------
 function abrirMesa(id) {
-  for (const u of S.subs) u(); S.subs = [];
+  for (const u of S.subs) u(); S.subs = []; try { clearTimeout(S.derrotaT); S.derrotaT = null; fecharDerrota(); } catch {}
   S.mesaId = id; S.mesa = null; S.chars = {}; S.msgs = []; S.visao = null; S.vistos = new Set(); S.falados = new Set(); S.loadT = Date.now(); renderLog.feito = false; S.assistir = false; S.pedidoEnviado = 0; S.recemChegado = false;
   presenca({ mesa: id });
   const timer = setTimeout(() => { if (!S.mesa) aviso('<b>Não foi possível carregar esta mesa agora.</b> Verifique a conexão.'); }, 10000);
@@ -2433,7 +2434,7 @@ function abrirMesa(id) {
     retomarMestre();
     if (!S.mesa.pensando && S.pend) tentarFila();
   }, () => aviso('A mesa ficou indisponível.')));
-  S.subs.push(S.db.collection(`mesas/${id}/personagens`).onSnapshot((q) => { const antes = S.chars[S.me]; S.chars = {}; for (const d of q.docs) S.chars[d.id] = d.data(); const depois = S.chars[S.me]; if (antes && depois) { avisosDe(antes, depois); if (depois.xp > antes.xp) efeito(depois.nivel > antes.nivel ? 'nivel' : 'xp'); if (depois.nivel > antes.nivel) { celebrar('Nível ' + depois.nivel, 'Você subiu de nível'); setTimeout(() => { if (innerWidth > 900) abrirAba('ficha'); }, 2200); } } renderMesa(); }));
+  S.subs.push(S.db.collection(`mesas/${id}/personagens`).onSnapshot((q) => { const antes = S.chars[S.me]; S.chars = {}; for (const d of q.docs) S.chars[d.id] = d.data(); const depois = S.chars[S.me]; if (antes && depois) { avisosDe(antes, depois); if (depois.xp > antes.xp) efeito(depois.nivel > antes.nivel ? 'nivel' : 'xp'); if (depois.nivel > antes.nivel) { celebrar('Nível ' + depois.nivel, 'Você subiu de nível'); setTimeout(() => { if (innerWidth > 900) abrirAba('ficha'); }, 2200); } if (CRRegras.estaCaido(antes) && !CRRegras.estaCaido(depois)) celebrar('De volta', depois.nome + ' se levanta'); } renderMesa(); checarDerrota(); darPena(); }));
   S.subs.push(S.db.collection(`mesas/${id}/msgs`).orderBy('t', 'desc').limit(120).onSnapshot((q) => {
     S.msgs = q.docs.map((d) => ({ id: d.id, ...d.data() })).reverse();
     for (const ch of q.docChanges()) if (ch.type === 'added') {
@@ -2739,7 +2740,7 @@ function fichaHTML(c, curta) {
   const nvx = nivelPorXP(c.xp || 0); const noNivel = Math.max(0, (c.xp || 0) - nvx.base), faixa = nvx.faixa;
   const heroi = `<div class="heroi ${curta ? 'curta' : ''}"><div class="retrato">${avatarDe(c, 120)}<span class="lvl" title="Nível ${esc(c.nivel)}"><span><small>NV</small>${esc(c.nivel)}</span></span></div><div><b class="nome">${esc(c.nome)}</b><div class="tags"><span class="tag ori">${esc(ARQ[c.arquetipo]?.nome || 'Aventureiro')}</span>${RACAS[c.raca] ? `<span class="tag">${esc(RACAS[c.raca].nome)}</span>` : ''}<span class="tag">${esc(GEN[c.genero]?.nome || '')}</span>${c.pronomes ? `<span class="tag">${esc(c.pronomes)}</span>` : ''}${c.idade ? `<span class="tag">${esc(c.idade)}</span>` : ''}</div>${c.conceito ? `<span class="conc">${esc(c.conceito)}</span>` : ''}</div></div>`;
   const medidores = `<div class="medidores">${barra('pm', manaDe(c), manaMaxDe(c), 'mana')}<div class="medidor vida"><span class="ico">${svgI(ICO_VIDA, 18, 0)}</span><div class="trilho"><i style="width:${pct}%"></i><em>${esc(c.vida)} / ${esc(c.vidaMax)}<small>vida</small></em></div></div>${curta ? '' : `<div class="medidor xp"><span class="ico">${svgI(ICO_XP, 18, 0)}</span><div class="trilho"><i style="width:${Math.min(100, Math.round((noNivel / faixa) * 100))}%"></i><em>${noNivel} / ${faixa}<small>${c.nivel >= NIVEL_MAX ? 'nível máximo' : 'XP para o nível ' + esc(c.nivel + 1)}</small></em></div></div>`}</div>`;
-  const conds = (c.condicoes || []).includes('caído') && c.uid === S.me ? `<p class="ajuda" style="margin:-.3rem 0 .8rem;background:light-dark(#ffe1dc,#4a2020)"><b>Você está caído.</b> Peça a um aliado para socorrer (aba Grupo), use uma poção ou descanse fora do combate.</p>` + (c.condicoes?.length ? `<div class="chips" style="margin:-.4rem 0 .6rem">${c.condicoes.map((x) => `<span class="chip mal">${esc(x)}</span>`).join('')}</div>` : '') : c.condicoes?.length ? `<div class="chips" style="margin:-.4rem 0 .6rem">${c.condicoes.map((x) => `<span class="chip mal">${esc(x)}</span>`).join('')}</div>` : '';
+  const conds = (c.condicoes || []).includes('caído') && c.uid === S.me ? `<p class="ajuda" style="margin:-.3rem 0 .8rem;background:light-dark(#ffe1dc,#4a2020)"><b>${c.aguarda ? 'Você caiu e espera o grupo.' : 'Você caiu.'}</b> Poção e descanso não levantam ninguém. <button type="button" class="btn sm" data-derrota="1">Ver minhas opções</button></p>` + (c.condicoes?.length ? `<div class="chips" style="margin:-.4rem 0 .6rem">${c.condicoes.map((x) => `<span class="chip mal">${esc(x)}</span>`).join('')}</div>` : '') : c.condicoes?.length ? `<div class="chips" style="margin:-.4rem 0 .6rem">${c.condicoes.map((x) => `<span class="chip mal">${esc(x)}</span>`).join('')}</div>` : '';
   if (curta) return heroi + medidores + conds;
   const pts = c.pontos || 0, eu = c.uid === S.me;
   const sub = S.subFicha || 'pericias';
@@ -2857,7 +2858,7 @@ function renderPainel() {
   else if (S.aba === 'mapa') { renderMapaPainel(p, m); return; }
   else if (S.aba === 'grupo') {
     const ids = Object.keys(m.jogadores || {});
-    p.innerHTML = `<div class="sec" style="margin-top:0"><h4>Jogadores <small style="font-weight:700;color:var(--soft)">${ids.length}/${vagas(m)}</small></h4></div>` + equipe().map((e) => { const c = e.c; const caido = e.tipo === 'jogador' && (c.condicoes || []).includes('caído') && c.uid !== S.me && sentado(); const nv = nivelPorXP(c.xp || 0); return `<div class="membro-card">${caido ? `<button class="btn sm perigo" style="float:right" data-socorrer="${esc(c.uid)}">Socorrer</button>` : ''}<button type="button" class="mc-top" data-hud="${esc(e.chave)}"><span class="hr">${retratoDe(e, 52)}</span><span><b>${esc(c.nome)}</b>${e.tipo === 'jogador' ? tagDe(c.uid) : ''}<small>${e.tipo === 'aliado' ? 'Companheiro' : 'Jogador'} · ${esc(subDe(c))}${c.idade ? ' · ' + esc(c.idade) : ''} · Nv ${esc(c.nivel || 1)}</small></span></button><div class="medidores mini">${barra('vida', c.vida, c.vidaMax, 'PV')}${barra('pm', manaDe(c), manaMaxDe(c), 'PM')}${barra('xp', Math.max(0, (c.xp || 0) - nv.base), nv.faixa, 'XP')}</div></div>`; }).join('') +
+    p.innerHTML = `<div class="sec" style="margin-top:0"><h4>Jogadores <small style="font-weight:700;color:var(--soft)">${ids.length}/${vagas(m)}</small></h4></div>` + equipe().map((e) => { const c = e.c; const caido = e.tipo === 'jogador' && (c.condicoes || []).includes('caído') && c.uid !== S.me && sentado(); const nv = nivelPorXP(c.xp || 0); return `<div class="membro-card">${caido ? `<button class="btn sm perigo" style="float:right" data-socorrer="${esc(c.uid)}" title="Gasta uma Pena de fênix da sua bolsa">Reviver${CRRegras.indiceRessurreicao(meuChar()?.inventario) >= 0 ? '' : ' (sem pena)'}</button>` : ''}<button type="button" class="mc-top" data-hud="${esc(e.chave)}"><span class="hr">${retratoDe(e, 52)}</span><span><b>${esc(c.nome)}</b>${e.tipo === 'jogador' ? tagDe(c.uid) : ''}<small>${e.tipo === 'aliado' ? 'Companheiro' : 'Jogador'} · ${esc(subDe(c))}${c.idade ? ' · ' + esc(c.idade) : ''} · Nv ${esc(c.nivel || 1)}</small></span></button><div class="medidores mini">${barra('vida', c.vida, c.vidaMax, 'PV')}${barra('pm', manaDe(c), manaMaxDe(c), 'PM')}${barra('xp', Math.max(0, (c.xp || 0) - nv.base), nv.faixa, 'XP')}</div></div>`; }).join('') +
       (ids.length < vagas(m) ? `<p class="dica">${vagas(m) - ids.length} ${vagas(m) - ids.length === 1 ? 'cadeira livre' : 'cadeiras livres'}.</p><button class="btn sec" id="convidarPainel">Convidar amigos</button>` : '') +
       (!sentado() && ids.length < vagas(m) ? '<button class="btn" id="sentar" style="margin-left:.4rem">Sentar nesta mesa</button>' : '') +
       (innerWidth <= 900 ? bastidoresHTML(m) : '') +
@@ -3010,7 +3011,7 @@ REGRAS DO JOGO
 - ITENS: em "itens_ganhos" diga o "tipo" do item: arma, armadura, amuleto, consumivel ou outro. Pode dizer tambem "raridade": comum, incomum, raro, epico ou lendario (epico e lendario so em marcos grandes da historia); sem ela, o jogo sorteia. Seja comedido com equipamentos bons.
 - MANA (PM): magias e manobras especiais gastam Mana; a página desconta. Em sugestões de magia ou manobra você pode informar "custoMana" (0 a 8). Use "efeitos.mana" (qtd de -10 a 10) para fontes de Mana da história.
 - COMPANHEIROS: o grupo pode recrutar até 4 NPCs (por conversa, pagamento ou amizade). Quando alguém aceitar se juntar, use "efeitos.aliado_novo" {"nome","raca":"humano|elfo|anao|meioorc|pequenino|fera","arquetipo":"guerreiro|ladino|diplomata|erudito|cacador|mistico","idade","especie" (se for fera)}. Eles lutam junto, falam em "falas" e evoluem sozinhos. Use "efeitos.dano_aliado" e "efeitos.cura_aliado" quando fizer sentido, e "efeitos.aliado_sai" se alguém for embora. Dê voz e personalidade a eles.
-- QUEDA: personagem com vida 0 fica "caído" e não morre. Se todos caírem, narre uma captura, fuga ou resgate e cure um pouco em "efeitos.cura" para a história seguir. Nunca termine a campanha por derrota.
+- QUEDA: personagem com vida 0 fica "caído": está fora da cena, não age nem fala. Narre a queda com peso e sem detalhe gráfico. Você NÃO cura nem levanta quem caiu ("efeitos.cura" é ignorado para caídos): quem decide a volta é o próprio jogador, ou um aliado com uma Pena de fênix. Se todos caírem, narre o que os inimigos fazem com a cena e pare aí. Pena de fênix é rara: só dê outra como recompensa de um marco importante.
 @@MAPA@@
 - MEMÓRIA: use "cronica_de_capitulos_anteriores" para lembrar fatos, NPCs e promessas antigas e fazê-los voltar à história.
 - Mantenha um resumo da história em "resumo" (até 700 caracteres), atualizando o anterior.
@@ -3135,7 +3136,7 @@ async function aplicarEfeitos(ef, extrasXp, extrasConq) {
   const mud = {};
   const pega = (uid) => { if (!S.chars[uid]) return null; if (!mud[uid]) { mud[uid] = JSON.parse(JSON.stringify(S.chars[uid])); mud[uid].condicoes ||= []; mud[uid].inventario ||= []; } return mud[uid]; };
   for (const d of (ef.dano || []).slice(0, 4)) { const c = pega(d.uid); const r = rolarExpr(d.dados); if (!c || !r) continue; const dn = reduzDano(c, r.total); c.vida = Math.max(0, c.vida - dn); linhas.push(`${c.nome} sofre ${dn} de dano (${r.expr}: ${r.vals.join('+')})${d.motivo ? ', ' + txt(d.motivo, 80) : ''}.`); if (c.vida === 0 && !c.condicoes.includes('caído')) { c.condicoes.push('caído'); linhas.push(`${c.nome} cai, sem forças.`); } }
-  for (const d of (ef.cura || []).slice(0, 4)) { const c = pega(d.uid); const r = rolarExpr(d.dados); if (!c || !r) continue; const antes = c.vida; c.vida = Math.min(c.vidaMax, c.vida + r.total); if (c.vida > 0) c.condicoes = c.condicoes.filter((x) => x !== 'caído'); linhas.push(`${c.nome} recupera ${c.vida - antes} de vida.`); }
+  for (const d of (ef.cura || []).slice(0, 4)) { const c = pega(d.uid); const r = rolarExpr(d.dados); if (!c || !r || c.condicoes.includes('caído')) continue; const antes = c.vida; c.vida = Math.min(c.vidaMax, c.vida + r.total); linhas.push(`${c.nome} recupera ${c.vida - antes} de vida.`); }
   for (const d of [...(ef.xp || []).slice(0, 2), ...(extrasXp || [])]) { const c = pega(d.uid); if (!c) continue; const q = clamp(d.qtd, 0, d.extra ? 60 : 20); if (!q) continue; ganharXP(c, q, d.tipo === 'combate' ? 'combate' : 'saber', linhas, d.motivo ? txt(d.motivo, 40) : 'história'); }
   for (const d of (ef.moedas || []).slice(0, 2)) { const c = pega(d.uid); if (!c) continue; let q = clamp(d.qtd, -50, 50); if (!q) continue; if (q < 0) { const nv = S.mesa.conversa && S.mesa.npcs?.[chaveNpc(S.mesa.conversa)]; const f = nv && !nv.morto ? PRECO_REL[String(clamp(nv.relacao || 0, -3, 3))] : 1; if (f !== 1) { q = -Math.max(1, Math.round(-q * f)); linhas.push(f > 1 ? `${nv.nome} cobra mais caro de quem não confia.` : `${nv.nome} faz um preço de amigo.`); } } c.moedas = Math.max(0, c.moedas + q); linhas.push(`${c.nome} ${q > 0 ? 'ganha' : 'gasta'} ${Math.abs(q)} moedas.`); }
   for (const d of (ef.itens_ganhos || []).slice(0, 3)) { const c = pega(d.uid); const it = txt(d.item, 40); if (!c || !it || c.inventario.length >= 20) continue; const rar = CRRegras.RARIDADES[d.raridade] ? d.raridade : CRRegras.raridade(it) !== 'comum' ? CRRegras.raridade(it) : CRRegras.sortearRaridade(rolar(100), c.nivel || 1); c.inventario.push({ nome: it, slot: SLOTS[d.tipo] ? d.tipo : 'outro', raridade: rar }); linhas.push(`${c.nome} recebe: ${it}${rar !== 'comum' ? ` (${CRRegras.RARIDADES[rar].nome})` : ''}.`); }
@@ -3386,7 +3387,9 @@ async function chamarMestre(gatilho) {
 
 async function agir(texto, sug) {
   const c = meuChar(); if (!c || !texto.trim()) return;
+  if (CRRegras.estaCaido(c)) return abrirDerrota(true);
   if (S.mesa.teste) return toast('Resolva o teste pendente primeiro.');
+  if (!sug && CRRegras.ehDesistencia(texto)) return desistir();
   const fala = Boolean(sug?.fala) || /^["“].*["”]$/.test(texto.trim()) || (!sug && modoFalaAtivo());
   if (sug && HAB[sug.pericia]) return abrirRolagem({ origem: 'sug', texto, pericia: sug.pericia, dif: sug.dif, nota: sug.nota, custo: sug.custo, fala, rompe: sug.rompe === true, risco: sug.risco || '' });
   const pericia = S.pilula?.manual ? S.pilula.pericia : periciaDoTexto(texto);
@@ -3868,8 +3871,9 @@ function iniciarConta() {
   const ac = $('#mAcesso'); if (ac && ls.get('cr-mesa-acesso') === 'privada') ac.value = 'privada';
 }
 // ---------- Notas de atualização ----------
-const VERSAO = 29.1;
+const VERSAO = 29.2;
 const NOVIDADES = [
+  { v: 29.2, data: '29/12/2026', titulo: 'Derrota e volta', novo: ['Quem chega a 0 de vida cai de verdade e vê a tela de derrota, com três caminhos: voltar agora perdendo metade do nível, esperar o grupo ou aceitar o abismo e criar outro personagem.', 'Pena de fênix: cada personagem tem uma na bolsa. Use na aba Equipe para trazer de volta um aliado caído.', 'O personagem pode desistir da vida: escreva isso na ação e confirme.'], corrigido: ['Poção, descanso e cura do Mestre não levantam mais quem caiu.'] },
   { v: 29.1, data: '29/12/2026', titulo: 'Ajustes organizados', novo: ['A janela de Ajustes agora tem abas: Gráficos, Música e som, Acessibilidade e Conta.', 'A escolha de trilha passou a se chamar Estilo da música, com Clássicas e Modernas.'], corrigido: [] },
   { v: 29, data: '29/12/2026', titulo: 'Cenário com vida e tela mais limpa', novo: ['O cenário de fundo ganhou árvores, casas, um castelo, pedras, estrada, capim e flores, de dia e de noite.', 'Na mesa, cada bloco (objetivo, inimigos, teste, opções e ações de combate) tem um botão para minimizar e outro para trazer de volta.', 'Em Ajustes dá para deixar os avisos de XP, itens e vida discretos ou ocultos.', 'Cartões e painéis mais arredondados, com resposta ao clique.'], corrigido: [] },
   { v: 28, data: '29/12/2026', titulo: 'Tema claro e trilha autoral', novo: ['Tema claro: em Ajustes, escolha entre Escuro (noite) e Claro (dia). No claro, o fundo vira manhã na planície e os painéis ficam em tons de pergaminho.', 'Trilha sonora autoral: cinco músicas do Murilo tocam conforme o momento — taverna e salão, exploração, combate, perigo e mistério.', 'Em Ajustes dá para voltar à trilha sintetizada quando quiser.'], corrigido: [] },
@@ -3945,11 +3949,12 @@ function comoJogar() {
 const CURATIVO = /po[cç][aã]o|ervas?|cura|t[oô]nico|bandagem|curativo|elixir|ung[uü]ento|rem[eé]dio/i;
 async function descansar() {
   const c = meuChar(), m = S.mesa; if (!c) return;
+  if (CRRegras.estaCaido(c)) return abrirDerrota(true);
   if ((m.inimigos || []).some((e) => e.vida > 0)) return toast('Não dá para descansar no meio de um combate.');
   if (c.descansoEm === (m.local || '') ) return toast('Você já descansou neste lugar. Siga a aventura e descanse no próximo.');
   const cura = Math.ceil(c.vidaMax / 2);
   const vida = Math.min(c.vidaMax, c.vida + cura);
-  const condicoes = (c.condicoes || []).filter((x) => !['exausto', 'assustado', 'caído'].includes(x));
+  const condicoes = (c.condicoes || []).filter((x) => !['exausto', 'assustado'].includes(x));
   try {
     const mana = Math.min(manaMaxDe(c), manaDe(c) + Math.ceil(manaMaxDe(c) / 2));
     await S.db.doc(`mesas/${S.mesaId}/personagens/${S.me}`).update({ vida, mana, manaMax: manaMaxDe(c), condicoes, descansoEm: m.local || '' });
@@ -3959,21 +3964,90 @@ async function descansar() {
   } catch { toast('Não foi possível descansar agora.'); }
 }
 async function socorrer(uid) {
-  const eu = meuChar(), alvo = S.chars[uid]; if (!eu || !alvo || !(alvo.condicoes || []).includes('caído')) return;
-  const mm = modDe(habDe(eu)['Medicina'] ?? 6); const nat = rolar(20), total = nat + mm;
-  const ok = total >= 10;
-  const cura = ok ? rolar(4) + 1 : 0;
+  const eu = meuChar(), alvo = S.chars[uid]; if (!eu || !alvo) return;
+  const r = CRRegras.reviverPorAliado(eu, alvo);
+  if (!r.ok) { toast(r.erro); renderMesa(); return; }
   try {
-    await S.db.collection(`mesas/${S.mesaId}/msgs`).add({ t: Date.now(), autor: 'dado', uid: S.me, nome: eu.nome, expr: '1d20', lados: 20, natural: nat, total, motivo: `socorrer ${alvo.nome}`, detalhe: `d20 ${nat} ${fmtMod(mm)} (Medicina) = ${total} contra CD 10`, grau: ok ? 'Sucesso' : 'Falha' });
-    if (ok) {
-      await S.db.doc(`mesas/${S.mesaId}/personagens/${uid}`).update({ vida: Math.max(1, cura), condicoes: (alvo.condicoes || []).filter((x) => x !== 'caído') });
-      await S.db.collection(`mesas/${S.mesaId}/msgs`).add({ t: Date.now() + 1, autor: 'sistema', texto: `${eu.nome} socorre ${alvo.nome}, que se levanta com ${Math.max(1, cura)} de vida.` });
-    } else await S.db.collection(`mesas/${S.mesaId}/msgs`).add({ t: Date.now() + 1, autor: 'sistema', texto: `${eu.nome} tenta socorrer ${alvo.nome}, mas ainda não consegue. Tente de novo.` });
-  } catch { toast('Não foi possível socorrer agora.'); }
+    await S.db.doc(`mesas/${S.mesaId}/personagens/${S.me}`).update({ inventario: r.inventario });
+    await S.db.doc(`mesas/${S.mesaId}/personagens/${uid}`).update({ vida: r.vida, condicoes: r.condicoes, aguarda: false });
+    await S.db.collection(`mesas/${S.mesaId}/msgs`).add({ t: Date.now(), autor: 'sistema', texto: `${eu.nome} usa ${r.item} e traz ${alvo.nome} de volta, com ${r.vida} de vida.` });
+    efeito('xp');
+  } catch { toast('Não foi possível reviver agora.'); }
+}
+// ----- v29.2: derrota -----
+const PERTO_DE_PE = () => Object.keys(S.mesa?.jogadores || {}).filter((id) => id !== S.me && S.mesa.jogadores[id] && S.chars[id] && !CRRegras.estaCaido(S.chars[id]));
+function fecharDerrota() { document.getElementById('derrota')?.remove(); document.documentElement.classList.remove('em-derrota'); }
+/** Tela de derrota: só o dono do personagem vê. forcar = reabrir mesmo se ele escolheu esperar. */
+function abrirDerrota(forcar) {
+  const c = meuChar(); if (!c || !CRRegras.estaCaido(c) || !sentado()) return fecharDerrota();
+  if (c.aguarda && !forcar) return;
+  const r = CRRegras.reviverComPerda(c), de = PERTO_DE_PE(), comPena = de.filter((id) => CRRegras.indiceRessurreicao(S.chars[id].inventario) >= 0);
+  const espera = !de.length ? 'Não há ninguém de pé no grupo para trazer você de volta.' : comPena.length ? `${S.chars[comPena[0]].nome} tem uma ${CRRegras.ITEM_RESSURREICAO} na bolsa.` : `Ninguém do grupo tem uma ${CRRegras.ITEM_RESSURREICAO} agora, mas alguém pode conseguir.`;
+  let el = document.getElementById('derrota');
+  if (!el) { el = document.createElement('div'); el.id = 'derrota'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'derrotaTit'); document.body.append(el); }
+  document.documentElement.classList.add('em-derrota');
+  el.innerHTML = `<div class="dr-cx"><div class="dr-ret">${avatarDe(c, 112)}</div><h2 id="derrotaTit">${esc(c.nome)} caiu</h2><p class="dr-sub">Nível ${esc(c.nivel || 1)} · a história segue sem você até uma escolha ser feita.</p>
+    <div class="dr-ops">
+      <button type="button" class="dr-op" data-dr="voltar"><b>Voltar agora</b><span>${r.perdidos ? `Perde metade do nível: do ${c.nivel} para o ${r.nivel}. Vida máxima ${r.vidaMax}.` : 'Você está no nível 1: volta sem perder nível.'} Levanta com ${r.vida} de vida.</span></button>
+      <button type="button" class="dr-op" data-dr="esperar" ${de.length ? '' : 'disabled'}><b>Esperar o grupo</b><span>Um aliado usa uma ${CRRegras.ITEM_RESSURREICAO} em você (aba Equipe) e você volta sem perder nada. ${esc(espera)}</span></button>
+      <button type="button" class="dr-op dr-fim" data-dr="abismo"><b>Aceitar o abismo</b><span>${esc(c.nome)} se vai para sempre, com nível e itens. Você cria um personagem novo, do zero.</span></button>
+    </div>${c.aguarda ? '<p class="dr-nota">Você está esperando o grupo. Pode mudar de ideia aqui.</p>' : ''}</div>`;
+  el.querySelector('.dr-op').focus();
+}
+async function escolhaDerrota(k, b) {
+  const c = meuChar(); if (!c) return fecharDerrota();
+  const ref = S.db.doc(`mesas/${S.mesaId}/personagens/${S.me}`), msgs = S.db.collection(`mesas/${S.mesaId}/msgs`);
+  try {
+    if (k === 'voltar') {
+      const r = CRRegras.reviverComPerda(c); if (!r.ok) return fecharDerrota();
+      if (r.perdidos && !(await confirmar('Voltar agora?', `${c.nome} cai do nível ${c.nivel} para o ${r.nivel}. Não dá para desfazer.`, 'Voltar', true))) return;
+      b.disabled = true;
+      await ref.update({ nivel: r.nivel, xp: nivelPorXP(0).base + xpAteNivel(r.nivel), vidaMax: r.vidaMax, vida: r.vida, manaMax: r.manaMax, mana: r.mana, condicoes: r.condicoes, aguarda: false, postura: null });
+      await msgs.add({ t: Date.now(), autor: 'sistema', texto: r.perdidos ? `${c.nome} se levanta, mas paga o preço: volta ao nível ${r.nivel}.` : `${c.nome} se levanta.` });
+      fecharDerrota();
+    } else if (k === 'esperar') {
+      b.disabled = true;
+      await ref.update({ aguarda: true });
+      if (!c.aguarda) await msgs.add({ t: Date.now(), autor: 'sistema', texto: `${c.nome} caiu e espera que o grupo use uma ${CRRegras.ITEM_RESSURREICAO}.` });
+      fecharDerrota(); toast('Você espera o grupo. Abra a Ficha para mudar de ideia.');
+    } else if (k === 'abismo') {
+      if (!(await confirmar('Aceitar o abismo?', `${c.nome} é apagado desta mesa para sempre, com nível e itens. Você cria outro personagem do zero.`, 'Aceitar o abismo', true))) return;
+      b.disabled = true;
+      await S.db.doc(`mesas/${S.mesaId}/guardados/${S.me}`).delete().catch(() => {});
+      await msgs.add({ t: Date.now(), autor: 'sistema', texto: `${c.nome} aceita o abismo e não volta mais.` }).catch(() => {});
+      await ref.delete();
+      fecharDerrota(); toast('Crie um novo personagem para continuar nesta mesa.');
+    }
+  } catch { b.disabled = false; toast('Não foi possível agora. Tente de novo.'); }
+}
+async function desistir() {
+  const c = meuChar(); if (!c || CRRegras.estaCaido(c)) return;
+  if (!(await confirmar('Desistir da vida?', `${c.nome} tomba agora, e você vai para a tela de derrota para decidir o que vem depois.`, 'Desistir', true))) return;
+  try {
+    await S.db.doc(`mesas/${S.mesaId}/personagens/${S.me}`).update({ vida: 0, condicoes: [...new Set([...(c.condicoes || []), 'caído'])], aguarda: false });
+    await S.db.collection(`mesas/${S.mesaId}/msgs`).add({ t: Date.now(), autor: 'sistema', texto: `${c.nome} desiste de seguir em frente e tomba.` });
+  } catch { toast('Não foi possível agora.'); }
+}
+document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-dr]'); if (b && !b.disabled) escolhaDerrota(b.dataset.dr, b); else if (e.target.closest?.('[data-derrota]')) abrirDerrota(true); });
+/** Chamado a cada mudança das fichas: abre ou fecha a tela conforme o estado do meu personagem. */
+function checarDerrota() {
+  const c = meuChar();
+  if (!c || !CRRegras.estaCaido(c) || !sentado()) return fecharDerrota();
+  if (document.getElementById('derrota')) return abrirDerrota(true);
+  if (c.aguarda || S.derrotaT) return;
+  S.derrotaT = setTimeout(() => { S.derrotaT = null; abrirDerrota(); }, 1600);   // deixa o golpe final aparecer antes
+}
+/** Uma Pena de fênix por personagem (os criados antes da 29.2 recebem ao abrir a mesa). */
+function darPena() {
+  const c = meuChar(); if (!c || c.fenix || S.penaEm === S.mesaId || !sentado()) return;
+  S.penaEm = S.mesaId;
+  S.db.doc(`mesas/${S.mesaId}/personagens/${S.me}`).update({ fenix: true, inventario: [...(c.inventario || []), CRRegras.ITEM_RESSURREICAO] }).catch(() => { S.penaEm = null; });
 }
 async function usarItem(i) {
   const c = meuChar(); const it = c?.inventario?.[i]; if (!it) return;
   const nome = itemNome(it);
+  if (CRRegras.estaCaido(c)) return abrirDerrota(true);
+  if (CRRegras.ehRessurreicao(it)) return toast('Guarde para um aliado caído: use na aba Equipe, no botão Reviver.');
   if (CRRegras.categoria(it) === 'invocacao') return usarInvocacao(i);
   if (ELIXIR.test(nome)) {
     if (manaDe(c) >= manaMaxDe(c)) return toast('Sua mana já está cheia. Guarde para quando precisar.');
@@ -4037,6 +4111,7 @@ const modDe = (v) => Math.floor((Number(v ?? 6) - 10) / 4);
 const fmtMod = (m) => (m >= 0 ? '+' + m : String(m).replace('-', '−'));
 const pratParaSubir = (v) => 2 + Math.floor(v / 5);
 const xpDoNivel = (n) => 15 + 5 * (n - 1);
+function xpAteNivel(n) { let acc = 0; for (let k = 1; k < n; k++) acc += xpDoNivel(k); return acc; }
 function nivelPorXP(xp) { let n = 1, acc = 0; while (n < NIVEL_MAX && xp >= acc + xpDoNivel(n)) { acc += xpDoNivel(n); n++; } return { n, base: acc, faixa: xpDoNivel(n) }; }
 const ARQ = {
   guerreiro: { nome: 'Guerreiro', desc: 'Luta como ninguém, mas tropeça nas palavras', vida: 24, hab: { 'Armas pesadas': 26, 'Armas leves': 20, 'Defesa': 22, 'Briga': 18, 'Atletismo': 18, 'Resistência': 22, 'Intimidação': 14, 'Persuasão': 2, 'Negociação': 2, 'Enganação': 2, 'Conhecimento': 2, 'Prestidigitação': 2 } },
@@ -4995,7 +5070,7 @@ function rota() {
   const cod = h.match(/^mesa[-=]([A-Za-z0-9]{4,8})$/);
   if (cod && S.db) { history.replaceState(null, '', '#'); entrarComCodigo(cod[1], true); return; }
   if (h.startsWith('m-') && S.db) abrirMesa(h.slice(2));
-  else { for (const u of S.subs) u(); S.subs = []; S.mesaId = null; S.visao = null; $('#onde').textContent = ''; mostrar('lobby'); try { renderPerfil(); } catch {} presenca({ mesa: null, ped: null }); if (S.lobbyAba && S.mesas.some((m) => m.jogadores?.[S.me])) abaLobby('mesas'); }
+  else { for (const u of S.subs) u(); S.subs = []; try { clearTimeout(S.derrotaT); S.derrotaT = null; fecharDerrota(); } catch {} S.mesaId = null; S.visao = null; $('#onde').textContent = ''; mostrar('lobby'); try { renderPerfil(); } catch {} presenca({ mesa: null, ped: null }); if (S.lobbyAba && S.mesas.some((m) => m.jogadores?.[S.me])) abaLobby('mesas'); }
 }
 addEventListener('hashchange', rota);
 

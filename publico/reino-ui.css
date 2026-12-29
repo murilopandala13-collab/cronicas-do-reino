@@ -386,3 +386,25 @@ html:not(.sem-anim) :is(button,.btn,[role=tab]):not(:disabled):active{transform:
   :root[data-estilo=noite].cv-vivo .hub-nav{background:rgba(var(--cr-s1-rgb),.7);backdrop-filter:blur(22px) saturate(1.35);-webkit-backdrop-filter:blur(22px) saturate(1.35)}
   :root[data-estilo=noite] #modal .cx{box-shadow:0 24px 70px rgba(0,0,0,.35)!important}
 }
+
+/* ===== 13. Tela de derrota (todos os estilos) ===== */
+html.em-derrota #toast{z-index:70}
+html.em-derrota #avisos{display:none}
+#derrota{position:fixed;inset:0;z-index:58;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));overflow:auto;background:radial-gradient(120% 90% at 50% 0%,rgba(92,16,22,.72),rgba(8,6,10,.94) 62%);backdrop-filter:blur(6px) saturate(.6);-webkit-backdrop-filter:blur(6px) saturate(.6);animation:dr-entra .5s ease both}
+#derrota .dr-cx{width:min(560px,100%);text-align:center;color:#f3ece6}
+#derrota .dr-ret{width:112px;height:112px;margin:0 auto 14px;border-radius:50%;overflow:hidden;filter:grayscale(1) brightness(.72);box-shadow:0 0 0 2px rgba(255,255,255,.16),0 18px 50px rgba(0,0,0,.6)}
+#derrota .dr-ret>*{width:100%;height:100%;display:block}
+#derrota h2{margin:0;font-size:clamp(1.7rem,6vw,2.5rem);letter-spacing:.01em;color:#fff}
+#derrota .dr-sub{margin:.35rem 0 1.3rem;color:#cdbfb8;font-size:.95rem}
+#derrota .dr-ops{display:grid;gap:10px;text-align:left}
+#derrota .dr-op{display:block;width:100%;min-height:64px;padding:14px 18px;border-radius:18px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);color:inherit;font:inherit;cursor:pointer;transition:transform .15s ease,background .15s ease,border-color .15s ease}
+#derrota .dr-op b{display:block;font-size:1.05rem;color:#fff;margin-bottom:2px}
+#derrota .dr-op span{display:block;font-size:.88rem;line-height:1.45;color:#d6cbc5}
+#derrota .dr-op:hover:not(:disabled),#derrota .dr-op:focus-visible{background:rgba(255,255,255,.13);border-color:rgba(255,255,255,.34);transform:translateY(-1px);outline:none}
+#derrota .dr-op:active:not(:disabled){transform:scale(.985)}
+#derrota .dr-op:disabled{opacity:.5;cursor:not-allowed}
+#derrota .dr-op.dr-fim{border-color:rgba(226,86,86,.5);background:rgba(150,28,34,.22)}
+#derrota .dr-op.dr-fim b{color:#ffb9b3}
+#derrota .dr-nota{margin:1rem 0 0;font-size:.85rem;color:#cdbfb8}
+@keyframes dr-entra{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){#derrota{animation:none}#derrota .dr-op{transition:none}}
