@@ -20,17 +20,19 @@
 #login form{width:min(400px,100%);background:#fffaf0;color:#2b1d14;border:3px solid #2b1d14;border-radius:24px;box-shadow:0 8px 0 #0c0816;padding:1.5rem}
 #login h1{font-family:Fredoka,Nunito,sans-serif;margin:0 0 .3rem;font-size:1.9rem;color:#c2410c}
 #login p{margin:0 0 1rem;color:#7a5a3c;font-weight:600}
-#login label{display:block;font-weight:800;margin:.6rem 0 .25rem;font-size:.9rem}
+#login label{display:block;font-weight:800;margin:.6rem 0 .25rem;font-size:.9rem;color:#2b1d14}
+#login .ou{text-align:center;margin:.9rem 0 .5rem;color:#7a5a3c;font-weight:800;font-size:.85rem}
+#lgGoogle{display:flex;justify-content:center;min-height:44px}
 #login input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:.65rem .75rem;border:2.5px solid #2b1d14;border-radius:14px;background:#fff}
 #login button{margin-top:1rem;width:100%;min-height:48px;border:2.5px solid #2b1d14;border-radius:14px;background:#ff7a2f;color:#fff;font:700 1.05rem Fredoka,Nunito,sans-serif;box-shadow:0 4px 0 #2b1d14;cursor:pointer}
 #login .erro{color:#c2412d;font-weight:800;min-height:1.3em;margin:.6rem 0 0}`;
       document.head.append(st);
       const f = document.createElement('div'); f.id = 'login';
-      f.innerHTML = `<form><h1>Crônicas do Reino</h1><p>Entre com um nome e uma senha. Se o nome for novo, a conta é criada na hora.</p>
-<label for="lgNome">Nome</label><input id="lgNome" autocomplete="username" maxlength="30" required>
+      f.innerHTML = `<form><h1>Crônicas do Reino</h1><p>Entre com um nome ou e-mail e uma senha. Se for novo, a conta é criada na hora.</p>
+<label for="lgNome">Nome ou e-mail</label><input id="lgNome" autocomplete="username" maxlength="120" required>
 <label for="lgSenha">Senha</label><input id="lgSenha" type="password" autocomplete="current-password" required minlength="4">
 ${eu.convite ? '<label for="lgCod">Código de convite (só para contas novas)</label><input id="lgCod" autocomplete="off">' : ''}
-<button>Entrar na taverna</button><p class="erro" role="alert"></p></form>`;
+<button>Entrar na taverna</button><div class="ou" hidden>ou</div><div id="lgGoogle" hidden></div><p class="erro" role="alert"></p></form>`;
       document.body.append(f);
       // Música calma na entrada (começa no primeiro toque, como o navegador exige) e botão de mudo.
       try {
@@ -42,13 +44,28 @@ ${eu.convite ? '<label for="lgCod">Código de convite (só para contas novas)</l
         f.addEventListener('pointerdown', tocar, { once: true }); f.addEventListener('keydown', tocar, { once: true });
         pinta(); f.append(mudo);
       } catch (e) { console.warn('[som]', e); }
+      // /api/entrar só devolve id e nome; a configuração de voz e música vem de /api/eu.
+      const entrou = async (r) => { eu = { ...r, ...(await api('/api/eu').catch(() => ({}))) }; f.remove(); ok(); };
+      // v23: botão do Google, só quando o servidor tem GOOGLE_CLIENT_ID. Sem rede até o Google, fica o formulário normal.
+      if (eu.googleClientId) {
+        const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
+        sc.onload = () => {
+          try {
+            window.google.accounts.id.initialize({ client_id: eu.googleClientId, callback: async (resp) => {
+              try { await entrou(await api('/api/entrar/google', { credential: resp.credential, codigo: f.querySelector('#lgCod')?.value || '' })); }
+              catch (err) { f.querySelector('.erro').textContent = err.message; }
+            } });
+            const cx = f.querySelector('#lgGoogle');
+            window.google.accounts.id.renderButton(cx, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill', locale: 'pt-BR', width: 280 });
+            cx.hidden = false; f.querySelector('.ou').hidden = false;
+          } catch (e) { console.warn('[google]', e); }
+        };
+        document.head.append(sc);
+      }
       f.querySelector('form').addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
-          eu = await api('/api/entrar', { nome: f.querySelector('#lgNome').value, senha: f.querySelector('#lgSenha').value, codigo: f.querySelector('#lgCod')?.value || '' });
-          // /api/entrar só devolve id e nome; a configuração de voz e música vem de /api/eu.
-          eu = { ...eu, ...(await api('/api/eu').catch(() => ({}))) };
-          f.remove(); ok();
+          await entrou(await api('/api/entrar', { nome: f.querySelector('#lgNome').value, senha: f.querySelector('#lgSenha').value, codigo: f.querySelector('#lgCod')?.value || '' }));
         } catch (err) { f.querySelector('.erro').textContent = err.message; }
       });
       f.querySelector('#lgNome').focus();

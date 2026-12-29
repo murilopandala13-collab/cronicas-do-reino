@@ -103,15 +103,17 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
     <div class="txt">
       <h1>Crônicas do Reino</h1>
       <p>Puxe uma cadeira. De 1 a 8 aventureiros, um Mestre que narra tudo, um dado de vinte faces e uma história que continua de onde vocês pararam.</p>
-      <button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 22</button>
+      <button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 23</button>
       <button type="button" id="btnRetorno" class="nov-pill ret-pill">Sugestões e problemas</button>
     </div>
   </div>
-  <div class="lobby-abas" role="tablist" aria-label="Seções da taverna"><button type="button" role="tab" data-lobby="mesas" aria-selected="true">Mesas abertas</button><button type="button" role="tab" data-lobby="novo" aria-selected="false">Sou convidado</button><button type="button" role="tab" data-lobby="abrir" aria-selected="false">Abrir mesa</button></div>
+  <div class="lobby-abas" role="tablist" aria-label="Seções da taverna"><button type="button" role="tab" data-lobby="perfil" aria-selected="false">Meu perfil</button><button type="button" role="tab" data-lobby="mesas" aria-selected="true">Mesas abertas</button><button type="button" role="tab" data-lobby="novo" aria-selected="false">Sou convidado</button><button type="button" role="tab" data-lobby="abrir" aria-selected="false">Abrir mesa</button></div>
   <div class="corpo" data-aba="mesas">
+    <div class="caixa" id="lbPerfil"><p class="vazio">Abrindo o seu perfil…</p></div>
     <div class="caixa" id="lbMesas">
       <h2>Mesas da taverna</h2>
       <form class="entrar-cod" id="formCodigo2" style="margin-bottom:.7rem"><input id="inCodigo2" maxlength="6" placeholder="Tem um código de sala privada?" aria-label="Código da sala" autocomplete="off"><button class="btn sec" type="submit">Entrar</button></form>
+      <div class="filtro-mesas"><input id="buscaMesa" type="search" maxlength="60" placeholder="Buscar por nome, tema ou ato" aria-label="Buscar mesa"><select id="filtroMundo" aria-label="Tema da mesa"><option value="">Todos os temas</option></select><select id="filtroStatus" aria-label="Momento da campanha"><option value="">Qualquer momento</option><option value="nova">Ainda não começou</option><option value="andando">Em andamento</option></select></div>
       <div class="mesas" id="listaMesas"><p class="vazio">Acendendo as velas…</p></div>
     </div>
     <div class="caixa" id="lbNovo">
@@ -1078,6 +1080,31 @@ html[data-estilo=noite] .vez{background:#14111d}
 .lobby-abas button:active{transform:scale(.96)}
 #lobby .corpo{padding-top:.9rem}
 #lobby .corpo[data-aba=mesas] #lbNovo,#lobby .corpo[data-aba=abrir] #lbNovo,#lobby .corpo[data-aba=novo] #lbMesas{display:none}
+/* v23: hub do jogador */
+#lobby .corpo:not([data-aba=perfil]) #lbPerfil,#lobby .corpo[data-aba=perfil] #lbMesas,#lobby .corpo[data-aba=perfil] #lbNovo,#lobby .corpo[data-aba=perfil] #formMesa{display:none}
+#lbPerfil{grid-column:1/-1;display:grid;gap:.7rem}
+.pf-topo{display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
+.pf-ret{width:84px;height:84px;border-radius:50%;overflow:hidden;flex:none;box-shadow:0 0 0 3px var(--contorno)}
+.pf-ret svg,.pf-ret img{width:100%;height:100%;display:block}
+.pf-quem{flex:1;min-width:180px}.pf-quem h2{margin:.1rem 0 .3rem}.pf-mail{margin:.35rem 0 0;font-size:.82rem;color:var(--soft)}
+.pf-acoes,.pf-char-a{display:flex;gap:.4rem;flex-wrap:wrap}
+.tag-j{display:inline-flex;align-items:center;gap:.25rem;font:800 .72rem Nunito,system-ui,sans-serif;letter-spacing:.02em;padding:.16rem .6rem;border-radius:999px;border:1.5px solid #c9a227;background:#c9a22722;color:var(--ink);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag-j.heroi{border-color:#9b5de5;background:#9b5de522}
+button.tag-j{cursor:pointer;min-height:36px;padding:.3rem .8rem;font-size:.8rem}
+button.tag-j[aria-pressed=true]{background:#c9a227;color:#2b1d14}button.tag-j.heroi[aria-pressed=true]{background:#9b5de5;color:#fff}
+.tag-j.trancada{border-style:dashed;border-color:var(--line);background:none;color:var(--soft);min-height:36px;padding:.3rem .8rem;font-size:.8rem}
+.pf-tags{display:flex;gap:.45rem;flex-wrap:wrap}
+.pf-como{margin:0;padding-left:1.1rem;font-size:.82rem;color:var(--soft)}.pf-como b{color:var(--ink)}
+.pf-chars,.pf-mesas{display:grid;gap:.55rem;grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
+.pf-char,.pf-mesa{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap;padding:.6rem .7rem;border-radius:14px;background:var(--panel);box-shadow:inset 0 0 0 1.5px var(--line)}
+.pf-char .ret{width:64px;height:64px;border-radius:50%;overflow:hidden;flex:none}.pf-char .ret svg,.pf-char .ret img{width:100%;height:100%;display:block}
+.pf-char-t,.pf-mesa>div:first-child{flex:1;min-width:120px;display:grid}.pf-char-t small,.pf-mesa small{color:var(--soft);font-size:.78rem}
+.pf-erro{color:#e0533d;font-weight:800;min-height:1.2em;margin:.4rem 0 0}
+.filtro-mesas{display:flex;gap:.45rem;flex-wrap:wrap;margin-bottom:.7rem}.filtro-mesas input{flex:2;min-width:170px}.filtro-mesas select{flex:1;min-width:130px}
+.aj-nota{font-size:.8rem;color:var(--soft);margin:.5rem 0 0}
+.membro .tag-j{font-size:.62rem;padding:.05rem .4rem;margin:.1rem 0}
+@media(min-width:821px){.pf-so-cel{display:none}}
+@media(max-width:820px){.pf-acoes{width:100%}.pf-acoes .btn{flex:1}.pf-chars,.pf-mesas{grid-template-columns:minmax(0,1fr)}}
 @media(min-width:821px){.lobby-abas [data-lobby=abrir]{display:none}}
 @media(max-width:820px){.lobby-abas button{flex:1;padding:.4rem .4rem;font-size:.76rem}#lobby .corpo[data-aba=mesas] #formMesa,#lobby .corpo[data-aba=novo] #formMesa,#lobby .corpo[data-aba=abrir] #lbMesas{display:none}}
 .so-leitura #formMesa,.so-leitura .lobby-abas [data-lobby=abrir]{display:none}
@@ -1473,6 +1500,7 @@ html[data-estilo=noite] .vez{border-radius:24px}
 <script src="/proc/mestre.js"></script>
 <script src="/proc/regras.js"></script>
 <script src="/proc/mundo.js"></script>
+<script src="/proc/conta.js"></script>
 <div id="rodaCor" hidden><div class="roda"><i></i></div><label>Brilho <input type="range" min="5" max="100" value="100" id="rodaBrilho"></label><div class="linha"><span class="amostra"></span><input type="text" id="rodaHex" maxlength="7" aria-label="Código da cor"><button type="button" class="btn" id="rodaOk">Pronto</button></div></div>
 <script src="/retrato-camadas.js"></script>
 <script src="/som.js"></script>
@@ -1643,15 +1671,17 @@ async function nomesDe(ids) {
 function abaLobby(t) {
   S.lobbyAba = t; $('#lobby .corpo').dataset.aba = t;
   document.querySelectorAll('[data-lobby]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.lobby === t)));
+  if (t === 'perfil') { try { renderPerfil(); } catch (e) { console.warn('[perfil]', e); } }
 }
 function renderLobby() {
   const box = $('#listaMesas');
   $('#nvLeitor').hidden = !S.soLeitura;
-  if (!S.lobbyAba) abaLobby('mesas');
+  if (!S.lobbyAba) abaLobby('perfil');
+  try { renderPerfil(); for (const m of S.mesas) if (m.criador === S.me) eventoConta({ tipo: 'criou', mesa: m.id }); } catch (e) { console.warn('[perfil]', e); }
   if (!S.mesas.length) { box.innerHTML = '<p class="vazio">Nenhuma mesa aberta ainda. Abra a primeira.</p>'; $('#listaLivres').innerHTML = '<p class="vazio">Nenhuma mesa aberta ainda. Peça o código a quem te convidou.</p>'; return; }
   S.lobbyChars ||= {};
   const oc = ocultas();
-  const visiveis = S.mesas.filter((m) => S.verOcultas || !oc.has(m.id));
+  const visiveis = filtroMesas(S.mesas.filter((m) => S.verOcultas || !oc.has(m.id)));
   const ehMinha = (m) => Boolean(m.jogadores?.[S.me]) || m.criador === S.me, cheiaM = (m) => Object.keys(m.jogadores || {}).length >= vagas(m);
   const minhasL = visiveis.filter(ehMinha), paraEntrar = visiveis.filter((m) => !ehMinha(m) && !cheiaM(m)), cheias = visiveis.filter((m) => !ehMinha(m) && cheiaM(m));
   const nOc = S.mesas.filter((m) => oc.has(m.id)).length;
@@ -2170,7 +2200,7 @@ function rodaAbrir(btn) {
 const minis = (obj, chave) => Object.entries(obj).map(([k, n]) => `<button type="button" aria-pressed="${C.av[chave] === k}" data-av="${chave}" data-v="${esc(k)}">${avatar({ ...C.av, foto: null, [chave]: k }, 64, C.raca, C.especie)}<span>${esc(n)}</span></button>`).join('');
 function renderCriar() {
   const titulos = C.editando ? ['Visual'] : ['1. Visual', '2. Quem é', '3. Habilidades'];
-  $('#criarTitulo').textContent = C.editando ? 'Mudar o visual' : 'Quem chega à mesa?';
+  $('#criarTitulo').textContent = C.editando ? 'Mudar o visual' : C.previo ? 'Personagem da sua conta' : 'Quem chega à mesa?';
   $('#passos').innerHTML = titulos.map((t, i) => `<button type="button" data-passo="${i}" aria-current="${C.passo === i ? 'step' : 'false'}">${t}</button>`).join('');
   for (let i = 0; i < 3; i++) $('#passo' + i).hidden = C.passo !== i;
   if (C.passo === 0) {
@@ -2226,8 +2256,8 @@ function renderCriar() {
     $('#cPer').innerHTML = ok.map((p) => `<button type="button" aria-pressed="${C.per.has(p)}" data-per="${esc(p)}">${esc(p)}</button>`).join('');
   }
   const ultimo = C.editando || C.passo === 2;
-  $('#pVoltar').textContent = C.editando ? 'Cancelar' : 'Voltar';
-  $('#pVoltar').hidden = !C.editando && C.passo === 0;
+  $('#pVoltar').textContent = C.editando || (C.previo && C.passo === 0) ? 'Cancelar' : 'Voltar';
+  $('#pVoltar').hidden = !C.editando && !C.previo && C.passo === 0;
   $('#pAvancar').textContent = C.editando ? 'Salvar visual' : ultimo ? 'Sentar à mesa' : 'Avançar';
   espelho();
 }
@@ -2256,11 +2286,16 @@ async function avancar() {
   $('#pAvancar').disabled = true;
   if (S.mesa?.iniciada) S.recemChegado = true;
   try {
-    await S.db.doc(`mesas/${S.mesaId}/personagens/${S.me}`).set({
+    const ficha = {
       uid: S.me, nome, descricao: $('#cDesc').value.trim().slice(0, 200), genero: C.genero, identidade: IDENT[C.ident][0], pronomes: $('#cPron').value.trim() || IDENT[C.ident][1], idade: $('#cIdade').value.trim(),
       conceito: $('#cConceito').value.trim(), historia: $('#cHist').value.trim(), tracos: [...C.tracos], aparencia: { ...C.av },
       raca: C.raca, especie: C.raca === 'fera' ? C.especie : 'humano', mana: manaMax, manaMax, arquetipo: C.arq, atrib, desv, hab, prat: {}, pontos: 0, sobrenatural: C.genero === 'fantastico' || Boolean(ARQ[C.arq].sobrenatural) || (Boolean(ARQ[C.arq].livre) && Object.keys(C.extra).some((q) => HAB[q] === 'arcano' && C.extra[q] > 0)), vida, vidaMax: vida, xp: 0, nivel: 1, moedas: g.moedas, inventario: kitIni.itens, equip: kitIni.equip, condicoes: [], criadoEm: Date.now(),
-    });
+      base: { ident: C.ident, atrib: { ...(C.atrib || {}) }, extra: { ...C.extra }, kit: C.kit ? { ...C.kit } : null, desv },
+    };
+    if (C.previo) { await salvarNaConta(ficha, C.previo === 'novo' ? null : C.previo); sairDoCriadorPrevio(); toast(`${nome} está guardado na sua conta.`); return; }
+    await S.db.doc(`mesas/${S.mesaId}/personagens/${S.me}`).set(ficha);
+    if (!S.deSalvo) salvarNaConta(ficha, null, true).catch(() => {});
+    S.deSalvo = null;
     S.db.collection(`mesas/${S.mesaId}/msgs`).add({ t: Date.now(), autor: 'sistema', texto: `${nome} (${RACAS[C.raca].nome}, ${ARQ[C.arq].nome}, ${g.nome}) sentou-se à mesa.` }).catch(() => {});
   } catch { S.recemChegado = false; toast('Não foi possível salvar o personagem. Nada foi gravado; tente de novo.'); }
   finally { $('#pAvancar').disabled = false; }
@@ -2388,10 +2423,11 @@ function renderMesa() {
   const m = S.mesa; if (!m) return;
   $('#onde').textContent = m.nome;
   const eu = meuChar();
+  try { marcosDaConta(m, eu); } catch (e) { console.warn('[conta]', e); }
   if (C.editando) return;
   if (sentado() && !eu) {
     if (!m.iniciada && m.criador === S.me && S.querCriar !== m.id) { if (S.visao !== 'salao') { S.visao = 'salao'; S.salaoHTML = ''; mostrar('salao'); } renderSalao(); return; }
-    if (S.visao !== 'criar') { S.visao = 'criar'; C.passo = 0; C.genero = mundoDe(m).genero || C.genero; C.atrib = atribPadrao(); C.desv = new Set(); C.extra = {}; sortear(); mostrar('criar'); renderCriar(); }
+    if (S.visao !== 'criar') { S.visao = 'criar'; C.passo = 0; C.genero = mundoDe(m).genero || C.genero; C.atrib = atribPadrao(); C.desv = new Set(); C.extra = {}; sortear(); C.previo = null; S.deSalvo = null; mostrar('criar'); renderCriar(); oferecerSalvos(m); }
     return;
   }
   if (!sentado() && !S.assistir) { if (S.visao !== 'chegada') { S.visao = 'chegada'; mostrar('chegada'); } renderChegada(); return; }
@@ -2758,7 +2794,7 @@ function renderGrupoCol() {
   const el = $('#grupoCol'); const m = S.mesa; if (!el || !m || innerWidth < 1200) return;
   const ids = Object.keys(m.jogadores || {});
   const vez = m.teste?.uid;
-  el.innerHTML = `<div class="gc-tit">Grupo <small>${ids.length}/${vagas(m)}</small></div>` + ids.map((id) => { const c = S.chars[id]; if (!c) return `<div class="vaga">Criando personagem…</div>`; return `<button type="button" class="membro ${id === S.me ? 'eu' : ''} ${vez === id ? 'vez' : ''}" data-verficha="${esc(id)}"><span class="ret">${avatarDe(c, 56)}<span class="on ${S.online.has(id) ? 'sim' : ''}"></span></span><span><b>${esc(c.nome)}</b><small>Nível ${esc(c.nivel)}${vez === id ? ' · vez de rolar' : ''}</small><div class="mini-vida"><i style="width:${Math.round((c.vida / c.vidaMax) * 100)}%"></i></div><div class="mini-vida pm"><i style="width:${Math.round((manaDe(c) / manaMaxDe(c)) * 100)}%"></i></div></span></button>`; }).join('') +
+  el.innerHTML = `<div class="gc-tit">Grupo <small>${ids.length}/${vagas(m)}</small></div>` + ids.map((id) => { const c = S.chars[id]; if (!c) return `<div class="vaga">Criando personagem…</div>`; return `<button type="button" class="membro ${id === S.me ? 'eu' : ''} ${vez === id ? 'vez' : ''}" data-verficha="${esc(id)}"><span class="ret">${avatarDe(c, 56)}<span class="on ${S.online.has(id) ? 'sim' : ''}"></span></span><span><b>${esc(c.nome)}</b>${tagDe(id)}<small>Nível ${esc(c.nivel)}${vez === id ? ' · vez de rolar' : ''}</small><div class="mini-vida"><i style="width:${Math.round((c.vida / c.vidaMax) * 100)}%"></i></div><div class="mini-vida pm"><i style="width:${Math.round((manaDe(c) / manaMaxDe(c)) * 100)}%"></i></div></span></button>`; }).join('') +
     Array.from({ length: Math.max(0, vagas(m) - ids.length) }, () => '<div class="vaga">Cadeira livre</div>').join('') +
     (m.aliados || []).map((a) => `<button type="button" class="membro aliado" data-hud="a:${esc(a.nome)}"><span class="ret">${npcSVG({ nome: a.nome, especie: a.especie }, 56)}</span><span><b>${esc(a.nome)}</b><small>Companheiro · Nv ${esc(a.nivel || 1)}</small><div class="mini-vida"><i style="width:${Math.round((a.vida / a.vidaMax) * 100)}%"></i></div><div class="mini-vida pm"><i style="width:${Math.round(((a.mana ?? a.manaMax) / (a.manaMax || 1)) * 100)}%"></i></div></span></button>`).join('') +
     reputacaoHTML(m) + (Object.keys(m.npcs || {}).length ? npcsHTML(m) : '') + bastidoresHTML(m) + `<div class="sec"><h4>Som</h4>${somHTML()}</div>`;
@@ -3584,16 +3620,165 @@ function aplicarAjustes() {
 aplicarAjustes();
 function abrirAjustes() {
   const seg = (k, ops) => `<div class="seg">${ops.map(([v, n]) => `<button data-aj="${k}" data-v="${v}" aria-pressed="${String(AJ[k]) === v}">${n}</button>`).join('')}</div>`;
-  const el = modal(`<h2>Ajustes</h2><b>Estilo</b>${seg('estilo', [['noite', 'Noite (escuro)'], ['cartum', 'Cartum']])}${AJ.estilo === 'cartum' ? `<b>Tema do cartum</b>${seg('tema', [['auto', 'Automático'], ['claro', 'Claro'], ['escuro', 'Escuro']])}` : ''}<b>Tamanho do texto</b>${seg('txt', [['n', 'Normal'], ['g', 'Grande'], ['xg', 'Maior']])}<b>Animações</b>${seg('anim', [['true', 'Ligadas'], ['false', 'Reduzidas']])}<b>Som</b><div style="margin:.3rem 0 .5rem">${somHTML()}</div><div class="vols"><label>Música<input type="range" min="0" max="100" step="5" value="${Math.round(SOM.volMus * 100)}" data-vol="mus" aria-label="Volume da música"></label><label>Efeitos<input type="range" min="0" max="100" step="5" value="${Math.round(SOM.volFx * 100)}" data-vol="fx" aria-label="Volume dos efeitos"></label></div><label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" id="autovoz" style="width:auto" ${S.auto ? 'checked' : ''} ${S.tts ? '' : 'disabled'}> Narração em voz automática${S.tts ? '' : ' (indisponível aqui)'}</label><div class="acoes"><button class="btn" data-aj="ok">Pronto</button></div>`);
+  const el = modal(`<h2>Ajustes</h2><b>Estilo</b>${seg('estilo', [['noite', 'Noite (escuro)'], ['cartum', 'Cartum']])}${AJ.estilo === 'cartum' ? `<b>Tema do cartum</b>${seg('tema', [['auto', 'Automático'], ['claro', 'Claro'], ['escuro', 'Escuro']])}` : ''}<b>Tamanho do texto</b>${seg('txt', [['n', 'Normal'], ['g', 'Grande'], ['xg', 'Maior']])}<b>Animações</b>${seg('anim', [['true', 'Ligadas'], ['false', 'Reduzidas']])}<b>Som</b><div style="margin:.3rem 0 .5rem">${somHTML()}</div><div class="vols"><label>Música<input type="range" min="0" max="100" step="5" value="${Math.round(SOM.volMus * 100)}" data-vol="mus" aria-label="Volume da música"></label><label>Efeitos<input type="range" min="0" max="100" step="5" value="${Math.round(SOM.volFx * 100)}" data-vol="fx" aria-label="Volume dos efeitos"></label></div><label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" id="autovoz" style="width:auto" ${S.auto ? 'checked' : ''} ${S.tts ? '' : 'disabled'}> Narração em voz automática${S.tts ? '' : ' (indisponível aqui)'}</label>${ajustesContaHTML()}<div class="acoes"><button class="btn" data-aj="ok">Pronto</button></div>`);
   el.onclick = (e) => {
     const b = e.target.closest('button'); if (e.target === el || b?.dataset.aj === 'ok') { el.onclick = null; fecharModal(); return; }
-    if (b?.dataset.aj) { const k = b.dataset.aj; AJ[k] = k === 'anim' ? b.dataset.v === 'true' : b.dataset.v; ls.set(k === 'estilo' ? 'cr-estilo' : k === 'tema' ? 'cr-tema' : k === 'txt' ? 'cr-txt' : 'cr-anim', k === 'anim' ? (AJ.anim ? '1' : '0') : AJ[k]); aplicarAjustes(); el.onclick = null; abrirAjustes(); }
+    if (b?.dataset.cf) { ajusteConta(b.dataset.cf, b.dataset.v).then(() => { el.onclick = null; abrirAjustes(); }); }
+    else if (b?.dataset.aj) { const k = b.dataset.aj; AJ[k] = k === 'anim' ? b.dataset.v === 'true' : b.dataset.v; ls.set(k === 'estilo' ? 'cr-estilo' : k === 'tema' ? 'cr-tema' : k === 'txt' ? 'cr-txt' : 'cr-anim', k === 'anim' ? (AJ.anim ? '1' : '0') : AJ[k]); aplicarAjustes(); el.onclick = null; abrirAjustes(); }
     else if (b?.dataset.som) setTimeout(abrirAjustes, 0);
   };
 }
+// ===== Atualização 23: conta, hub do jogador, personagens salvos e tags (regras em /proc/conta.js) =====
+const MAX_SALVOS = 12;
+S.perfis = {}; S.meusChars = []; S.conta = null; S.contaVisto = new Set();
+const meuPerfil = () => CRConta.migrar(S.perfis[S.me]);
+const tagDe = (uid) => { const p = S.perfis[uid]; if (!p || (p.ocultarTag && uid !== S.me)) return ''; const t = CRConta.tagAtiva(p); return t ? `<span class="tag-j${t.id.startsWith('heroi:') ? ' heroi' : ''}">${esc(t.nome)}</span>` : ''; };
+async function gravarPerfil(p) { S.perfis[S.me] = p; try { await S.db.doc('usuarios/' + S.me).set(p); } catch { toast('Não foi possível salvar o perfil agora.'); } }
+async function eventoConta(ev) {
+  const k = ev.tipo + ':' + ev.mesa;
+  if (!S.me || S.soLeitura || !S.perfisProntos || S.contaVisto.has(k)) return;
+  S.contaVisto.add(k);
+  const r = CRConta.registrar(meuPerfil(), { ...ev, t: Date.now() });
+  if (!r.mudou) return;
+  await gravarPerfil(r.perfil);
+  for (const t of r.novas) { try { celebrar('Nova tag', t.nome); } catch { toast('Nova tag: ' + t.nome); } }
+  if (!S.mesaId) renderPerfil();
+}
+function marcosDaConta(m, eu) {
+  if (!eu || !S.mesaId || !m.jogadores?.[S.me]) return;
+  eventoConta({ tipo: 'sentou', mesa: S.mesaId });
+  if (m.saga?.fim === true || m.mundoSt?.final) eventoConta({ tipo: 'concluiu', mesa: S.mesaId, nome: m.nome, criador: m.criador === S.me });
+}
+const semAcento = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function filtroMesas(l) {
+  const q = semAcento($('#buscaMesa')?.value).trim(), mu = $('#filtroMundo')?.value || '', stt = $('#filtroStatus')?.value || '';
+  return l.filter((m) => (!q || semAcento(`${m.nome} ${m.premissa || ''} ${mundoDe(m).nome} ${m.tom || ''} ato ${m.mundoSt?.ato || 1} ${m.local || ''}`).includes(q)) && (!mu || (m.mundo || 'reino') === mu) && (!stt || (stt === 'nova') === !m.iniciada));
+}
+const statusMesa = (m) => (m.saga?.fim === true || m.mundoSt?.final ? 'Concluída' : m.iniciada ? `Em andamento · ato ${m.mundoSt?.ato || 1}` : 'Esperando jogadores');
+const linkDaMesa = (m) => linkBase() + (m.codigo ? '?mesa=' + m.codigo : '#m-' + m.id);
+const cartaoChar = (f, modo) => `<div class="pf-char"><span class="ret">${avatarDe(f, 64)}</span><div class="pf-char-t"><b>${esc(f.nome)}</b><small>${esc([RACAS[f.raca]?.nome, ARQ[f.arquetipo]?.nome, GEN[f.genero]?.nome].filter(Boolean).join(' · '))}</small></div><div class="pf-char-a">${modo === 'mesa'
+  ? `<button type="button" class="btn sm" data-usar="${esc(f.cid)}">Entrar como está</button><button type="button" class="btn sec sm" data-adaptar="${esc(f.cid)}">Adaptar à mesa</button>`
+  : `<button type="button" class="btn sec sm" data-pfchar="editar" data-cid="${esc(f.cid)}">Editar</button><button type="button" class="btn sec sm" data-pfchar="apagar" data-cid="${esc(f.cid)}">Excluir</button>`}</div></div>`;
+function renderPerfil() {
+  const box = $('#lbPerfil'); if (!box || !S.me) return;
+  const p = meuPerfil(), ativa = CRConta.tagAtiva(p), tags = CRConta.tags(p), falta = CRConta.bloqueadas(p);
+  const nome = S.conta?.nome || S.nomes[S.me] || 'Aventureiro';
+  const minhas = S.mesas.filter((m) => m.criador === S.me);
+  const livres = S.mesas.filter((m) => !m.jogadores?.[S.me] && m.criador !== S.me && Object.keys(m.jogadores || {}).length < vagas(m)).length;
+  const rosto = avatarDe(S.meusChars[0] || { nome }, 84);
+  box.innerHTML = `<div class="pf-topo"><span class="pf-ret">${rosto}</span><div class="pf-quem"><small class="sobre">SUA CONTA</small><h2>${esc(nome)}</h2><span class="tag-j${ativa.id.startsWith('heroi:') ? ' heroi' : ''}">${esc(ativa.nome)}</span><p class="pf-mail">${S.conta?.email ? esc(S.conta.email) : 'Sem e-mail ligado'}${S.conta?.google ? ' · entra pelo Google' : ''}</p></div>
+<div class="pf-acoes"><button type="button" class="btn sec sm" data-pf="config">Configurações</button><button type="button" class="btn sec sm" data-pf="email">E-mail da conta</button><button type="button" class="btn sec sm" data-pf="sair">Trocar de conta</button></div></div>
+<div class="lobby-sec"><span>Tags<small>toque na que deve aparecer ao lado do seu nome</small></span></div>
+<div class="pf-tags">${tags.map((t) => `<button type="button" class="tag-j${t.id.startsWith('heroi:') ? ' heroi' : ''}" data-tag="${esc(t.id)}" aria-pressed="${t.id === ativa.id}">${esc(t.nome)}</button>`).join('')}${falta.map((t) => `<span class="tag-j trancada" title="${esc(t.como)}">🔒 ${esc(t.nome)}</span>`).join('')}</div>
+${falta.length ? `<ul class="pf-como">${falta.map((t) => `<li><b>${esc(t.nome)}:</b> ${esc(t.como)}</li>`).join('')}<li><b>Herói da Campanha:</b> conclua uma campanha; a tag leva o nome da mesa.</li></ul>` : ''}
+<div class="lobby-sec"><span>Seus personagens<small>${S.meusChars.length}/${MAX_SALVOS} · prontos para qualquer mesa</small></span><button type="button" data-pf="novoChar">+ Criar personagem</button></div>
+<div class="pf-chars">${S.meusChars.map((f) => cartaoChar(f, 'hub')).join('') || '<p class="vazio">Nenhum personagem guardado. Crie um agora e entre nas mesas com ele pronto.</p>'}</div>
+<div class="lobby-sec"><span>Mesas que você abriu<small>${minhas.length}</small></span><button type="button" data-lobby="abrir" class="pf-so-cel">Abrir mesa</button></div>
+<div class="pf-mesas">${minhas.map((m) => `<div class="pf-mesa"><div><b>${esc(m.nome)}</b><small>${esc(statusMesa(m))} · ${Object.keys(m.jogadores || {}).length}/${vagas(m)} ${m.privada ? '· 🔒 privada' : '· aberta'}</small></div><div class="pf-char-a"><button type="button" class="btn sm" data-abrir="${esc(m.id)}">Abrir</button><button type="button" class="btn sec sm" data-pf="link" data-mid="${esc(m.id)}">Copiar link</button><button type="button" class="btn sec sm" data-excluir="${esc(m.id)}">Excluir</button></div></div>`).join('') || '<p class="vazio">Você ainda não abriu nenhuma mesa.</p>'}</div>
+<div class="lobby-sec"><span>Mesas abertas<small>${livres} com cadeira livre</small></span><button type="button" data-lobby="mesas">Ver e buscar</button></div>`;
+}
+async function salvarNaConta(ficha, cid, auto) {
+  if (!S.me || S.soLeitura) return;
+  const { uid, daConta, ...resto } = ficha;
+  if (!cid) {
+    const igual = S.meusChars.find((x) => semAcento(x.nome) === semAcento(ficha.nome));
+    if (igual) cid = igual.cid; else if (S.meusChars.length >= MAX_SALVOS) { if (auto) return; throw new Error('A conta já guarda ' + MAX_SALVOS + ' personagens.'); }
+  }
+  const ref = cid ? S.db.doc(`usuarios/${S.me}/personagens/${cid}`) : S.db.collection(`usuarios/${S.me}/personagens`).doc();
+  await ref.set({ ...resto, salvoEm: Date.now() });
+}
+function carregarEmC(f, generoMesa) {
+  const b = f.base || {};
+  C.raca = RACAS[f.raca] ? f.raca : 'humano'; if (f.especie && f.especie !== 'humano') C.especie = f.especie; C.arq = ARQ[f.arquetipo] ? f.arquetipo : 'guerreiro';
+  C.genero = generoMesa || (GEN[f.genero] ? f.genero : C.genero); C.av = { ...AV_PADRAO, ...(f.aparencia || {}) }; C.tracos = new Set(f.tracos || []);
+  if (IDENT[b.ident]) C.ident = b.ident;
+  C.atrib = { ...atribPadrao(), ...(b.atrib || {}) }; C.desv = new Set(b.desv || f.desv || []);
+  const mudouMundo = generoMesa && generoMesa !== f.genero;
+  C.extra = mudouMundo ? {} : { ...(b.extra || {}) }; C.kit = !mudouMundo && b.kit ? { ...b.kit } : null;
+}
+function preencherCampos(f) { for (const [k, x] of Object.entries({ cNome: f.nome, cDesc: f.descricao, cPron: f.pronomes, cIdade: f.idade, cConceito: f.conceito, cHist: f.historia })) { const el = $('#' + k); if (el) el.value = x || ''; } }
+function abrirCriadorPrevio(cid) {
+  const f = cid ? S.meusChars.find((x) => x.cid === cid) : null;
+  C.previo = f ? f.cid : 'novo'; C.editando = false; C.passo = 0; C.atrib = atribPadrao(); C.desv = new Set(); C.extra = {}; C.kit = null; sortear();
+  if (f) carregarEmC(f);
+  S.visao = 'criar'; mostrar('criar'); renderCriar(); if (f) preencherCampos(f); scrollTo(0, 0);
+}
+const sairDoCriadorPrevio = () => { C.previo = null; S.visao = null; mostrar('lobby'); abaLobby('perfil'); renderPerfil(); };
+function oferecerSalvos(m) {
+  if (!S.meusChars.length || S.ofereceuEm === S.mesaId) return; S.ofereceuEm = S.mesaId;
+  const el = modal(`<h2>Entrar com quem?</h2><p>Você tem personagens prontos na conta. Entre com um deles como está, adapte para esta história, ou crie outro.</p><div class="pf-chars">${S.meusChars.map((f) => cartaoChar(f, 'mesa')).join('')}</div><div class="acoes"><button type="button" class="btn sec" data-esc="novo">Criar um novo para esta mesa</button></div>`);
+  el.onclick = (e) => {
+    const b = e.target.closest('button'); if (e.target !== el && !b) return;
+    const d = b?.dataset || {}; if (b && !d.esc && !d.usar && !d.adaptar) return;
+    el.onclick = null; fecharModal();
+    if (d.usar) usarSalvo(d.usar); else if (d.adaptar) adaptarSalvo(d.adaptar);
+  };
+}
+async function usarSalvo(cid) {
+  const f = S.meusChars.find((x) => x.cid === cid); if (!f || !S.mesaId) return;
+  const { cid: _c, salvoEm, ...ficha } = f;
+  const v = CRRegras.fichaValida({ nivel: ficha.nivel || 1, atrib: ficha.atrib || {}, pontosAtr: ficha.pontosAtr || 0 });
+  if (!v.ok || !ficha.vidaMax) { toast('Esta ficha precisa de um ajuste antes de entrar.'); return adaptarSalvo(cid); }
+  if (S.mesa?.iniciada) S.recemChegado = true;
+  try {
+    await S.db.doc(`mesas/${S.mesaId}/personagens/${S.me}`).set({ ...ficha, uid: S.me, vida: ficha.vidaMax, mana: ficha.manaMax ?? ficha.mana, condicoes: [], criadoEm: Date.now(), daConta: cid });
+    S.db.collection(`mesas/${S.mesaId}/msgs`).add({ t: Date.now(), autor: 'sistema', texto: `${ficha.nome} (${RACAS[ficha.raca]?.nome || 'Humano'}, ${ARQ[ficha.arquetipo]?.nome || 'Aventureiro'}) sentou-se à mesa.` }).catch(() => {});
+  } catch { S.recemChegado = false; toast('Não foi possível entrar com este personagem. Tente de novo.'); }
+}
+function adaptarSalvo(cid) {
+  const f = S.meusChars.find((x) => x.cid === cid); if (!f) return;
+  carregarEmC(f, mundoDe(S.mesa).genero); S.deSalvo = cid; C.passo = 0; renderCriar(); preencherCampos(f);
+  toast('Ajuste o que quiser e avance até o fim para entrar.');
+}
+function abrirEmailConta() {
+  const el = modal(`<h2>E-mail da conta</h2><p>Com um e-mail ligado, você entra com ele ou com o nome. O jogo não envia mensagens para esse endereço.</p><input id="pfEmail" type="email" maxlength="120" value="${esc(S.conta?.email || '')}" placeholder="voce@exemplo.com" aria-label="E-mail"><p class="pf-erro" id="pfEmailErro" role="alert"></p><div class="acoes"><button type="button" class="btn sec" data-em="fechar">Cancelar</button><button type="button" class="btn" data-em="salvar">Salvar</button></div>`, '#pfEmail');
+  el.onclick = async (e) => {
+    const b = e.target.closest('button'); if (e.target === el || b?.dataset.em === 'fechar') { el.onclick = null; fecharModal(); return; }
+    if (b?.dataset.em !== 'salvar') return;
+    const v = $('#pfEmail').value.trim();
+    if (v && !CRConta.emailValido(v)) { $('#pfEmailErro').textContent = 'Confira o e-mail: ele parece incompleto.'; return; }
+    try {
+      const r = await fetch('/api/conta', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: v }) }), j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.erro || 'Não foi possível salvar.');
+      S.conta = { ...(S.conta || {}), email: j.email }; el.onclick = null; fecharModal(); renderPerfil(); toast(j.email ? 'E-mail ligado à conta.' : 'E-mail removido da conta.');
+    } catch (err) { $('#pfEmailErro').textContent = err.message || 'Não foi possível salvar.'; }
+  };
+}
+async function acaoPerfil(b) {
+  const d = b.dataset;
+  if (d.tag) { await gravarPerfil(CRConta.escolher(meuPerfil(), d.tag)); renderPerfil(); return; }
+  if (d.pfchar === 'editar') return abrirCriadorPrevio(d.cid);
+  if (d.pfchar === 'apagar') { const f = S.meusChars.find((x) => x.cid === d.cid); if (f && await confirmar('Excluir o personagem?', `"${f.nome}" sai da sua conta. As mesas onde ele já joga não mudam.`, 'Excluir', true)) await S.db.doc(`usuarios/${S.me}/personagens/${f.cid}`).delete().catch(() => toast('Não foi possível excluir agora.')); return; }
+  if (d.pf === 'novoChar') return S.meusChars.length >= MAX_SALVOS ? toast(`A conta guarda até ${MAX_SALVOS} personagens. Exclua um para criar outro.`) : abrirCriadorPrevio();
+  if (d.pf === 'config') return abrirAjustes();
+  if (d.pf === 'email') return abrirEmailConta();
+  if (d.pf === 'sair') return $('#sairConta')?.click();
+  if (d.pf === 'link') { const m = S.mesas.find((x) => x.id === d.mid); if (!m) return; const l = linkDaMesa(m); try { await navigator.clipboard.writeText(l); toast('Link copiado.'); } catch { modal(`<h2>Link da mesa</h2><p style="word-break:break-all">${esc(l)}</p><div class="acoes"><button type="button" class="btn" onclick="this.closest('#modal').hidden=true">Fechar</button></div>`); } }
+}
+function ajustesContaHTML() {
+  if (!S.me || S.soLeitura) return '';
+  const seg = (k, atual, ops) => `<div class="seg">${ops.map(([v, n]) => `<button type="button" data-cf="${k}" data-v="${v}" aria-pressed="${atual === v}">${n}</button>`).join('')}</div>`;
+  return `<b>Privacidade da tag</b>${seg('tag', meuPerfil().ocultarTag ? 'esconder' : 'mostrar', [['mostrar', 'Mostrar aos outros'], ['esconder', 'Só eu vejo']])}<b>Mesas que eu abrir</b>${seg('mesa', ls.get('cr-mesa-acesso') === 'privada' ? 'privada' : 'aberta', [['aberta', 'Abertas'], ['privada', 'Privadas (com código)']])}<p class="aj-nota">Idioma: português do Brasil, o único disponível. Som, tamanho do texto e animações ficam guardados neste aparelho; tag e personagens ficam na conta.</p>`;
+}
+async function ajusteConta(k, v) {
+  if (k === 'tag') { const p = meuPerfil(); p.ocultarTag = v === 'esconder'; await gravarPerfil(p); renderPerfil(); }
+  else if (k === 'mesa') { ls.set('cr-mesa-acesso', v); const el = $('#mAcesso'); if (el) el.value = v; }
+}
+function iniciarConta() {
+  if (!S.db || !S.me || iniciarConta.feito) return; iniciarConta.feito = true;
+  if (window.__CR_SITE) fetch('/api/eu', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => { S.conta = j; if (!S.mesaId) renderPerfil(); }).catch(() => {});
+  try {
+    S.db.collection('usuarios').onSnapshot((q) => { S.perfis = Object.fromEntries(q.docs.map((d) => [d.id, d.data()])); S.perfisProntos = true; if (!S.mesaId) renderLobby(); else if (S.visao === 'jogo') renderGrupoCol(); });
+    S.db.collection(`usuarios/${S.me}/personagens`).onSnapshot((q) => { S.meusChars = q.docs.map((d) => ({ cid: d.id, ...d.data() })).sort((a, b) => (b.salvoEm || 0) - (a.salvoEm || 0)); if (!S.mesaId && S.visao !== 'criar') renderPerfil(); });
+  } catch (e) { console.warn('[conta]', e); }
+  const fm = $('#filtroMundo'); if (fm && fm.options.length < 2) fm.insertAdjacentHTML('beforeend', Object.entries(MUNDOS).map(([k, w]) => `<option value="${k}">${esc(w.nome)}</option>`).join(''));
+  for (const id of ['buscaMesa', 'filtroMundo', 'filtroStatus']) $('#' + id)?.addEventListener('input', () => renderLobby());
+  const ac = $('#mAcesso'); if (ac && ls.get('cr-mesa-acesso') === 'privada') ac.value = 'privada';
+}
 // ---------- Notas de atualização ----------
-const VERSAO = 22;
+const VERSAO = 23;
 const NOVIDADES = [
+  { v: 23, data: '29/12/2026', titulo: 'Sua conta, seus personagens', novo: ['Meu perfil: sua conta, sua tag, seus personagens e as mesas que você abriu, tudo num lugar.', 'Personagens guardados na conta: crie antes de entrar em qualquer mesa e entre com ele pronto, como está ou adaptado à história.', 'Tags: Aventureiro, Anfitrião da Taverna, Explorador de Campanhas, Mestre da História e Herói da Campanha com o nome da mesa concluída.', 'Entrada por e-mail além do nome; ligue um e-mail à conta pelo perfil.', 'Busca e filtros nas mesas abertas, por nome, tema e momento.', 'Privacidade da tag e mesas privadas por padrão, nas Configurações.', 'Links ?mesa=CÓDIGO também abrem a mesa.'], corrigido: ['Tela de entrada: os rótulos Nome e Senha voltaram a aparecer.', 'O servidor lembra de quem já entrou mesmo depois de reiniciar.'] },
   { v: 22, data: '29/12/2026', titulo: 'Tesouros e bastidores', novo: ['Itens com raridade: Comum, Incomum, Raro, Épico e Lendário. Quanto mais raro, mais dano, defesa e efeito.', 'Cada item tem o seu desenho, com a moldura na cor da raridade.', 'Bastidores do Mestre na aba Equipe: ato, função dramática da vez, finais possíveis e mortos.', 'Copiar o resumo da campanha ou baixar em JSON.', 'Botão "Sugestões e problemas" na taverna.', 'No celular, um botão recolhe a cena para sobrar tela para o texto.'], corrigido: ['Anão agora ignora 1 ponto de dano de cada golpe, como a raça promete.'] },
   { v: 21.1, data: '23/12/2026', titulo: 'Conversa que continua', novo: [], corrigido: ['Quem já conversou com você não cumprimenta de novo como se fosse um estranho.'] },
   { v: 21, data: '23/12/2026', titulo: 'História que não esquece', novo: ['Quem morre fica morto: o jogo guarda causa, turno e testemunhas, e o Mestre não consegue trazer ninguém de volta.', 'A campanha tem três atos e vários finais; cada morte ou traição muda o final possível.', 'Barra de vida dos inimigos no topo do combate.', 'Quem é atacado ou vira inimigo entra em combate na hora, sem fugir antes.', 'Aba Bolsa com dinheiro, itens por tipo e quantidades.', 'Itens de invocação: rolam o d20 e gastam PM.', 'Raças com vantagens e contrapartidas à vista, e itens iniciais à sua escolha por classe.', 'Um ponto de atributo a cada 3 níveis, até o máximo de 30.', 'Quatro cabelos lisos novos.', 'Mesas abertas aparecem primeiro na taverna.'], corrigido: ['Rodada não pula mais a vez de quem ainda está escolhendo.', 'Poções e curativos têm efeito fixo, sem dado.', 'Falas repetidas e gírias fora de época são cortadas do texto do Mestre.'] },
@@ -4511,6 +4696,7 @@ for (const id of ['cNome', 'cConceito']) $('#' + id).addEventListener('input', e
 $('#voltar').addEventListener('click', () => { location.hash = ''; });
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.pf || b.dataset.pfchar || b.dataset.tag) { acaoPerfil(b).catch((e) => console.warn('[perfil]', e)); return; }
   if (b.dataset.abrir) location.hash = 'm-' + b.dataset.abrir;
   else if (b.dataset.ch) { const op = b.dataset.ch; if (op === 'sentar') { b.disabled = true; sentar(); } else if (op === 'pedir') pedirEntrada(b); else if (op === 'assistir') { S.assistir = true; renderMesa(); } else location.hash = ''; }
   else if (b.dataset.ped) responderPedido(b.dataset.k, b.dataset.ped);
@@ -4528,7 +4714,7 @@ document.addEventListener('click', (e) => {
   else if (b.dataset.passo) { C.passo = Number(b.dataset.passo); renderCriar(); }
   else if (b.id === 'aleatorio') { sortear(); renderCriar(); }
   else if (b.id === 'pAvancar') avancar();
-  else if (b.id === 'pVoltar') { if (C.editando) { C.editando = false; S.visao = null; renderMesa(); } else { C.passo = Math.max(0, C.passo - 1); renderCriar(); } }
+  else if (b.id === 'pVoltar') { if (C.editando) { C.editando = false; S.visao = null; renderMesa(); } else if (C.previo && C.passo === 0) sairDoCriadorPrevio(); else { C.passo = Math.max(0, C.passo - 1); renderCriar(); } }
   else if (b.id === 'mudarVisual') editarVisual();
   else if (b.dataset.sub) { S.subFicha = b.dataset.sub; renderPainel(); }
   else if (b.dataset.hud) detalheHUD(b.dataset.hud);
@@ -4636,11 +4822,12 @@ $('#mic').addEventListener('click', () => {
 });
 
 function rota() {
+  { const q = new URLSearchParams(location.search).get('mesa'); if (q && /^[A-Za-z0-9]{4,8}$/.test(q)) history.replaceState(null, '', location.pathname + '#mesa-' + q); }
   const h = location.hash.replace('#', '');
   const cod = h.match(/^mesa[-=]([A-Za-z0-9]{4,8})$/);
   if (cod && S.db) { history.replaceState(null, '', '#'); entrarComCodigo(cod[1]); return; }
   if (h.startsWith('m-') && S.db) abrirMesa(h.slice(2));
-  else { for (const u of S.subs) u(); S.subs = []; S.mesaId = null; S.visao = null; $('#onde').textContent = ''; mostrar('lobby'); presenca({ mesa: null, ped: null }); if (S.lobbyAba && S.mesas.some((m) => m.jogadores?.[S.me])) abaLobby('mesas'); }
+  else { for (const u of S.subs) u(); S.subs = []; S.mesaId = null; S.visao = null; $('#onde').textContent = ''; mostrar('lobby'); try { renderPerfil(); } catch {} presenca({ mesa: null, ped: null }); if (S.lobbyAba && S.mesas.some((m) => m.jogadores?.[S.me])) abaLobby('mesas'); }
 }
 addEventListener('hashchange', rota);
 
@@ -5147,6 +5334,7 @@ try { if (ls.get('cr-versao') !== String(VERSAO)) $('#btnNovidades').classList.a
     try { S.room.onConnection?.((c) => { S.conectado = c; if (S.visao === 'chegada') renderChegada(); }, salaFalhou); } catch {}
   }
   presenca({ mesa: S.mesaId || null });
+  iniciarConta();
   const timer = setTimeout(() => { if (!S.mesas.length) $('#listaMesas').innerHTML = '<p class="vazio">Ainda carregando as mesas… verifique sua conexão.</p>'; }, 10000);
   S.db.collection('mesas').orderBy('atualizadaEm', 'desc').limit(40).onSnapshot((q) => {
     clearTimeout(timer);

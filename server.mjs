@@ -52,7 +52,10 @@ const ARQ_CONTAS = path.join(DADOS, 'contas.json');
 const ler = (a, padrao) => { try { return JSON.parse(fs.readFileSync(a, 'utf8')); } catch { return padrao; } };
 const banco = new Map(Object.entries(ler(ARQ_BANCO, {})));
 const contas = ler(ARQ_CONTAS, {}); // id -> { nome, hash, sal, criada }
-const sessoes = new Map(); // token -> id
+const ARQ_SESSOES = path.join(DADOS, 'sessoes.json');
+// v23: sessões guardadas em disco, para o jogador ser reconhecido ao voltar mesmo depois de o servidor reiniciar.
+const sessoes = new Map(Object.entries(ler(ARQ_SESSOES, {})).filter(([, id]) => contas[id])); // token -> id
+const gravarSessoes = () => { try { fs.writeFileSync(ARQ_SESSOES, JSON.stringify(Object.fromEntries(sessoes))); } catch (e) { console.error('[sessoes]', e.message); } };
 let gravarT = null;
 function gravar() {
   clearTimeout(gravarT);
@@ -69,7 +72,18 @@ for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { clearTimeout(gravar
 const hashSenha = (senha, sal) => crypto.scryptSync(senha, sal, 32).toString('hex');
 const idDe = (nome) => 'u_' + crypto.createHash('sha256').update(nome.toLowerCase()).digest('hex').slice(0, 16);
 function cookie(req, nome) { const m = (req.headers.cookie || '').match(new RegExp('(?:^|; )' + nome + '=([^;]+)')); return m ? decodeURIComponent(m[1]) : null; }
-const usuario = (req) => sessoes.get(cookie(req, 'cr_sessao')) || null;
+const usuario = (req) => { const id = sessoes.get(cookie(req, 'cr_sessao')); return id && contas[id] ? id : null; };
+// v23: entrada por e-mail e pelo Google (opcional: só liga com GOOGLE_CLIENT_ID definido).
+const GOOGLE_CLIENT_ID = (process.env.GOOGLE_CLIENT_ID || '').trim();
+const E_MAIL = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[A-Za-z]{2,24}$/;
+const normEmail = (x) => String(x || '').trim().toLowerCase();
+const contaPorEmail = (em) => (em ? Object.keys(contas).find((i) => contas[i].email === em) || null : null);
+function novaSessao(id, seguro) {
+  const tok = crypto.randomBytes(24).toString('hex'); sessoes.set(tok, id);
+  if (sessoes.size > 5000) sessoes.delete(sessoes.keys().next().value);
+  gravarSessoes();
+  return { 'set-cookie': `cr_sessao=${tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000${seguro ? '; Secure' : ''}` };
+}
 
 // ---------- Tempo real (SSE) ----------
 const clientes = new Set(); // { res, uid, presenca, visto }
@@ -468,25 +482,58 @@ const srv = http.createServer(async (req, res) => {
       if (n.length > 10) return json(res, 429, { erro: 'Muitas tentativas. Espere um minuto.' });
       tentativas.set(ip, [...n, Date.now()]);
       const { nome = '', senha = '', codigo = '' } = await corpo(req);
-      const nm = String(nome).trim().slice(0, 30), sh = String(senha);
-      if (nm.length < 2 || sh.length < 4) return json(res, 400, { erro: 'Nome com 2+ letras e senha com 4+ caracteres.' });
-      const id = idDe(nm);
+      const bruto = String(nome).trim(), sh = String(senha), ehEmail = bruto.includes('@');
+      if (ehEmail && !E_MAIL.test(bruto)) return json(res, 400, { erro: 'Confira o e-mail: ele parece incompleto.' });
+      const nm = ehEmail ? bruto.split('@')[0].slice(0, 30) : bruto.slice(0, 30), em = ehEmail ? normEmail(bruto) : '';
+      if (nm.length < 2 || sh.length < 4) return json(res, 400, { erro: 'Nome com 2+ letras (ou um e-mail) e senha com 4+ caracteres.' });
+      const id = ehEmail ? contaPorEmail(em) || idDe('mail:' + em) : idDe(nm);
       if (!contas[id]) {
         if (CODIGO && codigo !== CODIGO) return json(res, 403, { erro: 'Código de convite inválido.' });
         const sal = crypto.randomBytes(16).toString('hex');
-        contas[id] = { nome: nm, sal, hash: hashSenha(sh, sal), criada: Date.now() }; gravar();
+        contas[id] = { nome: nm, sal, hash: hashSenha(sh, sal), criada: Date.now(), ...(em ? { email: em } : {}) }; gravar();
+      } else if (!contas[id].hash) {
+        return json(res, 401, { erro: 'Esta conta entra pelo botão do Google.' });
       } else if (!crypto.timingSafeEqual(Buffer.from(hashSenha(sh, contas[id].sal), 'hex'), Buffer.from(contas[id].hash, 'hex'))) {
-        return json(res, 401, { erro: 'Senha incorreta para este nome.' });
+        return json(res, 401, { erro: 'Senha incorreta para esta conta.' });
       }
-      const tok = crypto.randomBytes(24).toString('hex'); sessoes.set(tok, id);
-      return json(res, 200, { id, nome: contas[id].nome }, { 'set-cookie': `cr_sessao=${tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000${seguro ? '; Secure' : ''}` });
+      return json(res, 200, { id, nome: contas[id].nome }, novaSessao(id, seguro));
     }
-    if (p === '/api/sair' && req.method === 'POST') { sessoes.delete(cookie(req, 'cr_sessao')); return json(res, 200, { ok: true }, { 'set-cookie': 'cr_sessao=; Path=/; Max-Age=0' }); }
-    if (p === '/api/eu') { const id = usuario(req); return json(res, 200, id ? { id, nome: contas[id]?.nome, convite: Boolean(CODIGO), ia: IA, tts: obterTTSProviderId(), ttsVoice: obterVozNarrador(), musica: musicaInfo() } : { id: null, convite: Boolean(CODIGO), ia: IA, tts: obterTTSProviderId(), ttsVoice: obterVozNarrador() }); }
+    if (p === '/api/entrar/google' && req.method === 'POST') {
+      if (!GOOGLE_CLIENT_ID) return json(res, 503, { erro: 'A entrada pelo Google não está configurada neste servidor.' });
+      const ip = req.socket.remoteAddress; const n = (tentativas.get(ip) || []).filter((t) => Date.now() - t < 60000);
+      if (n.length > 10) return json(res, 429, { erro: 'Muitas tentativas. Espere um minuto.' });
+      tentativas.set(ip, [...n, Date.now()]);
+      const { credential = '', codigo = '' } = await corpo(req, 8000);
+      if (typeof credential !== 'string' || credential.length < 100 || credential.length > 4096) return json(res, 400, { erro: 'Resposta do Google incompleta.' });
+      let inf = null;
+      try { const r = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(credential), { signal: AbortSignal.timeout(8000) }); inf = r.ok ? await r.json() : null; }
+      catch { return json(res, 502, { erro: 'Não foi possível falar com o Google agora. Entre com nome ou e-mail e senha.' }); }
+      // O servidor confere com o Google que o token é para ESTE site, está no prazo e veio do emissor certo.
+      if (!inf || inf.aud !== GOOGLE_CLIENT_ID || !['accounts.google.com', 'https://accounts.google.com'].includes(inf.iss) || !inf.sub || Number(inf.exp) * 1000 < Date.now()) return json(res, 401, { erro: 'O Google não confirmou esta entrada.' });
+      let id = Object.keys(contas).find((i) => contas[i].google === inf.sub) || null;
+      if (!id) {
+        if (CODIGO && codigo !== CODIGO) return json(res, 403, { erro: 'Código de convite inválido.' });
+        id = 'g_' + crypto.createHash('sha256').update(String(inf.sub)).digest('hex').slice(0, 16);
+        const em = String(inf.email_verified) === 'true' ? normEmail(inf.email) : '';
+        contas[id] = { nome: String(inf.given_name || inf.name || 'Aventureiro').replace(/[<>]/g, '').trim().slice(0, 30) || 'Aventureiro', google: String(inf.sub), criada: Date.now(), ...(em && !contaPorEmail(em) ? { email: em } : {}) };
+        gravar();
+      }
+      return json(res, 200, { id, nome: contas[id].nome }, novaSessao(id, seguro));
+    }
+    if (p === '/api/sair' && req.method === 'POST') { sessoes.delete(cookie(req, 'cr_sessao')); gravarSessoes(); return json(res, 200, { ok: true }, { 'set-cookie': 'cr_sessao=; Path=/; Max-Age=0' }); }
+    if (p === '/api/eu') { const id = usuario(req); return json(res, 200, id ? { id, nome: contas[id]?.nome, email: contas[id]?.email || '', google: Boolean(contas[id]?.google), convite: Boolean(CODIGO), ia: IA, tts: obterTTSProviderId(), ttsVoice: obterVozNarrador(), musica: musicaInfo() } : { id: null, googleClientId: GOOGLE_CLIENT_ID, convite: Boolean(CODIGO), ia: IA, tts: obterTTSProviderId(), ttsVoice: obterVozNarrador() }); }
 
     if (p.startsWith('/api/')) {
       const uid = usuario(req);
       if (!uid) return json(res, 401, { erro: 'Entre na sua conta.' });
+      if (p === '/api/conta' && req.method === 'POST') {   // v23: ligar ou tirar o e-mail da conta
+        const { email } = await corpo(req, 2000); const em = normEmail(email);
+        if (em && !E_MAIL.test(em)) return json(res, 400, { erro: 'Confira o e-mail: ele parece incompleto.' });
+        const dono = contaPorEmail(em);
+        if (em && dono && dono !== uid) return json(res, 409, { erro: 'Este e-mail já está em outra conta.' });
+        if (em) contas[uid].email = em; else delete contas[uid].email;
+        gravar(); return json(res, 200, { ok: true, email: contas[uid].email || '' });
+      }
       if (p === '/api/perfis') { const ids = (url.searchParams.get('ids') || '').split(',').slice(0, 50); return json(res, 200, Object.fromEntries(ids.map((i) => [i, { name: contas[i]?.nome || 'Aventureiro' }]))); }
       if (p === '/api/stream') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });
@@ -591,6 +638,7 @@ const srv = http.createServer(async (req, res) => {
         const segs = String(caminho || '').split('/');
         if (!CAMINHO_OK.test(caminho || '') || segs.length % 2 !== 0 || segs.length > 8) return json(res, 400, { erro: 'caminho inválido' });
         if (!podeVer(uid, caminho)) return json(res, 403, { erro: 'Esta sala é privada.' });
+        if (segs[0] === 'usuarios' && segs[1] !== uid) return json(res, 403, { erro: 'Só o dono altera este perfil.' });   // v23: perfil, tags e personagens salvos são de quem os criou
         const eraPrivada = segs.length === 2 && segs[0] === 'mesas' && Boolean(banco.get(caminho)?.privada);
         if (op === 'delete') { banco.delete(caminho); }
         else {

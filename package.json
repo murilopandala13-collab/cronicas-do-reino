@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test testes/mundo.test.mjs testes/regras.test.mjs"
+    "test": "node --test testes/mundo.test.mjs testes/regras.test.mjs testes/conta.test.mjs"
   },
   "dependencies": {
     "node-edge-tts": "^1.2.12"
