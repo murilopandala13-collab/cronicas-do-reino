@@ -15,6 +15,9 @@
   function migrar(p) {
     const b = novo(), e = obj(p);
     const r = { ...b, tag: typeof e.tag === 'string' ? e.tag.slice(0, 80) : b.tag, ocultarTag: e.ocultarTag === true, divino: e.divino === true, sentou: { ...obj(e.sentou) }, criou: { ...obj(e.criou) }, concluiu: {} };
+    // v24: preferências do jogador (som, texto, narrador) viajam com a conta. Só pares curtos de texto.
+    const pf = Object.entries(obj(e.prefs)).filter(([k, v]) => /^cr-[a-z-]{2,24}$/.test(k) && typeof v === 'string' && v.length <= 40).slice(0, 24);
+    if (pf.length) { r.prefs = Object.fromEntries(pf); r.prefsT = Number(e.prefsT) || 0; }
     for (const [k, v] of Object.entries(obj(e.concluiu))) r.concluiu[k] = { nome: limpo(obj(v).nome, 60) || 'sem nome', t: Number(obj(v).t) || 0, criador: obj(v).criador === true };
     return r;
   }

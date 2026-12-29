@@ -59,6 +59,13 @@ test('DIVINO: só com a marca do servidor; sem ela não dá para escolher', () =
   assert.equal(C.tagAtiva({ ...p, divino: false }).id, 'aventureiro');
   assert.equal(C.registrar(p, { tipo: 'sentou', mesa: 'a', t: 1 }).perfil.divino, true);
 });
+test('preferências da conta: guarda só pares curtos e conhecidos', () => {
+  const p = C.migrar({ prefs: { 'cr-txt': 'g', 'cr-estilo': 'noite', outra: 'x', 'cr-ruim': 5, 'cr-longo': 'x'.repeat(41) }, prefsT: 9 });
+  assert.deepEqual(p.prefs, { 'cr-txt': 'g', 'cr-estilo': 'noite' });
+  assert.equal(p.prefsT, 9);
+  assert.equal(C.migrar({}).prefs, undefined);
+  assert.deepEqual(C.registrar(p, { tipo: 'sentou', mesa: 'a', t: 1 }).perfil.prefs, p.prefs);
+});
 test('validação de e-mail', () => {
   assert.ok(C.emailValido('ana@exemplo.com'));
   for (const x of ['ana', 'ana@', '@x.com', 'a b@x.com', 'a@x', '']) assert.equal(C.emailValido(x), false);

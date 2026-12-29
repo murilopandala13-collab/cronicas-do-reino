@@ -300,6 +300,24 @@ function lembrar(st, texto) {
   for (const k of fs) if (!st.frases.includes(k)) st.frases.push(k.slice(0, 160));
   cap(st.frases, MAX_FRASES);
 }
+/**
+ * v24: julga a resposta do narrador ANTES de ela valer. Não altera o estado.
+ * Recusa quando o formato está quebrado, quando a maior parte do texto repete o que já foi dito,
+ * quando um morto domina a cena ou quando o tom saiu do mundo. Quem chama troca pela resposta do motor local.
+ */
+function avaliar(st, r, o = {}) {
+  if (!r || typeof r !== 'object' || Array.isArray(r) || typeof r.narracao !== 'string' || r.narracao.trim().length < 12) return { ok: false, motivos: ['formato'] };
+  const motivos = [];
+  if (r.narracao.length > 8000 || (r.falas != null && !Array.isArray(r.falas)) || (r.sugestoes != null && !Array.isArray(r.sugestoes)) || (r.efeitos != null && (typeof r.efeitos !== 'object' || Array.isArray(r.efeitos)))) motivos.push('formato');
+  const fl = filtrar(st, r.narracao, o), total = frases(r.narracao).filter((x) => chaveFrase(x)).length || 1;
+  const n = (m) => fl.cortes.filter((c) => c.motivo === m).length;
+  if (total >= 2 && n('repetição') / total >= 0.6) motivos.push('repetição');
+  if (n('morto em cena') >= 2 && n('morto em cena') / total >= 0.5) motivos.push('morto em cena');
+  const falas = Array.isArray(r.falas) ? r.falas.filter((x) => x && x.texto) : [];
+  if (falas.length && falas.every((x) => morto(st, x.npc))) motivos.push('morto em cena');
+  if (n('anacronismo') + n('fala de assistente') >= 3) motivos.push('fora do tom');
+  return { ok: !motivos.length, motivos: [...new Set(motivos)] };
+}
 const ganchoUsado = (st, texto) => { const k = chaveFrase(texto); return st.ganchos.some((g) => g === k || parecido(g, k)); };
 function gancho(st, texto) { const k = chaveFrase(texto).slice(0, 120); if (k && !ganchoUsado(st, texto)) { st.ganchos.push(k); cap(st.ganchos, MAX_GANCHOS); } }
 
@@ -312,5 +330,5 @@ function reencontro(texto, nome) {
   const resto = fica.join('').trim();
   return { texto: resto.length > 8 ? resto : escolher(DENOVO, chave(nome) + norm(texto)), mudou: true };
 }
-G.CRMundo = { reencontro, novo, migrar, chave, registrar, matar, vivo, morto, aplicarFlags, relacao, evento, avancar, finais, avaliarFinal, resumo, filtrar, lembrar, gancho, ganchoUsado, FUNCOES };
+G.CRMundo = { reencontro, novo, migrar, chave, registrar, matar, vivo, morto, aplicarFlags, relacao, evento, avancar, finais, avaliarFinal, resumo, filtrar, avaliar, lembrar, gancho, ganchoUsado, FUNCOES };
 })(typeof window !== 'undefined' ? window : globalThis);

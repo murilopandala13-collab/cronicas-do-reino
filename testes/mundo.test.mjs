@@ -173,3 +173,19 @@ test('NPC que já conversou não se apresenta de novo', () => {
   assert.equal(c.mudou, false);
   assert.equal(M.reencontro('Quem são vocês?', 'Belan').texto, M.reencontro('Quem são vocês?', 'Belan').texto, 'determinístico');
 });
+
+test('v24: resposta da IA é recusada por formato, repetição e morto em cena, e aceita quando está boa', () => {
+  const M = globalThis.CRMundo, st = M.novo({ mundo: 'medieval' });
+  M.registrar(st, { nome: 'João', papel: 'aliado' }); M.registrar(st, { nome: 'Marta', papel: 'neutro' });
+  const boa = { narracao: 'A chuva aperta sobre o telhado da taverna. Marta empurra a caneca na sua direção e espera a resposta.', falas: [{ npc: 'Marta', texto: 'Beba primeiro, fale depois.' }] };
+  assert.deepEqual(M.avaliar(st, boa), { ok: true, motivos: [] });
+  for (const ruim of [null, [], { narracao: 5 }, { narracao: 'curta' }, { narracao: boa.narracao, falas: 'x' }, { narracao: boa.narracao, efeitos: [] }]) assert.ok(M.avaliar(st, ruim).motivos.includes('formato'));
+  M.lembrar(st, boa.narracao);
+  assert.ok(M.avaliar(st, { narracao: boa.narracao }).motivos.includes('repetição'));
+  assert.equal(M.avaliar(st, { narracao: 'O vento muda de lado e traz cheiro de fumaça. Alguém bate três vezes na porta dos fundos.' }).ok, true);
+  M.matar(st, 'João', { causa: 'lâmina', turno: 2 });
+  const comMorto = { narracao: 'João sorri e levanta a caneca. — Que bom ver vocês — diz João, puxando um banco.', falas: [{ npc: 'João', texto: 'Sentem-se.' }] };
+  assert.ok(M.avaliar(st, comMorto).motivos.includes('morto em cena'));
+  assert.equal(M.avaliar(st, { narracao: 'O banco de João continua vazio junto ao fogo. Marta desvia os olhos e limpa o balcão sem pressa.' }).ok, true);
+  const antes = JSON.stringify(st); M.avaliar(st, comMorto); assert.equal(JSON.stringify(st), antes);
+});
