@@ -1,6 +1,7 @@
 // Crônicas do Reino: servidor do site próprio (Node 20+, com Edge TTS em streaming).
 // Serve o jogo, guarda contas e mesas em arquivo, envia mudanças em tempo real e chama a IA do Mestre.
 import http from 'node:http';
+import { lerJSONTolerante } from './json-tolerante.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -38,7 +39,12 @@ function carregarEnv(arq) {
   }
 }
 const URL_GEMINI = 'https://generativelanguage.googleapis.com/v1beta/openai';
-const modelosGemini = () => (process.env.IA_MODELO || 'gemini-3.1-flash-lite,gemini-3.5-flash-lite').split(',').map((m) => m.trim()).filter(Boolean);
+// v30: a fila começa pelo modelo que respondeu mais rápido nos testes; se um demora ou falha, o próximo assume.
+const modelosGemini = () => (process.env.IA_MODELO || 'gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-flash-lite-latest').split(',').map((m) => m.trim()).filter(Boolean);
+// Nos modelos "lite", pedir raciocínio deixava a resposta lenta a ponto de estourar o tempo; neles o raciocínio fica desligado.
+const esforcoGemini = (model) => (/lite/.test(model) ? { reasoning_effort: 'none' } : { reasoning_effort: 'low' });
+const ESPERA_PRIMEIRO = Number(process.env.IA_ESPERA || 9000), ESPERA_ULTIMO = 45000;
+const usoIA = { ok: 0, falhas: 0, trocas: 0, ultimo: '', ultimoErro: '' };
 function iaSemConfiguracao() {
   if (IA === 'pollinations') return !process.env.IA_CHAVE;
   return IA !== 'local' && !process.env.IA_CHAVE && !process.env.IA_URL;
@@ -152,14 +158,14 @@ async function chamarIA(prompt) {
         const r = await fetch((process.env.IA_URL || URL_GEMINI).replace(/\/+$/, '') + '/chat/completions', {
           method: 'POST',
           headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (process.env.IA_CHAVE || '') },
-          signal: AbortSignal.timeout(20000),
-          body: JSON.stringify({ model, reasoning_effort: 'low', messages: [{ role: 'system', content: sistema }, { role: 'user', content: prompt }], response_format: { type: 'json_object' } }),
+          signal: AbortSignal.timeout(model === modelosGemini().at(-1) ? ESPERA_ULTIMO : 15000),
+          body: JSON.stringify({ model, ...esforcoGemini(model), messages: [{ role: 'system', content: sistema }, { role: 'user', content: prompt }], response_format: { type: 'json_object' } }),
         });
         if (!r.ok) throw new Error('IA ' + r.status + ' (' + model + '): ' + (await r.text()).slice(0, 200));
         const c = (await r.json()).choices?.[0]?.message?.content;
-        if (c) return c;
+        if (c) { usoIA.ok++; usoIA.ultimo = model; return c; }
         throw new Error('resposta vazia (' + model + ')');
-      } catch (e) { erro = e; console.error('[gemini]', e.message); }
+      } catch (e) { erro = e; usoIA.trocas++; usoIA.ultimoErro = String(e.message).slice(0, 120); console.error('[gemini]', e.message); }
     }
     throw erro || new Error('sem modelo Gemini');
   }
@@ -172,7 +178,7 @@ async function chamarIA(prompt) {
   const j = await r.json();
   return j.choices?.[0]?.message?.content || '';
 }
-function extrairJSON(t) { const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a < 0 || b <= a) throw new Error('sem JSON'); return JSON.parse(t.slice(a, b + 1)); }
+function extrairJSON(t) { return lerJSONTolerante(t); }   // v30: conserta defeitos pequenos em vez de descartar a resposta
 
 // ---------- Voz em streaming compartilhado ----------
 const ttsProvider = criarTTSProvider();
@@ -389,7 +395,7 @@ function extrairFrasesProntas(buffer, final = false) {
 
 async function chamarIAStream(prompt, onSentence) {
   const sistema = 'Você é o Mestre de um RPG. Responda SOMENTE com um objeto JSON válido, sem texto fora dele e sem blocos de código.';
-  let response;
+  let response, leitorPronto = null, primeiroPedaco = null;
   if (IA === 'anthropic') {
     response = await fetch(process.env.IA_URL || 'https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -403,25 +409,34 @@ async function chamarIAStream(prompt, onSentence) {
     if (process.env.IA_CHAVE) headers.authorization = 'Bearer ' + process.env.IA_CHAVE;
     const modelos = IA === 'gemini' ? modelosGemini() : [process.env.IA_MODELO || ''];
     for (let k = 0; k < modelos.length; k++) {
+      const ultimo = k === modelos.length - 1, ctl = new AbortController();
+      // Prazo até o primeiro pedaço de texto: quem demora perde a vez para o próximo modelo.
+      let prazo = setTimeout(() => ctl.abort(), IA === 'gemini' ? (ultimo ? ESPERA_ULTIMO : ESPERA_PRIMEIRO) : 60000);
       try {
+        leitorPronto = null; primeiroPedaco = null;
         response = await fetch(url, {
           method: 'POST',
           headers,
           body: JSON.stringify({
             ...(modelos[k] ? { model: modelos[k] } : {}),
-            ...(IA === 'gemini' ? { reasoning_effort: 'low' } : {}),
+            ...(IA === 'gemini' ? esforcoGemini(modelos[k]) : {}),
             messages: [{ role: 'system', content: sistema }, { role: 'user', content: prompt }],
             response_format: { type: 'json_object' },
             stream: true,
           }),
-          signal: AbortSignal.timeout(IA === 'gemini' ? 30000 : 60000),
+          signal: ctl.signal,
         });
-        if (response.ok || k === modelos.length - 1) break;
-        console.error('[ia-stream]', modelos[k], response.status);
-      } catch (e) { if (k === modelos.length - 1) throw e; console.error('[ia-stream]', modelos[k], e.message); }
+        if (response.ok && IA === 'gemini' && response.body && response.headers.get('content-type')?.includes('text/event-stream')) {
+          leitorPronto = response.body.getReader(); primeiroPedaco = await leitorPronto.read();
+        }
+        clearTimeout(prazo); prazo = setTimeout(() => ctl.abort(), 75000);   // teto da resposta inteira
+        if (response.ok) { usoIA.ok++; usoIA.ultimo = modelos[k]; break; }
+        if (ultimo) break;
+        usoIA.trocas++; usoIA.ultimoErro = modelos[k] + ' ' + response.status; console.error('[ia-stream]', modelos[k], response.status);
+      } catch (e) { clearTimeout(prazo); usoIA.ultimoErro = modelos[k] + ' ' + String(e.message).slice(0, 80); if (ultimo) { usoIA.falhas++; throw e; } usoIA.trocas++; console.error('[ia-stream]', modelos[k], e.message); }
     }
   }
-  if (!response.ok) throw new Error(`IA ${response.status}: ${(await response.text()).slice(0, 300)}`);
+  if (!response.ok) { usoIA.falhas++; throw new Error(`IA ${response.status}: ${(await response.text()).slice(0, 300)}`); }
   if (!response.body) throw new Error('A IA não disponibilizou um fluxo de resposta.');
   if (!response.headers.get('content-type')?.includes('text/event-stream')) {
     const data = await response.json();
@@ -431,7 +446,7 @@ async function chamarIAStream(prompt, onSentence) {
     return answer;
   }
 
-  const reader = response.body.getReader();
+  const reader = leitorPronto || response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '', raw = '', narracao = '', frasePendente = '';
   const enviarTokens = async (delta) => {
@@ -454,7 +469,7 @@ async function chamarIAStream(prompt, onSentence) {
     if (delta) await enviarTokens(delta);
   };
   while (true) {
-    const { value, done } = await reader.read();
+    const { value, done } = primeiroPedaco || await reader.read(); primeiroPedaco = null;
     buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
     let match;
     while ((match = /\r?\n\r?\n/.exec(buffer))) {
@@ -534,7 +549,7 @@ const srv = http.createServer(async (req, res) => {
       return json(res, 200, { id, nome: contas[id].nome }, novaSessao(id, seguro));
     }
     if (p === '/api/sair' && req.method === 'POST') { sessoes.delete(cookie(req, 'cr_sessao')); gravarSessoes(); return json(res, 200, { ok: true }, { 'set-cookie': 'cr_sessao=; Path=/; Max-Age=0' }); }
-    if (p === '/api/eu') { const id = usuario(req); return json(res, 200, id ? { id, nome: contas[id]?.nome, email: contas[id]?.email || '', google: Boolean(contas[id]?.google), dono: ehDono(id), guardado: GUARDA_DADOS, convite: Boolean(CODIGO), ia: IA, tts: obterTTSProviderId(), ttsVoice: obterVozNarrador(), musica: musicaInfo() } : { id: null, googleClientId: GOOGLE_CLIENT_ID, convite: Boolean(CODIGO), ia: IA, tts: obterTTSProviderId(), ttsVoice: obterVozNarrador() }); }
+    if (p === '/api/eu') { const id = usuario(req); return json(res, 200, id ? { id, nome: contas[id]?.nome, email: contas[id]?.email || '', google: Boolean(contas[id]?.google), dono: ehDono(id), guardado: GUARDA_DADOS, convite: Boolean(CODIGO), ia: IA, iaUso: usoIA, tts: obterTTSProviderId(), ttsVoice: obterVozNarrador(), musica: musicaInfo() } : { id: null, googleClientId: GOOGLE_CLIENT_ID, convite: Boolean(CODIGO), ia: IA, iaUso: usoIA, tts: obterTTSProviderId(), ttsVoice: obterVozNarrador() }); }
 
     if (p.startsWith('/api/')) {
       const uid = usuario(req);
@@ -712,7 +727,7 @@ const srv = http.createServer(async (req, res) => {
         if ((usoDia.get(k) || 0) >= LIMITE_DIA) return json(res, 429, { code: 'rate_limited', erro: 'Limite diário do Mestre atingido.' });
         const intervalo = IA === 'pollinations' && !process.env.IA_CHAVE ? 45000 : 2500;
         const agora = Date.now();
-        if (agora - (ultimaChamada.get(uid) || 0) < intervalo || agora - ultimaChamadaGlobal < intervalo) return json(res, 429, { code: 'rate_limited', erro: 'Calma, aventureiro. O Mestre gratuito precisa de alguns segundos.' });
+        if (agora - (ultimaChamada.get(uid) || 0) < intervalo || agora - ultimaChamadaGlobal < (IA === 'gemini' ? 500 : intervalo)) return json(res, 429, { code: 'rate_limited', erro: 'Calma, aventureiro. O Mestre gratuito precisa de alguns segundos.' });
         ultimaChamada.set(uid, agora); ultimaChamadaGlobal = agora; usoDia.set(k, (usoDia.get(k) || 0) + 1);
         const { prompt } = await corpo(req, 300000);
         try { const txt = await chamarIA(String(prompt || '').slice(0, 120000)); return json(res, 200, extrairJSON(txt)); }
@@ -725,7 +740,7 @@ const srv = http.createServer(async (req, res) => {
         if ((usoDia.get(k) || 0) >= LIMITE_DIA) return json(res, 429, { code: 'rate_limited', erro: 'Limite diário do Mestre atingido.' });
         const intervalo = IA === 'pollinations' && !process.env.IA_CHAVE ? 45000 : 2500;
         const agora = Date.now();
-        if (agora - (ultimaChamada.get(uid) || 0) < intervalo || agora - ultimaChamadaGlobal < intervalo) return json(res, 429, { code: 'rate_limited', erro: 'Calma, aventureiro. O Mestre gratuito precisa de alguns segundos.' });
+        if (agora - (ultimaChamada.get(uid) || 0) < intervalo || agora - ultimaChamadaGlobal < (IA === 'gemini' ? 500 : intervalo)) return json(res, 429, { code: 'rate_limited', erro: 'Calma, aventureiro. O Mestre gratuito precisa de alguns segundos.' });
         const b = await corpo(req, 300000);
         const mesaId = String(b.mesaId || ''), sessionId = String(b.sessionId || '');
         if (!/^[A-Za-z0-9_-]{1,60}$/.test(mesaId) || !membroDaMesa(uid, mesaId)) return json(res, 403, { erro: 'Você não participa desta mesa.' });

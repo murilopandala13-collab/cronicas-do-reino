@@ -4,3 +4,4 @@ import './escolhas.test.mjs';
 import './mundo.test.mjs';
 import './regras.test.mjs';
 import './cenario.test.mjs';
+import './json.test.mjs';

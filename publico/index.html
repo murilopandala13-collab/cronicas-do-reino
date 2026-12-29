@@ -105,7 +105,7 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
       <h1>Crônicas do Reino</h1>
       <p>Puxe uma cadeira. De 1 a 8 aventureiros, um Mestre que narra tudo, um dado de vinte faces e uma história que continua de onde vocês pararam.</p>
       <div class="hero-acoes"><button type="button" id="btnContinuar" class="btn cont-pill" hidden></button><button type="button" class="btn sec hero-b" data-lobby="abrir">Nova mesa</button><button type="button" class="btn sec hero-b" data-lobby="mesas">Ver mesas</button></div>
-      <div class="hero-links"><button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 29.3</button><button type="button" id="btnRetorno" class="nov-pill ret-pill">Sugestões e problemas</button></div>
+      <div class="hero-links"><button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 30</button><button type="button" id="btnRetorno" class="nov-pill ret-pill">Sugestões e problemas</button></div>
     </div>
   </div>
   <aside class="hub-nav" aria-label="Navegação da taverna"><small class="hub-rot">Taverna</small><div class="lobby-abas" role="tablist" aria-label="Seções da taverna"><button type="button" role="tab" data-lobby="perfil" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg><span>Perfil</span></button><button type="button" role="tab" data-lobby="mesas" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h18M5 10v9M19 10v9M7 10V6h10v4"/></svg><span>Mesas</span></button><button type="button" role="tab" data-lobby="novo" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg><span>Convites</span></button><button type="button" role="tab" data-lobby="abrir" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Nova mesa</span></button></div><div class="hub-conta" id="navConta"></div></aside>
@@ -146,6 +146,8 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
       <textarea id="mPremissa" rows="3" maxlength="600">Uma fenda de luz se abriu perto da vila de Brumafria e trouxe pessoas de épocas diferentes para um reino medieval.</textarea>
       <label for="mVagas">Jogadores na mesa</label>
       <select id="mVagas"><option value="1">1 jogador</option><option value="2" selected>2 jogadores</option><option value="3">3 jogadores</option><option value="4">4 jogadores</option><option value="5">5 jogadores</option><option value="6">6 jogadores</option><option value="7">7 jogadores</option><option value="8">8 jogadores</option></select>
+      <label for="mNivel">Nível dos personagens</label>
+      <select id="mNivel"><option value="manter">Manter o nível: quem já tem personagem entra com o nível dele</option><option value="zero">Todos começam no nível 1 nesta mesa</option></select>
       <label for="mAcesso">Quem pode entrar</label>
       <select id="mAcesso"><option value="aberta">Mesa aberta: qualquer pessoa do site pode entrar</option><option value="privada">Sala privada: só entra quem tiver o código</option></select>
       <p style="font-size:.88rem;color:var(--soft);margin:.4rem 0 0">Na sala privada, a mesa não aparece na taverna para os outros. Você recebe um código para passar aos amigos.</p>
@@ -1554,7 +1556,7 @@ const GEN = {
 };
 const DC = { facil: 8, medio: 12, dificil: 16, muito_dificil: 20 };
 const DC_NOME = { facil: 'Fácil', medio: 'Médio', dificil: 'Difícil', muito_dificil: 'Muito difícil' };
-const CONDS = ['ferido', 'envenenado', 'assustado', 'exausto', 'inspirado', 'atordoado', 'caído'];
+const CONDS = ['ferido', 'envenenado', 'assustado', 'exausto', 'inspirado', 'atordoado', 'caído', 'abençoado', 'amaldiçoado'];
 const CENAS = ['taverna', 'vila', 'floresta', 'estrada', 'ruinas', 'caverna', 'pantano', 'cidade', 'santuario', 'mar', 'montanha', 'acampamento', 'submarino', 'espaco', 'metropole', 'castelo', 'navio'];
 // Elenco de vozes: o navegador descreve QUEM fala (gênero, idade, espécie, traços, humor da cena); o servidor escolhe a voz exata do provedor.
 const GEN_FEM = /(^|[\s,])(a|rainha|dona|senhora|capit[ãa]|guardi[ãa]|mestra|princesa|bruxa|feiticeira|velha|menina|garota|m[ãa]e|irm[ãa]|tia|condessa|duquesa|sacerdotisa|cartógrafa|repórter|carangueja|raposa|loba|ursa|coruja|gata)([\s,.]|$)/i;
@@ -1874,7 +1876,7 @@ async function criarMesa(e) {
     const local = (MUNDOS[mundo] || MUNDOS.reino).local;
     const premissa = $('#mPremissa').value.trim();
     const nome = $('#mNome').value.trim() || 'Nova campanha';
-    await ref.set({ nome, premissa, tom: $('#mTom').value, narrador: NARRADORES.some((n) => n[0] === $('#mNarrador')?.value) ? $('#mNarrador').value : 'homem', enredo: gerarEnredoInicial({ nome, premissa, tom: $('#mTom').value, mundo, local }), codigo: novoCodigo(), privada: $('#mAcesso')?.value === 'privada', aliados: [], vagas: clamp($('#mVagas').value, 1, 8), npcs: {}, mapa: [], inimigos: [], rodada: 0, formato: S.formato || 'trilogia', saga: (S.formato || 'trilogia') === 'trilogia' ? { livro: 1, capitulo: 0, titulos: [], arcos: [], tituloCapitulo: '', fim: false } : null, criador: S.me, jogadores: { [S.me]: true }, mundo, local, cena: (MUNDOS[mundo] || MUNDOS.reino).cena, missoes: [], resumo: '', teste: null, pensando: null, iniciada: false, criadaEm: Date.now(), atualizadaEm: Date.now() });
+    await ref.set({ nome, premissa, tom: $('#mTom').value, narrador: NARRADORES.some((n) => n[0] === $('#mNarrador')?.value) ? $('#mNarrador').value : 'homem', enredo: gerarEnredoInicial({ nome, premissa, tom: $('#mTom').value, mundo, local }), codigo: novoCodigo(), privada: $('#mAcesso')?.value === 'privada', aliados: [], vagas: clamp($('#mVagas').value, 1, 8), nivelLivre: $('#mNivel')?.value !== 'zero', npcs: {}, mapa: [], inimigos: [], rodada: 0, formato: S.formato || 'trilogia', saga: (S.formato || 'trilogia') === 'trilogia' ? { livro: 1, capitulo: 0, titulos: [], arcos: [], tituloCapitulo: '', fim: false } : null, criador: S.me, jogadores: { [S.me]: true }, mundo, local, cena: (MUNDOS[mundo] || MUNDOS.reino).cena, missoes: [], resumo: '', teste: null, pensando: null, iniciada: false, criadaEm: Date.now(), atualizadaEm: Date.now() });
     location.hash = 'm-' + ref.id;
   } catch (err) { const leitor = semEscrita(err) && S.podeEscrever !== true; if (leitor) ativarLeitura(); toast(leitor ? 'Sem permissão para salvar. Entre de novo na sua conta.' : 'Não foi possível abrir a mesa.'); }
   finally { b.disabled = false; }
@@ -2323,6 +2325,7 @@ async function avancar() {
       raca: C.raca, especie: C.raca === 'fera' ? C.especie : 'humano', mana: manaMax, manaMax, arquetipo: C.arq, atrib, desv, hab, prat: {}, pontos: 0, fenix: true, sobrenatural: C.genero === 'fantastico' || Boolean(ARQ[C.arq].sobrenatural) || (Boolean(ARQ[C.arq].livre) && Object.keys(C.extra).some((q) => HAB[q] === 'arcano' && C.extra[q] > 0)), vida, vidaMax: vida, xp: 0, nivel: 1, moedas: g.moedas, inventario: kitIni.itens, equip: kitIni.equip, condicoes: [], criadoEm: Date.now(),
       base: { ident: C.ident, atrib: { ...(C.atrib || {}) }, extra: { ...C.extra }, kit: C.kit ? { ...C.kit } : null, desv },
     };
+    ficha.inicio = CRRegras.fotoInicio(ficha);   // v30: foto do nível 1
     if (C.previo) { await salvarNaConta(ficha, C.previo === 'novo' ? null : C.previo); sairDoCriadorPrevio(); toast(`${nome} está guardado na sua conta.`); return; }
     await S.db.doc(`mesas/${S.mesaId}/personagens/${S.me}`).set(ficha);
     if (!S.deSalvo) salvarNaConta(ficha, null, true).catch(() => {});
@@ -2434,7 +2437,7 @@ function abrirMesa(id) {
     retomarMestre();
     if (!S.mesa.pensando && S.pend) tentarFila();
   }, () => aviso('A mesa ficou indisponível.')));
-  S.subs.push(S.db.collection(`mesas/${id}/personagens`).onSnapshot((q) => { const antes = S.chars[S.me]; S.chars = {}; for (const d of q.docs) S.chars[d.id] = d.data(); const depois = S.chars[S.me]; if (antes && depois) { avisosDe(antes, depois); if (depois.xp > antes.xp) efeito(depois.nivel > antes.nivel ? 'nivel' : 'xp'); if (depois.nivel > antes.nivel) { celebrar('Nível ' + depois.nivel, 'Você subiu de nível'); setTimeout(() => { if (innerWidth > 900) abrirAba('ficha'); }, 2200); } if (CRRegras.estaCaido(antes) && !CRRegras.estaCaido(depois)) celebrar('De volta', depois.nome + ' se levanta'); } renderMesa(); checarDerrota(); darPena(); }));
+  S.subs.push(S.db.collection(`mesas/${id}/personagens`).onSnapshot((q) => { const antes = S.chars[S.me]; S.chars = {}; for (const d of q.docs) S.chars[d.id] = d.data(); const depois = S.chars[S.me]; if (antes && depois) { avisosDe(antes, depois); if (depois.xp > antes.xp) efeito(depois.nivel > antes.nivel ? 'nivel' : 'xp'); if (depois.nivel > antes.nivel) { celebrar('Nível ' + depois.nivel, 'Você subiu de nível'); setTimeout(() => { if (innerWidth > 900) abrirAba('ficha'); }, 2200); } if (CRRegras.estaCaido(antes) && !CRRegras.estaCaido(depois)) celebrar('De volta', depois.nome + ' se levanta'); } renderMesa(); checarDerrota(); darPena(); aplicarDivino(); sincronizarConta(); }));
   S.subs.push(S.db.collection(`mesas/${id}/msgs`).orderBy('t', 'desc').limit(120).onSnapshot((q) => {
     S.msgs = q.docs.map((d) => ({ id: d.id, ...d.data() })).reverse();
     for (const ch of q.docChanges()) if (ch.type === 'added') {
@@ -2771,7 +2774,7 @@ function mochilaHTML(c) {
 function bastidoresHTML(m) {
   const st = estadoMundo(m), fins = CRMundo.finais(st), mortos = Object.values(st.entidades).filter((e) => e.status === 'DEAD');
   const ATO = { 1: 'Ato I — Preparação', 2: 'Ato II — Travessia e provação', 3: 'Ato III — Retorno e resolução' };
-  return `<details class="sec bastidores"><summary>Bastidores do Mestre</summary><ul class="lista"><li><b>${ATO[st.ato]}</b> · turno ${st.turno} · ${st.marcos} ${st.marcos === 1 ? 'marco' : 'marcos'}</li><li>Função dramática da vez: <b>${esc(st.funcoes[st.funcoes.length - 1] || 'ainda não definida')}</b></li>${S.escolhasTrocadas ? `<li>Opções recusadas pelo conferente nesta sessão: <b>${S.escolhasTrocadas}</b> (${esc((S.escolhasMotivos || []).join(', '))})</li>` : ''}${S.iaRecusas ? `<li>Respostas da IA trocadas pelo motor local nesta sessão: <b>${S.iaRecusas}</b> (última: ${esc((S.iaMotivos || []).join(', '))})</li>` : ''}<li>Finais possíveis: ${fins.map((f) => esc(f.titulo)).join(', ')}</li>${st.final ? `<li>Desfecho: <b>${esc(st.final.titulo)}</b></li>` : ''}${mortos.length ? `<li>Mortos: ${mortos.map((e) => `${esc(e.nome)} (turno ${e.turn_of_death}, ${esc(e.cause_of_death)})`).join('; ')}</li>` : ''}</ul><div class="acoes-ficha"><button type="button" class="btn sec sm" data-exportar="texto">Copiar resumo</button><button type="button" class="btn sec sm" data-exportar="json">Baixar JSON</button></div></details>`;
+  return divinoHTML() + `<details class="sec bastidores"><summary>Bastidores do Mestre</summary><ul class="lista">${S.iaReserva ? `<li><b>Mestre reserva</b> respondeu ${S.iaReserva}× nesta sessão (${esc(MOTIVO_RESERVA[S.iaReservaMotivo] || 'IA sem resposta')})</li>` : ''}<li><b>${ATO[st.ato]}</b> · turno ${st.turno} · ${st.marcos} ${st.marcos === 1 ? 'marco' : 'marcos'}</li><li>Função dramática da vez: <b>${esc(st.funcoes[st.funcoes.length - 1] || 'ainda não definida')}</b></li>${S.escolhasTrocadas ? `<li>Opções recusadas pelo conferente nesta sessão: <b>${S.escolhasTrocadas}</b> (${esc((S.escolhasMotivos || []).join(', '))})</li>` : ''}${S.iaRecusas ? `<li>Respostas da IA trocadas pelo motor local nesta sessão: <b>${S.iaRecusas}</b> (última: ${esc((S.iaMotivos || []).join(', '))})</li>` : ''}<li>Finais possíveis: ${fins.map((f) => esc(f.titulo)).join(', ')}</li>${st.final ? `<li>Desfecho: <b>${esc(st.final.titulo)}</b></li>` : ''}${mortos.length ? `<li>Mortos: ${mortos.map((e) => `${esc(e.nome)} (turno ${e.turn_of_death}, ${esc(e.cause_of_death)})`).join('; ')}</li>` : ''}</ul><div class="acoes-ficha"><button type="button" class="btn sec sm" data-exportar="texto">Copiar resumo</button><button type="button" class="btn sec sm" data-exportar="json">Baixar JSON</button></div></details>`;
 }
 function resumoCampanha() {
   const m = S.mesa || {}, st = estadoMundo(m);
@@ -2975,6 +2978,8 @@ OBJETIVO
 - Toda resposta precisa fazer uma destas três coisas: aproximar o grupo do passo atual, colocar um obstáculo entre o grupo e o passo, ou revelar algo que muda o passo. Nada de cenas soltas.
 - Se os jogadores se dispersarem, o mundo reage e você mostra isso: o perigo avança, alguém cobra, uma chance se perde.
 - Pelo menos UMA das 3 sugestões leva direto ao passo atual.
+- RITMO (contra a história em círculos): CAMPANHA.objetivo.parado conta quantas respostas seguidas o passo atual não mudou. Com 3 ou mais, NESTA resposta o passo se resolve de vez (o grupo consegue, perde a chance ou descobre que o caminho era outro), a cena muda de lugar ou de situação, e "objetivo.atual" vem com um passo NOVO, diferente de verdade. Nunca devolva o mesmo passo com outras palavras. Não repita cena, obstáculo, pergunta de NPC nem sugestão que já apareceu no histórico ou em "memoria_cenas": cada resposta traz um fato novo, um lugar novo ou uma consequência nova.
+- Toda história anda para um fim: use "enredo" para fechar cenas e avançar de ato; depois de um combate ou de uma conversa resolvida, não volte ao mesmo ponto.
 
 CÂNONE (os jogadores não inventam o mundo)
 - O jogador decide só o que o PRÓPRIO personagem tenta, diz, sente e pensa. Ele não decide o resultado, não cria fatos, lugares, pessoas nem objetos, não diz o que os NPCs fazem, sabem ou sentem, e não ganha poder, item, moeda, título ou informação que não esteja em PERSONAGENS, em "fatos_estabelecidos" ou no histórico.
@@ -3001,7 +3006,7 @@ REGRAS DO JOGO
 - NOTAS DO DADO: toda ação tem uma "dificuldade" e uma "nota" dentro da faixa dela. O jogador passa se d20 + perícia for maior ou igual à nota. simples (nota 1 a 3): conversas e coisas do dia a dia, quase sempre dão certo. media (4 a 7): exige algum jeito, como procurar, escalar um muro, convencer alguém desconfiado. complexa (8 a 12): combate e ações arriscadas. extrema (13 a 19): feitos muito difíceis, use poucas vezes. impossivel (25 ou mais): só para o que seria impossível de verdade; é raríssimo, no máximo uma vez por capítulo, e nunca em sugestões comuns. Escolha a nota pela situação: a mesma porta pode valer 4 destrancada e 11 trancada e vigiada. Tirar 20 no dado é a ação suprema e sempre dá certo, de forma espetacular, menos contra chefes e em ações impossíveis, onde só a soma decide. Tirar 1 sempre dá errado.
 - "teste_grupo" serve para o que o grupo INTEIRO faz ou sofre junto (atravessar sem fazer barulho, aguentar uma tempestade, fugir de um desabamento): informe {"pericia","dificuldade","nota","motivo","dano_se_falhar"}. A página rola para todos e o grupo passa se pelo menos metade passar; depois você recebe o resultado para narrar. Use no máximo um por cena e nunca junto com "teste".
 - ATRIBUTOS vão de 0 a 4 (2 é a média) e vêm na ficha de cada personagem. Use-os na narração. Beleza e Carisma mudam a primeira reação dos NPCs, Força e Vigor aparecem no corpo, Sorte alta rende coincidências felizes e Sorte baixa, pequenos azares. As "desvantagens" do personagem devem aparecer em cena de vez em quando. Quando o resultado citar uma habilidade de classe (Corte Duplo, Fúria, Canalizar...), descreva-a acontecendo.
-- CONDIÇÕES têm efeito no dado: ferido (Combate e Corpo −2), envenenado (tudo −2), assustado (Conversa e Combate −2), exausto (Corpo e Arcano −2), atordoado (tudo −3), inspirado (+2). Aplique em "efeitos.condicoes" quando a ficção pedir e remova quando a causa passar.
+- CONDIÇÕES têm efeito no dado: ferido (Combate e Corpo −2), envenenado (tudo −2), assustado (Conversa e Combate −2), exausto (Corpo e Arcano −2), atordoado (tudo −3), inspirado (+2), abençoado (+1 na próxima rolagem), amaldiçoado (−1 na próxima rolagem). Aplique em "efeitos.condicoes" quando a ficção pedir e remova quando a causa passar.
 - "teste" serve só para REAÇÕES que você provoca (desviar de um golpe, resistir a um veneno, perceber uma emboscada), com "dificuldade" e "nota" pelas mesmas faixas.
 - Itens, XP, moedas, dano, cura e missões só existem se você os colocar em "efeitos". Seja comedido.
 - Dê voz a NPCs em "falas" (fala direta). Ofereça de 2 a 4 sugestões curtas, específicas e de perícias DIFERENTES entre si (nunca 3 por obrigação: se a cena só comporta 2, mande 2) (fora de conversa, misture fala, ação física e astúcia). Cada sugestão tem "pericia" (uma de: Persuasão, Negociação, Intimidação, Enganação, Intuição, Briga, Armas leves, Armas pesadas, Pontaria, Defesa, Atletismo, Acrobacia, Resistência, Furtividade, Prestidigitação, Arrombamento, Percepção, Investigação, Conhecimento, Medicina, Sobrevivência, Lidar com animais, Tecnologia, Magia ofensiva, Cura mágica, Ilusão) e "dificuldade" com "nota" (veja NOTAS DO DADO; varie as dificuldades entre as 3 sugestões quando fizer sentido). Quem tem "sobrenatural": false não recebe sugestões de perícias arcanas.
@@ -3270,6 +3275,13 @@ async function testeGrupo(tg) {
     await chamarMestre(`[TESTE EM GRUPO, resultado oficial rolado pela página] Motivo: ${motivo}. ${tg.pericia}, nota ${cd}. ${res.join('; ')}. Resultado do GRUPO: ${ok ? 'SUCESSO (pelo menos metade passou)' : 'FALHA (menos da metade passou)'}.${dano} Narre o desfecho para o grupo inteiro, mostrando quem segurou e quem atrapalhou. Não peça este teste de novo.`);
   } catch { toast('Não foi possível rolar o teste em grupo.'); }
 }
+const MOTIVO_RESERVA = { rate_limited: 'muitos pedidos seguidos', recusada: 'resposta fora das regras', invalid_json: 'resposta quebrada', erro: 'IA sem resposta' };
+/** v30: quando a IA falha duas vezes, o Mestre por regras assume; o jogador fica sabendo (um aviso a cada 10 minutos). */
+function avisarReserva(cod) {
+  if (['sem_ia', 'local_mestre', 'not_granted'].includes(cod)) return;
+  S.iaReserva = (S.iaReserva || 0) + 1; S.iaReservaMotivo = cod;
+  if (Date.now() - (S.iaAvisoT || 0) > 600000) { S.iaAvisoT = Date.now(); toast('A IA do Mestre não respondeu agora. O Mestre reserva, mais simples, assumiu esta rodada.'); }
+}
 async function chamarMestre(gatilho) {
   if (S.soLeitura) { try { await pontePedir({ o: 'mestre', g: gatilho }); } catch (e) { S.salaoHTML = ''; toast(e?.code === 'fora_da_mesa' ? (S.mesa?.iniciada ? 'Sua jogada está salva. O Mestre responde assim que alguém da mesa abrir a mesa (já avisei quem está com o jogo aberto).' : 'Pedido enviado. A história começa assim que alguém da mesa abrir a mesa (já avisei quem está com o jogo aberto).') : 'O Mestre não foi chamado: ninguém da mesa respondeu. Alguém precisa estar com o jogo aberto.'); } return; }
   if (gatilho === '[RODADA]') gatilho = gatilhoRodada();
@@ -3281,21 +3293,33 @@ async function chamarMestre(gatilho) {
   const pendentes = S.msgs.filter((m) => m.autor === 'jogador' && !m.respondida).map((m) => m.id);
   try {
     let r, fluxoNarracao = false, audioSessionId = novoIdVoz();
+    let correcao = '';
+    for (let tent = 0; tent < 2; tent++) {
     try {
       if (!S.sample) throw { code: 'sem_ia' };
       if (S.sample.stream && S.mesaId) {
-        r = await S.sample.stream(contexto(gatilho), {
+        r = await S.sample.stream(contexto(gatilho + correcao), {
           mesaId: S.mesaId,
           sessionId: audioSessionId,
           voiceEnabled: Boolean(S.auto && S.tts),
           perfil: perfilNarrador(),
         });
         fluxoNarracao = true;
-      } else r = await comTempo(S.sample.json(contexto(gatilho), { cache: false }), 12000);
+      } else r = await comTempo(S.sample.json(contexto(gatilho + correcao), { cache: false }), 12000);
       if (!r || typeof r !== 'object' || !r.narracao) throw { code: 'invalid_json' };
       // v24: o código julga a resposta antes de ela valer; se ela quebra as regras, o motor local responde no lugar.
       { const av = CRMundo.avaliar(estadoMundo(), r, { mundo: mundoDe(S.mesa).genero }); if (!av.ok) { S.iaRecusas = (S.iaRecusas || 0) + 1; S.iaMotivos = av.motivos; console.warn('[mestre] resposta da IA recusada:', av.motivos.join(', ')); throw { code: 'recusada' }; } }
-    } catch { audioSessionId = novoIdVoz(); fluxoNarracao = false; r = mestreReserva(gatilho); }
+      break;
+    } catch (e) {
+      const cod = e?.code || 'erro', comVoz = fluxoNarracao && S.auto && S.tts;
+      r = null; audioSessionId = novoIdVoz(); fluxoNarracao = false;
+      if (tent === 0 && !['sem_ia', 'local_mestre', 'not_granted'].includes(cod) && !(cod === 'recusada' && comVoz)) {   // v30: uma segunda chance antes da reserva
+        if (cod === 'recusada') correcao = `\n[CORREÇÃO OBRIGATÓRIA: o jogo recusou sua resposta anterior por: ${(S.iaMotivos || []).join(', ')}. Responda de novo, corrigindo isso.]`;
+        await new Promise((ok) => setTimeout(ok, cod === 'rate_limited' ? 2800 : 700)); continue;
+      }
+      r = mestreReserva(gatilho); avisarReserva(cod); break;
+    }
+    }
     r.audioSessionId = audioSessionId;
     if (!fluxoNarracao && S.auto && S.tts) {
       S.tts.speak(String(r.narracao).slice(0, 6000), { mesaId: S.mesaId, sessionId: audioSessionId, perfil: perfilNarrador(r.clima) })
@@ -3331,6 +3355,7 @@ async function chamarMestre(gatilho) {
     }
     const obj = { ...(S.mesa.objetivo || {}) };
     if (r.objetivo && typeof r.objetivo === 'object') { const op = txt(r.objetivo.principal, 180), oa = txt(r.objetivo.atual, 160); if (op) obj.principal = op; if (oa) obj.atual = oa; }
+    obj.parado = obj.atual && S.mesa.objetivo?.atual && CRRegras.mesmoPasso(obj.atual, S.mesa.objetivo.atual) ? Math.min(99, (S.mesa.objetivo.parado || 0) + 1) : 0;   // v30: há quantas respostas o passo não anda
     if (!obj.principal) { const q = (mesa.missoes || S.mesa.missoes || []).find((x) => !x.feita); if (q) obj.principal = txt(q.objetivo || q.titulo, 180); }
     mesa.objetivo = obj;
     const enredoBase = S.mesa.enredo || gerarEnredoInicial(S.mesa);
@@ -3569,8 +3594,8 @@ const FAIXA_SEG = { lareira: 175, relogio: 178, marcha: 179, liturgia: 156, alta
 const FAIXA_DO_HUMOR = { lobby: 'lareira', mesa: 'lareira', taverna: 'lareira', calmo: 'lareira', comedia: 'lareira', criacao: 'relogio', vitoria: 'relogio',
   aventura: ['relogio', 'acafrao'], exploracao: ['acafrao', 'sal', 'relogio'], viagem: ['sal', 'relogio'],
   combate: ['lamina', 'marcha'], epico: ['marcha', 'lamina'], boss: ['liturgia', 'lamina'],
-  tensao: ['mare', 'liturgia'], desconfianca: ['mare', 'liturgia'], misterio: ['mare', 'altar'], terror: 'liturgia', tristeza: 'liturgia', escolha: 'altar', romance: 'altar' };
-function faixasDoClima(humor) { return ls.get('cr-trilha') === 'sintetizada' ? [] : [].concat(FAIXA_DO_HUMOR[humor] || []); }
+  tensao: ['mare', 'liturgia'], desconfianca: ['mare', 'liturgia'], misterio: ['mare'], terror: 'liturgia', tristeza: 'liturgia', escolha: 'altar', romance: 'altar' };
+function faixasDoClima(humor) { return humor === 'derrota' ? ['altar'] : ls.get('cr-trilha') === 'sintetizada' ? [] : [].concat(FAIXA_DO_HUMOR[humor] || []); }   // a tela de derrota tem música própria em qualquer estilo
 function faixaDoClima(humor) { return faixasDoClima(humor)[0] || null; }
 function tocarFaixa(k) {
   SOM.faixa = k; clearTimeout(SOM.faixaT); SOM.faixaT = null;
@@ -3583,6 +3608,7 @@ function armarRevezamento() {
   SOM.faixaT = setTimeout(() => { SOM.faixaT = null; const l = SOM.faixaLista || []; if (SOM.faixa !== k || !l.includes(k)) return; if (l.length < 2) return armarRevezamento(); tocarFaixa(l[(l.indexOf(k) + 1) % l.length]); }, seg * (seg < 90 ? 2 : 1) * 1000);
 }
 function trilhaAutoral(humor) {
+  if (document.getElementById('derrota')) humor = 'derrota';
   const l = faixasDoClima(humor); SOM.faixaLista = l;
   if (!l.length) { if (SOM.faixa !== null) tocarFaixa(null); return; }
   if (l.includes(SOM.faixa)) return armarRevezamento();   // a faixa atual serve para o clima novo: não corta a música
@@ -3724,7 +3750,7 @@ function abrirAjustes() {
 const MAX_SALVOS = 12;
 S.perfis = {}; S.meusChars = []; S.conta = null; S.contaVisto = new Set();
 const meuPerfil = () => CRConta.migrar(S.perfis[S.me]);
-const clsTag = (t) => (t.id === 'divino' ? ' divino' : t.id.startsWith('heroi:') ? ' heroi' : '');
+const clsTag = (t) => (t.id === 'divino' ? ' divino' : t.id.startsWith('heroi:') ? ' heroi' : ['explorador', 'mestre', 'anfitriao'].includes(t.id) ? ' t-' + t.id : '');
 // O dono do site recebe a marca DIVINO do servidor na primeira gravação do perfil.
 function garantirDivino() { if (!S.conta?.dono || !S.perfisProntos || S.perfis[S.me]?.divino || S.divinoPedido) return; S.divinoPedido = true; const p = meuPerfil(); p.divino = true; if (p.tag === 'aventureiro') p.tag = 'divino'; gravarPerfil(p).then(() => { if (!S.mesaId) renderPerfil(); }); }
 const tagDe = (uid) => { const p = S.perfis[uid]; if (!p || (p.ocultarTag && uid !== S.me)) return ''; const t = CRConta.tagAtiva(p); return t ? `<span class="tag-j${clsTag(t)}">${esc(t.nome)}</span>` : ''; };
@@ -3813,7 +3839,8 @@ function oferecerSalvos(m) {
 }
 async function usarSalvo(cid) {
   const f = S.meusChars.find((x) => x.cid === cid); if (!f || !S.mesaId) return;
-  const { cid: _c, salvoEm, ...ficha } = f;
+  let { cid: _c, salvoEm, ...ficha } = f;
+  if (S.mesa?.nivelLivre === false && (ficha.nivel || 1) > 1) { const z = CRRegras.voltarAoInicio(ficha); delete z.divino; ficha = { ...ficha, ...z }; toast('Esta mesa começa todo mundo no nível 1. O nível guardado na conta continua lá.'); }
   const v = CRRegras.fichaValida({ nivel: ficha.nivel || 1, atrib: ficha.atrib || {}, pontosAtr: ficha.pontosAtr || 0 });
   if (!v.ok || !ficha.vidaMax) { toast('Esta ficha precisa de um ajuste antes de entrar.'); return adaptarSalvo(cid); }
   if (S.mesa?.iniciada) S.recemChegado = true;
@@ -3843,7 +3870,14 @@ function abrirEmailConta() {
 }
 async function acaoPerfil(b) {
   const d = b.dataset;
-  if (d.tag) { await gravarPerfil(CRConta.escolher(meuPerfil(), d.tag)); renderPerfil(); return; }
+  if (d.tag) {
+    const era = CRConta.tagAtiva(meuPerfil())?.id;
+    if (era === 'divino' && d.tag !== 'divino') {   // v30: sair de DIVINO custa o nível
+      if (!(await confirmar('Desequipar DIVINO?', 'Ao desequipar DIVINO, seu personagem voltará ao nível 1. Tem certeza?', 'Desequipar', true))) return;
+      for (const f of S.meusChars.filter((x) => x.divino)) { const { cid, ...resto } = f; await S.db.doc(`usuarios/${S.me}/personagens/${cid}`).set({ ...resto, ...CRRegras.voltarAoInicio(f), salvoEm: Date.now() }).catch(() => {}); }
+    }
+    await gravarPerfil(CRConta.escolher(meuPerfil(), d.tag)); renderPerfil(); return;
+  }
   if (d.pfchar === 'editar') return abrirCriadorPrevio(d.cid);
   if (d.pfchar === 'apagar') { const f = S.meusChars.find((x) => x.cid === d.cid); if (f && await confirmar('Excluir o personagem?', `"${f.nome}" sai da sua conta. As mesas onde ele já joga não mudam.`, 'Excluir', true)) await S.db.doc(`usuarios/${S.me}/personagens/${f.cid}`).delete().catch(() => toast('Não foi possível excluir agora.')); return; }
   if (d.pf === 'novoChar') return S.meusChars.length >= MAX_SALVOS ? toast(`A conta guarda até ${MAX_SALVOS} personagens. Exclua um para criar outro.`) : abrirCriadorPrevio();
@@ -3890,8 +3924,9 @@ function iniciarConta() {
   const ac = $('#mAcesso'); if (ac && ls.get('cr-mesa-acesso') === 'privada') ac.value = 'privada';
 }
 // ---------- Notas de atualização ----------
-const VERSAO = 29.3;
+const VERSAO = 30;
 const NOVIDADES = [
+  { v: 30, data: '29/12/2026', titulo: 'Mestre mais firme, nível guardado e DIVINO', novo: ['O Mestre de IA ganhou uma fila de modelos mais rápidos e uma segunda tentativa antes de cair no Mestre reserva. Quando a reserva assume, o jogo avisa.', 'A história não fica mais parada no mesmo passo: depois de três respostas sem avanço, o Mestre é obrigado a resolver a cena e trazer um passo novo.', 'Nível, XP, atributos, perícias e itens passam a ser guardados na conta enquanto você joga.', 'Ao abrir uma mesa, escolha entre manter o nível dos personagens ou começar todos no nível 1.', 'A tela de derrota agora tem música própria.', 'Tag DIVINO: atributos em 30, nível e vida à escolha, mudar o cenário e abençoar ou amaldiçoar outro jogador. Desequipar a tag pede confirmação e devolve o personagem ao nível 1.', 'As tags Explorador de Campanhas, Mestre da História e Anfitrião ganharam cores próprias.'], corrigido: ['O personagem voltava ao nível 1 ao entrar em outra mesa.'] },
   { v: 29.3, data: '29/12/2026', titulo: 'Mais músicas', novo: ['Quatro músicas novas no estilo Modernas: Saffron and Stone e Salt Water Drift na exploração e na viagem, Low Tide in the Thicket no mistério e na tensão, e Before the Blade Falls no combate.', 'As músicas de exploração e de combate agora se revezam, em vez de repetir sempre a mesma.'], corrigido: [] },
   { v: 29.2, data: '29/12/2026', titulo: 'Derrota e volta', novo: ['Quem chega a 0 de vida cai de verdade e vê a tela de derrota, com três caminhos: voltar agora perdendo metade do nível, esperar o grupo ou aceitar o abismo e criar outro personagem.', 'Pena de fênix: cada personagem tem uma na bolsa. Use na aba Equipe para trazer de volta um aliado caído.', 'O personagem pode desistir da vida: escreva isso na ação e confirme.'], corrigido: ['Poção, descanso e cura do Mestre não levantam mais quem caiu.'] },
   { v: 29.1, data: '29/12/2026', titulo: 'Ajustes organizados', novo: ['A janela de Ajustes agora tem abas: Gráficos, Música e som, Acessibilidade e Conta.', 'A escolha de trilha passou a se chamar Estilo da música, com Clássicas e Modernas.'], corrigido: [] },
@@ -3994,9 +4029,64 @@ async function socorrer(uid) {
     efeito('xp');
   } catch { toast('Não foi possível reviver agora.'); }
 }
+// ----- v30: conta guarda o progresso; poderes da tag DIVINO -----
+/** Copia nível, XP, atributos, perícias e itens do personagem da mesa para a conta, para ele não voltar ao nível 1 em outra mesa. */
+function sincronizarConta() {
+  const c = meuChar(); if (!c || !sentado() || S.soLeitura) return;
+  const ass = S.mesaId + '|' + [c.nivel, c.xp, c.vidaMax, c.manaMax, c.pontos, c.pontosAtr, JSON.stringify(c.atrib || {}), JSON.stringify(c.hab || {}), (c.inventario || []).length, JSON.stringify(c.equip || {}), c.divino ? 1 : 0, c.especializacao || ''].join('|');
+  if (ass === S.sincAss) return; S.sincAss = ass;
+  clearTimeout(S.sincT);
+  S.sincT = setTimeout(() => {
+    const x = meuChar(); if (!x || !sentado()) return;
+    const copia = S.meusChars.find((f) => f.cid === x.daConta) || S.meusChars.find((f) => semAcento(f.nome) === semAcento(x.nome));
+    if (copia && (x.xp || 0) < (copia.xp || 0) && !S.sincForcar && !copia.divino) return;   // uma mesa antiga não derruba o nível de outra
+    S.sincForcar = false;
+    const { condicoes, aguarda, postura, rodadasLuta, descansoEm, criadoEm, vida, mana, ...resto } = x;
+    salvarNaConta({ ...resto, vida: x.vidaMax, mana: manaMaxDe(x), condicoes: [] }, copia ? copia.cid : null, true).catch(() => {});
+  }, 2500);
+}
+const souDivino = () => S.perfis[S.me]?.divino === true && CRConta.tagAtiva(meuPerfil())?.id === 'divino';
+/** Com DIVINO equipada, os atributos vão a 30. Sem ela, o personagem que usou os poderes volta ao nível 1. */
+function aplicarDivino() {
+  const c = meuChar(); if (!c || !sentado() || S.soLeitura || !S.perfisProntos || !S.perfis[S.me]) return;
+  const dv = souDivino(), chave = S.mesaId + (dv ? '+' : '-'); if (dv === Boolean(c.divino) || S.dvFeito === chave) return; S.dvFeito = chave;
+  const ref = S.db.doc(`mesas/${S.mesaId}/personagens/${S.me}`), nv = c.nivel || 1;
+  if (dv) ref.update({ divino: true, inicio: c.inicio || CRRegras.fotoInicio({ ...c, vidaMax: Math.max(6, c.vidaMax - 2 * (nv - 1)), manaMax: Math.max(4, manaMaxDe(c) - 2 * (nv - 1)) }), atrib: Object.fromEntries(CRRegras.ATRIBUTOS.map((k) => [k, CRRegras.ATRIB_MAX])) }).catch(() => { S.dvFeito = null; });
+  else { S.sincForcar = true; ref.update(CRRegras.voltarAoInicio(c)).then(() => { toast('Sem a tag DIVINO, ' + c.nome + ' voltou ao nível 1.'); S.db.collection(`mesas/${S.mesaId}/msgs`).add({ t: Date.now(), autor: 'sistema', texto: `${c.nome} perde o favor divino e volta ao nível 1.` }).catch(() => {}); }).catch(() => { S.dvFeito = null; }); }
+}
+function divinoHTML() { return souDivino() && meuChar() && sentado() ? '<div class="sec divino-p"><h4>Poderes divinos</h4><button type="button" class="btn sm divino-b" data-divino="abrir">Intervenção divina</button></div>' : ''; }
+function abrirDivino() {
+  const c = meuChar(); if (!c || !souDivino()) return;
+  const outros = Object.keys(S.mesa.jogadores || {}).filter((id) => id !== S.me && S.mesa.jogadores[id] && S.chars[id]);
+  const el = modal(`<h2>Intervenção divina</h2>
+    <div class="dv-l"><label for="dvNivel">Nível (1 a ${NIVEL_MAX})</label><input id="dvNivel" type="number" inputmode="numeric" min="1" max="${NIVEL_MAX}" value="${esc(c.nivel || 1)}"><button type="button" class="btn sm" data-dv="nivel">Definir</button></div>
+    <div class="dv-l"><label for="dvVida">Pontos de vida</label><input id="dvVida" type="number" inputmode="numeric" min="1" max="99999" value="${esc(c.vidaMax)}"><button type="button" class="btn sm" data-dv="vida">Definir</button></div>
+    <div class="dv-l"><label for="dvCena">Cenário da mesa</label><select id="dvCena">${CENAS.map((k) => `<option value="${k}" ${k === S.mesa.cena ? 'selected' : ''}>${k[0].toUpperCase() + k.slice(1)}</option>`).join('')}</select><button type="button" class="btn sm" data-dv="cena">Mudar</button></div>
+    <h3 class="dv-h">Bênção e maldição</h3>
+    ${outros.length ? outros.map((id) => `<div class="dv-l dv-j"><b>${esc(S.chars[id].nome)}</b><button type="button" class="btn sm" data-dv="bencao" data-uid="${esc(id)}">Abençoar (+1)</button><button type="button" class="btn sm perigo" data-dv="maldicao" data-uid="${esc(id)}">Amaldiçoar (−1)</button></div>`).join('') : '<p class="ajuda">Não há outro jogador nesta mesa agora.</p>'}
+    <p class="ajuda">Com DIVINO equipada, todos os seus atributos ficam em 30. Bênção e maldição valem para a próxima rolagem de quem recebe. Ao desequipar a tag, este personagem volta ao nível 1.</p>
+    <div class="acoes"><button type="button" class="btn sec" data-dv="fechar">Fechar</button></div>`, '#dvNivel');
+  el.onclick = async (e) => {
+    const b = e.target.closest('[data-dv]'); if (e.target === el) { el.onclick = null; return fecharModal(); } if (!b) return;
+    const k = b.dataset.dv, eu = meuChar(), ref = S.db.doc(`mesas/${S.mesaId}/personagens/${S.me}`), msgs = S.db.collection(`mesas/${S.mesaId}/msgs`);
+    if (k === 'fechar' || !eu || !souDivino()) { el.onclick = null; return fecharModal(); }
+    try {
+      if (k === 'nivel') { const n = clamp($('#dvNivel').value, 1, NIVEL_MAX), d = n - (eu.nivel || 1); const vidaMax = Math.max(6, eu.vidaMax + 2 * d), manaMax = Math.max(4, manaMaxDe(eu) + 2 * d); await ref.update({ nivel: n, xp: xpAteNivel(n), vidaMax, vida: vidaMax, manaMax, mana: manaMax }); toast('Nível ' + n + '.'); }
+      else if (k === 'vida') { const v = clamp($('#dvVida').value, 1, 99999); await ref.update({ vida: v, vidaMax: v, condicoes: (eu.condicoes || []).filter((x) => x !== 'caído'), aguarda: false }); toast(v + ' pontos de vida.'); }
+      else if (k === 'cena') { const cena = $('#dvCena').value; if (CENAS.includes(cena)) { await S.db.doc('mesas/' + S.mesaId).update({ cena }); await msgs.add({ t: Date.now(), autor: 'sistema', texto: `Uma força divina muda o lugar à volta do grupo: ${cena}.` }); } }
+      else if (k === 'bencao' || k === 'maldicao') {
+        const alvo = S.chars[b.dataset.uid]; if (!alvo) return; const poe = k === 'bencao' ? 'abençoado' : 'amaldiçoado';
+        await S.db.doc(`mesas/${S.mesaId}/personagens/${b.dataset.uid}`).update({ condicoes: [...(alvo.condicoes || []).filter((x) => !['abençoado', 'amaldiçoado'].includes(x)), poe] });
+        await msgs.add({ t: Date.now(), autor: 'sistema', texto: k === 'bencao' ? `Uma luz dourada toca ${alvo.nome}: +1 na próxima rolagem.` : `Uma sombra pesa sobre ${alvo.nome}: −1 na próxima rolagem.` });
+        toast(alvo.nome + (k === 'bencao' ? ' foi abençoado.' : ' foi amaldiçoado.'));
+      }
+    } catch { toast('Não foi possível agora.'); }
+  };
+}
+document.addEventListener('click', (e) => { if (e.target.closest?.('[data-divino]')) abrirDivino(); });
 // ----- v29.2: derrota -----
 const PERTO_DE_PE = () => Object.keys(S.mesa?.jogadores || {}).filter((id) => id !== S.me && S.mesa.jogadores[id] && S.chars[id] && !CRRegras.estaCaido(S.chars[id]));
-function fecharDerrota() { document.getElementById('derrota')?.remove(); document.documentElement.classList.remove('em-derrota'); }
+function fecharDerrota() { const el = document.getElementById('derrota'); if (!el) return; el.remove(); document.documentElement.classList.remove('em-derrota'); try { SOM.faixa = undefined; musicaCena(); } catch {} }
 /** Tela de derrota: só o dono do personagem vê. forcar = reabrir mesmo se ele escolheu esperar. */
 function abrirDerrota(forcar) {
   const c = meuChar(); if (!c || !CRRegras.estaCaido(c) || !sentado()) return fecharDerrota();
@@ -4005,7 +4095,7 @@ function abrirDerrota(forcar) {
   const espera = !de.length ? 'Não há ninguém de pé no grupo para trazer você de volta.' : comPena.length ? `${S.chars[comPena[0]].nome} tem uma ${CRRegras.ITEM_RESSURREICAO} na bolsa.` : `Ninguém do grupo tem uma ${CRRegras.ITEM_RESSURREICAO} agora, mas alguém pode conseguir.`;
   let el = document.getElementById('derrota');
   if (!el) { el = document.createElement('div'); el.id = 'derrota'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'derrotaTit'); document.body.append(el); }
-  document.documentElement.classList.add('em-derrota');
+  document.documentElement.classList.add('em-derrota'); try { trilhaAutoral('derrota'); } catch {}
   el.innerHTML = `<div class="dr-cx"><div class="dr-ret">${avatarDe(c, 112)}</div><h2 id="derrotaTit">${esc(c.nome)} caiu</h2><p class="dr-sub">Nível ${esc(c.nivel || 1)} · a história segue sem você até uma escolha ser feita.</p>
     <div class="dr-ops">
       <button type="button" class="dr-op" data-dr="voltar"><b>Voltar agora</b><span>${r.perdidos ? `Perde metade do nível: do ${c.nivel} para o ${r.nivel}. Vida máxima ${r.vidaMax}.` : 'Você está no nível 1: volta sem perder nível.'} Levanta com ${r.vida} de vida.</span></button>
@@ -4021,7 +4111,7 @@ async function escolhaDerrota(k, b) {
     if (k === 'voltar') {
       const r = CRRegras.reviverComPerda(c); if (!r.ok) return fecharDerrota();
       if (r.perdidos && !(await confirmar('Voltar agora?', `${c.nome} cai do nível ${c.nivel} para o ${r.nivel}. Não dá para desfazer.`, 'Voltar', true))) return;
-      b.disabled = true;
+      b.disabled = true; S.sincForcar = true;
       await ref.update({ nivel: r.nivel, xp: nivelPorXP(0).base + xpAteNivel(r.nivel), vidaMax: r.vidaMax, vida: r.vida, manaMax: r.manaMax, mana: r.mana, condicoes: r.condicoes, aguarda: false, postura: null });
       await msgs.add({ t: Date.now(), autor: 'sistema', texto: r.perdidos ? `${c.nome} se levanta, mas paga o preço: volta ao nível ${r.nivel}.` : `${c.nome} se levanta.` });
       fecharDerrota();
@@ -4031,10 +4121,12 @@ async function escolhaDerrota(k, b) {
       if (!c.aguarda) await msgs.add({ t: Date.now(), autor: 'sistema', texto: `${c.nome} caiu e espera que o grupo use uma ${CRRegras.ITEM_RESSURREICAO}.` });
       fecharDerrota(); toast('Você espera o grupo. Abra a Ficha para mudar de ideia.');
     } else if (k === 'abismo') {
-      if (!(await confirmar('Aceitar o abismo?', `${c.nome} é apagado desta mesa para sempre, com nível e itens. Você cria outro personagem do zero.`, 'Aceitar o abismo', true))) return;
+      if (!(await confirmar('Aceitar o abismo?', `${c.nome} é apagado desta mesa e da sua conta para sempre, com nível e itens. Você cria outro personagem do zero.`, 'Aceitar o abismo', true))) return;
       b.disabled = true;
       await S.db.doc(`mesas/${S.mesaId}/guardados/${S.me}`).delete().catch(() => {});
       await msgs.add({ t: Date.now(), autor: 'sistema', texto: `${c.nome} aceita o abismo e não volta mais.` }).catch(() => {});
+      clearTimeout(S.sincT);
+      { const f = S.meusChars.find((x) => x.cid === c.daConta) || S.meusChars.find((x) => semAcento(x.nome) === semAcento(c.nome)); if (f) await S.db.doc(`usuarios/${S.me}/personagens/${f.cid}`).delete().catch(() => {}); }
       await ref.delete();
       fecharDerrota(); toast('Crie um novo personagem para continuar nesta mesa.');
     }
@@ -4292,6 +4384,7 @@ function ordemLeitura(msgs) {
 const COND_EFEITO = {
   ferido: { g: ['combate', 'corpo'], b: -2, d: 'Combate e Corpo −2' }, envenenado: { g: '*', b: -2, d: 'Tudo −2' }, assustado: { g: ['social', 'combate'], b: -2, d: 'Conversa e Combate −2' },
   exausto: { g: ['corpo', 'arcano'], b: -2, d: 'Corpo e Arcano −2' }, atordoado: { g: '*', b: -3, d: 'Tudo −3' }, 'caído': { g: '*', b: -3, d: 'Tudo −3' }, inspirado: { g: '*', b: 2, d: 'Tudo +2 na próxima rolagem' },
+  'abençoado': { g: '*', b: 1, d: 'Tudo +1 na próxima rolagem' }, 'amaldiçoado': { g: '*', b: -1, d: 'Tudo −1 na próxima rolagem' },
 };
 // Habilidades de classe (v18): nos níveis 3, 6 e 10. p = passiva (sempre ligada); a = ativa (gasta Mana na hora de rolar).
 // g = grupos de perícia em que vale ('*' = todos). vant = rola 2 dados e fica com o maior; mais = soma no total; dano = d6 a mais no acerto; red = dano sofrido a menos; b = bônus fixo.
@@ -4497,7 +4590,7 @@ async function executarRolagem() {
   let aliados = (S.mesa.aliados || []).map((x) => ({ ...x }));
   if (nat === 20) conquistar(cc, 'sorte_grande', linhas);
   if (nat === 1) conquistar(cc, 'aprendeu_errando', linhas);
-  if ((cc.condicoes || []).includes('inspirado')) cc.condicoes = cc.condicoes.filter((x) => x !== 'inspirado');
+  if ((cc.condicoes || []).some((x) => ['inspirado', 'abençoado', 'amaldiçoado'].includes(x))) cc.condicoes = cc.condicoes.filter((x) => !['inspirado', 'abençoado', 'amaldiçoado'].includes(x));
   praticar(cc, a.pericia, a.dif, grau, linhas);
   // Combate: acerto fere o inimigo; erro com inimigos por perto devolve o golpe.
   const ok = /Sucesso/.test(grau);

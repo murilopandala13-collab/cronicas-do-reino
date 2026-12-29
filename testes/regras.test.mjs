@@ -148,3 +148,20 @@ test('v29.2: aliado só revive com item de ressurreição, e o item é gasto', (
   assert.equal(R.reviverPorAliado(ficha({ inventario: [R.ITEM_RESSURREICAO] }), ficha()).ok, false, 'alvo de pé');
   assert.equal(R.ehRessurreicao({ nome: 'Pena de Fênix', cat: 'geral' }), true); assert.equal(R.ehRessurreicao('Poção de cura'), false);
 });
+
+test('v30: voltar ao nível 1 usa a foto da criação', () => {
+  const novo = ficha({ vidaMax: 22, manaMax: 14, atrib: { forca: 4 }, hab: { Briga: 8 } });
+  const inicio = R.fotoInicio(novo);
+  const alto = { ...novo, inicio, nivel: 40, xp: 9999, vidaMax: 100, manaMax: 92, atrib: Object.fromEntries(R.ATRIBUTOS.map((k) => [k, 30])), hab: { Briga: 40 }, pontos: 6, pontosAtr: 3, divino: true };
+  const v = R.voltarAoInicio(alto);
+  assert.equal(v.nivel, 1); assert.equal(v.xp, 0); assert.equal(v.vidaMax, 22); assert.equal(v.vida, 22); assert.equal(v.manaMax, 14);
+  assert.deepEqual(v.atrib, { forca: 4 }); assert.deepEqual(v.hab, { Briga: 8 }); assert.equal(v.divino, false); assert.equal(v.pontosAtr, 0);
+  const semFoto = R.voltarAoInicio(ficha({ nivel: 10, vidaMax: 40, manaMax: 30 }));
+  assert.equal(semFoto.vidaMax, 22); assert.equal(semFoto.manaMax, 12); assert.equal(semFoto.nivel, 1);
+});
+
+test('v30: o mesmo passo reescrito conta como parado; passo novo, não', () => {
+  assert.equal(R.mesmoPasso('Convencer a faroleira Ysolde a abrir o farol', 'Convencer Ysolde, a faroleira, a abrir a porta do farol'), true);
+  assert.equal(R.mesmoPasso('Convencer a faroleira Ysolde a abrir o farol', 'Encontrar o agiota Krel na taverna do cais'), false);
+  assert.equal(R.mesmoPasso('', ''), true);
+});

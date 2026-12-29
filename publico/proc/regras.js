@@ -306,7 +306,22 @@ function reviverPorAliado(aliado, alvo) {
   return { ok: true, item: nomeItem(aliado.inventario[i]), inventario: aliado.inventario.filter((_, k) => k !== i), vida: Math.max(1, Math.ceil((alvo.vidaMax || 2) / 2)), condicoes: (alvo.condicoes || []).filter((x) => x !== 'caído'), aguarda: false };
 }
 
+// ----- v30: ficha inicial (para voltar ao nível 1) e ritmo da história -----
+const copia = (o) => JSON.parse(JSON.stringify(o || {}));
+function fotoInicio(c) { return { vidaMax: int(c.vidaMax) || 6, manaMax: int(c.manaMax) || 4, atrib: copia(c.atrib), hab: copia(c.hab) }; }
+/** Ficha de volta ao nível 1: usa a foto tirada na criação; sem foto, desconta o que os níveis deram. */
+function voltarAoInicio(c) {
+  const i = c.inicio || null, nv = limitarNivel(c.nivel || 1);
+  const vidaMax = i ? i.vidaMax : Math.max(6, int(c.vidaMax) - 2 * (nv - 1)), manaMax = i ? i.manaMax : Math.max(4, int(c.manaMax) - 2 * (nv - 1));
+  const base = c.base && c.base.atrib && Object.keys(c.base.atrib).length ? copia(c.base.atrib) : null;
+  return { nivel: 1, xp: 0, vidaMax, vida: vidaMax, manaMax, mana: manaMax, atrib: i && Object.keys(i.atrib).length ? copia(i.atrib) : (c.divino && base ? base : copia(c.atrib)), hab: i && Object.keys(i.hab).length ? copia(i.hab) : copia(c.hab), pontos: 0, pontosAtr: 0, prat: {}, divino: false, especializacao: null, condicoes: [] };
+}
+const palavras = (t) => new Set(semAcento(t).split(/[^a-z0-9]+/).filter((w) => w.length > 3));
+/** O passo do objetivo continua o mesmo, ainda que reescrito com outras palavras? */
+function mesmoPasso(a, b) { const A = palavras(a), B = palavras(b); if (!A.size || !B.size) return semAcento(a).trim() === semAcento(b).trim(); let n = 0; for (const w of A) if (B.has(w)) n++; return n / Math.min(A.size, B.size) >= 0.6; }
+
 G.CRRegras = {
+  fotoInicio, voltarAoInicio, mesmoPasso,
   ITEM_RESSURREICAO, ehDesistencia, ehRessurreicao, indiceRessurreicao, estaCaido, reviverComPerda, reviverPorAliado,
   RARIDADES, ORDEM_RARIDADE, raridade, efeitoItem, sortearRaridade, comRaridade, arteItem, tipoArte,
   NIVEL_MAX, ATRIB_MAX, ATRIB_BASE, NIVEIS_POR_PONTO, CD_INVOCACAO, ATRIBUTOS, RACAS, KIT_CLASSE, ARMADURA_PESADA,

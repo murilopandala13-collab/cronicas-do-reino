@@ -29,6 +29,6 @@ Músicas de **Murilo** ([@murilopandala13-collab](https://github.com/murilopanda
 | March of the Quickened | `march-of-the-quickened.mp3` | combate e momentos épicos |
 | Low Tide in the Thicket | `low-tide-in-the-thicket.mp3` | mistério, tensão e desconfiança |
 | Liturgy of the Fallen Sun | `liturgy-of-the-fallen-sun.mp3` | chefes, tensão, terror e tristeza |
-| Before the Altar | `before-the-altar.mp3` | mistério, escolhas e romance |
+| Before the Altar | `before-the-altar.mp3` | tela de derrota, escolhas e romance |
 
 Quando um momento tem mais de uma faixa, elas se revezam.
