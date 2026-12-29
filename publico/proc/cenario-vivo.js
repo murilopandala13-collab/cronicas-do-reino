@@ -46,6 +46,7 @@
   const CORES_ROUPA = ['#e2574c', '#4f7fe0', '#d5ad67', '#4cc38a', '#b06ad9', '#f08a4b'];
 
   function temaEscuro() {
+    if (raiz.dataset.luz === 'dia') return false;
     if (raiz.dataset.estilo === 'noite' || raiz.dataset.theme === 'dark') return true;
     if (raiz.dataset.theme === 'light') return false;
     return !!(G.matchMedia && G.matchMedia('(prefers-color-scheme: dark)').matches);

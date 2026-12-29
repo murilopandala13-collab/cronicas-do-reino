@@ -14,3 +14,15 @@ Ao adicionar um pacote de arte novo, registre aqui a origem e a licença antes d
 ## Fontes da interface (atualização 26)
 
 - **Plus Jakarta Sans** e **Inter** (interface), **Cinzel** e **Lora** (títulos do reino e narração): servidas pelo Google Fonts, licença SIL Open Font License 1.1.
+
+## Trilha sonora original (atualização 28)
+
+Músicas de **Murilo** ([@murilopandala13-collab](https://github.com/murilopandala13-collab)), dono e desenvolvedor do jogo, feitas com o Google Gemini. Arquivos em `publico/musicas/`, convertidos para MP3 e com o silêncio das pontas cortado para repetir sem intervalo.
+
+| Faixa | Arquivo | Onde toca |
+|---|---|---|
+| Morning at the Stone Hearth | `morning-at-the-stone-hearth.mp3` | entrada, salão, taverna e momentos calmos |
+| Sundial over Stone | `sundial-over-stone.mp3` | criação de personagem, aventura, exploração e viagem |
+| March of the Quickened | `march-of-the-quickened.mp3` | combate e momentos épicos |
+| Liturgy of the Fallen Sun | `liturgy-of-the-fallen-sun.mp3` | chefes, tensão, terror e tristeza |
+| Before the Altar | `before-the-altar.mp3` | mistério, escolhas e romance |

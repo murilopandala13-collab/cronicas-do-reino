@@ -774,7 +774,14 @@ const srv = http.createServer(async (req, res) => {
       if (!buf) { const cru = fs.readFileSync(alvo); buf = enc === 'br' ? zlib.brotliCompressSync(cru, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } }) : zlib.gzipSync(cru, { level: 6 }); if (COMPRIMIDOS.size > 200) COMPRIMIDOS.clear(); COMPRIMIDOS.set(k, buf); }
       res.writeHead(200, { ...cab, 'content-encoding': enc, 'content-length': buf.length }); return res.end(buf);
     }
-    res.writeHead(200, { ...cab, 'content-length': st.size });
+    const faixa = /^audio\//.test(tipo) && /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ''));
+    if (faixa && (faixa[1] || faixa[2])) {
+      let ini = faixa[1] ? Number(faixa[1]) : Math.max(0, st.size - Number(faixa[2])), fim = faixa[1] && faixa[2] ? Math.min(Number(faixa[2]), st.size - 1) : st.size - 1;
+      if (!(ini <= fim) || ini >= st.size) { res.writeHead(416, { 'content-range': `bytes */${st.size}` }); return res.end(); }
+      res.writeHead(206, { ...cab, 'accept-ranges': 'bytes', 'content-range': `bytes ${ini}-${fim}/${st.size}`, 'content-length': fim - ini + 1 });
+      return fs.createReadStream(alvo, { start: ini, end: fim }).pipe(res);
+    }
+    res.writeHead(200, { ...cab, ...(/^audio\//.test(tipo) ? { 'accept-ranges': 'bytes' } : {}), 'content-length': st.size });
     fs.createReadStream(alvo).pipe(res);
   } catch (e) {
     console.error(e); if (!res.headersSent) json(res, 500, { erro: 'erro interno' });

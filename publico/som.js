@@ -929,6 +929,7 @@ async function faixaExterna(op) {
     setTimeout(() => { if (E.ext === x) E.synthMudo = true; }, 4500);
   };
   try {
+    if (op.fluxo) throw new Error('fluxo');
     const resp = await fetch(op.url); if (!resp.ok) throw new Error('HTTP ' + resp.status);
     const ab = await resp.arrayBuffer(); const buf = await c.decodeAudioData(ab); if (seq !== E.extSeq) return;
     const src = c.createBufferSource(); src.buffer = buf; src.loop = loop; const g = c.createGain(); g.gain.value = vol; src.connect(g); g.connect(E.extG); src.start();

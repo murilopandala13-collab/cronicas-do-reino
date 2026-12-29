@@ -105,7 +105,7 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
       <h1>Crônicas do Reino</h1>
       <p>Puxe uma cadeira. De 1 a 8 aventureiros, um Mestre que narra tudo, um dado de vinte faces e uma história que continua de onde vocês pararam.</p>
       <div class="hero-acoes"><button type="button" id="btnContinuar" class="btn cont-pill" hidden></button><button type="button" class="btn sec hero-b" data-lobby="abrir">Nova mesa</button><button type="button" class="btn sec hero-b" data-lobby="mesas">Ver mesas</button></div>
-      <div class="hero-links"><button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 27</button><button type="button" id="btnRetorno" class="nov-pill ret-pill">Sugestões e problemas</button></div>
+      <div class="hero-links"><button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 28</button><button type="button" id="btnRetorno" class="nov-pill ret-pill">Sugestões e problemas</button></div>
     </div>
   </div>
   <aside class="hub-nav" aria-label="Navegação da taverna"><small class="hub-rot">Taverna</small><div class="lobby-abas" role="tablist" aria-label="Seções da taverna"><button type="button" role="tab" data-lobby="perfil" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg><span>Perfil</span></button><button type="button" role="tab" data-lobby="mesas" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h18M5 10v9M19 10v9M7 10V6h10v4"/></svg><span>Mesas</span></button><button type="button" role="tab" data-lobby="novo" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg><span>Convites</span></button><button type="button" role="tab" data-lobby="abrir" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Nova mesa</span></button></div><div class="hub-conta" id="navConta"></div></aside>
@@ -3554,6 +3554,14 @@ const SOM = {
   get volMus() { return CRSom.volMus; }, set volMus(v) { CRSom.volMus = v; },
   cena: null, tema: undefined,
 };
+/** Trilha autoral (músicas do Murilo): cada clima do jogo aponta para uma faixa. Sem faixa para o clima, toca a música sintetizada. */
+const FAIXAS = { lareira: 'morning-at-the-stone-hearth', relogio: 'sundial-over-stone', marcha: 'march-of-the-quickened', liturgia: 'liturgy-of-the-fallen-sun', altar: 'before-the-altar' };
+const FAIXA_DO_HUMOR = { lobby: 'lareira', mesa: 'lareira', taverna: 'lareira', calmo: 'lareira', comedia: 'lareira', criacao: 'relogio', aventura: 'relogio', exploracao: 'relogio', viagem: 'relogio', vitoria: 'relogio', combate: 'marcha', epico: 'marcha', boss: 'liturgia', tensao: 'liturgia', terror: 'liturgia', tristeza: 'liturgia', desconfianca: 'liturgia', escolha: 'altar', misterio: 'altar', romance: 'altar' };
+function faixaDoClima(humor) { return ls.get('cr-trilha') === 'sintetizada' ? null : (FAIXA_DO_HUMOR[humor] || null); }
+function trilhaAutoral(humor) {
+  const k = faixaDoClima(humor); if (k === SOM.faixa) return; SOM.faixa = k;
+  try { CRSom.faixaExterna(k ? { url: '/musicas/' + FAIXAS[k] + '.mp3', volume: 0.8, fluxo: true } : null); } catch {}
+}
 const somCtx = () => { try { CRSom.desbloquear(); } catch {} return true; };
 /** Trilha da situação: cena + clima do Mestre + mundo; combate quando há inimigos vivos. */
 function musicaCena(cena) {
@@ -3565,6 +3573,7 @@ function musicaCena(cena) {
     if (lobby) p.humor = SOM.tela === 'criar' ? 'criacao' : 'mesa'; else if (S.mesa?.clima) p.humor = S.mesa.clima;
     const bm = $('#btnMudo'); if (bm) { bm.textContent = SOM.musica ? '🎵' : '🔇'; bm.setAttribute('aria-pressed', String(SOM.musica)); }
     CRSom.clima(p);
+    trilhaAutoral(p.combate && !['boss', 'terror'].includes(p.humor) ? 'combate' : (p.humor || (CRSom.estado?.().humor) || 'calmo'));
   } catch (e) { console.warn('[som]', e); }
 }
 function efeito(qual) { try { CRSom.efeito(qual); } catch {} }
@@ -3642,22 +3651,24 @@ async function excluirMesa(id) {
   } catch { toast('Não foi possível excluir agora. A mesa continua como estava.'); }
   finally { excluirMesa.rodando = false; }
 }
-const AJ = { estilo: ['noite', 'cartum'].includes(ls.get('cr-estilo')) ? ls.get('cr-estilo') : 'noite', tema: ls.get('cr-tema') || 'auto', txt: ls.get('cr-txt') || 'n', anim: ls.get('cr-anim') !== '0' };
+const AJ = { estilo: ['noite', 'cartum'].includes(ls.get('cr-estilo')) ? ls.get('cr-estilo') : 'noite', tema: ls.get('cr-tema') || 'auto', luz: ls.get('cr-luz') === 'claro' ? 'claro' : 'escuro', txt: ls.get('cr-txt') || 'n', anim: ls.get('cr-anim') !== '0' };
 function aplicarAjustes() {
   const h = document.documentElement;
   h.dataset.estilo = AJ.estilo;
   if (AJ.estilo === 'noite') h.dataset.theme = 'dark'; else if (AJ.tema === 'auto') delete h.dataset.theme; else h.dataset.theme = AJ.tema === 'claro' ? 'light' : 'dark';
+  if (AJ.estilo === 'noite' && AJ.luz === 'claro') h.dataset.luz = 'dia'; else delete h.dataset.luz;
   if (AJ.txt === 'n') delete h.dataset.txt; else h.dataset.txt = AJ.txt;
   h.classList.toggle('sem-anim', !AJ.anim);
 }
 aplicarAjustes();
 function abrirAjustes() {
   const seg = (k, ops) => `<div class="seg">${ops.map(([v, n]) => `<button data-aj="${k}" data-v="${v}" aria-pressed="${String(AJ[k]) === v}">${n}</button>`).join('')}</div>`;
-  const el = modal(`<h2>Ajustes</h2><b>Estilo</b>${seg('estilo', [['noite', 'Noite (escuro)'], ['cartum', 'Cartum']])}${AJ.estilo === 'cartum' ? `<b>Tema do cartum</b>${seg('tema', [['auto', 'Automático'], ['claro', 'Claro'], ['escuro', 'Escuro']])}` : ''}<b>Tamanho do texto</b>${seg('txt', [['n', 'Normal'], ['g', 'Grande'], ['xg', 'Maior']])}<b>Animações</b>${seg('anim', [['true', 'Ligadas'], ['false', 'Reduzidas']])}<b>Cenário animado</b><div class="seg">${[['ligado', 'Ligado'], ['reduzido', 'Reduzido'], ['estatico', 'Estático']].map(([v, n]) => `<button data-cv="${v}" aria-pressed="${window.CRCenario?.modo?.() === v}">${n}</button>`).join('')}</div><b>Som</b><div style="margin:.3rem 0 .5rem">${somHTML()}</div><div class="vols"><label>Música<input type="range" min="0" max="100" step="5" value="${Math.round(SOM.volMus * 100)}" data-vol="mus" aria-label="Volume da música"></label><label>Efeitos<input type="range" min="0" max="100" step="5" value="${Math.round(SOM.volFx * 100)}" data-vol="fx" aria-label="Volume dos efeitos"></label></div><label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" id="autovoz" style="width:auto" ${S.auto ? 'checked' : ''} ${S.tts ? '' : 'disabled'}> Narração em voz automática${S.tts ? '' : ' (indisponível aqui)'}</label>${ajustesContaHTML()}<div class="acoes"><button class="btn" data-aj="ok">Pronto</button></div>`);
+  const el = modal(`<h2>Ajustes</h2><b>Estilo</b>${seg('estilo', [['noite', 'Reino'], ['cartum', 'Cartum']])}${AJ.estilo === 'noite' ? `<b>Tema</b>${seg('luz', [['escuro', 'Escuro (noite)'], ['claro', 'Claro (dia)']])}` : ''}${AJ.estilo === 'cartum' ? `<b>Tema do cartum</b>${seg('tema', [['auto', 'Automático'], ['claro', 'Claro'], ['escuro', 'Escuro']])}` : ''}<b>Tamanho do texto</b>${seg('txt', [['n', 'Normal'], ['g', 'Grande'], ['xg', 'Maior']])}<b>Animações</b>${seg('anim', [['true', 'Ligadas'], ['false', 'Reduzidas']])}<b>Cenário animado</b><div class="seg">${[['ligado', 'Ligado'], ['reduzido', 'Reduzido'], ['estatico', 'Estático']].map(([v, n]) => `<button data-cv="${v}" aria-pressed="${window.CRCenario?.modo?.() === v}">${n}</button>`).join('')}</div><b>Trilha sonora</b><div class="seg">${[['autoral', 'Músicas do Murilo'], ['sintetizada', 'Sintetizada']].map(([v, n]) => `<button data-trilha="${v}" aria-pressed="${(ls.get('cr-trilha') === 'sintetizada' ? 'sintetizada' : 'autoral') === v}">${n}</button>`).join('')}</div><b>Som</b><div style="margin:.3rem 0 .5rem">${somHTML()}</div><div class="vols"><label>Música<input type="range" min="0" max="100" step="5" value="${Math.round(SOM.volMus * 100)}" data-vol="mus" aria-label="Volume da música"></label><label>Efeitos<input type="range" min="0" max="100" step="5" value="${Math.round(SOM.volFx * 100)}" data-vol="fx" aria-label="Volume dos efeitos"></label></div><label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" id="autovoz" style="width:auto" ${S.auto ? 'checked' : ''} ${S.tts ? '' : 'disabled'}> Narração em voz automática${S.tts ? '' : ' (indisponível aqui)'}</label>${ajustesContaHTML()}<div class="acoes"><button class="btn" data-aj="ok">Pronto</button></div>`);
   el.onclick = (e) => {
     const b = e.target.closest('button'); if (e.target === el || b?.dataset.aj === 'ok') { el.onclick = null; fecharModal(); try { salvarPrefsNaConta(); } catch {} return; }
     if (b?.dataset.cf) { ajusteConta(b.dataset.cf, b.dataset.v).then(() => { el.onclick = null; abrirAjustes(); }); }
-    else if (b?.dataset.aj) { const k = b.dataset.aj; AJ[k] = k === 'anim' ? b.dataset.v === 'true' : b.dataset.v; ls.set(k === 'estilo' ? 'cr-estilo' : k === 'tema' ? 'cr-tema' : k === 'txt' ? 'cr-txt' : 'cr-anim', k === 'anim' ? (AJ.anim ? '1' : '0') : AJ[k]); aplicarAjustes(); el.onclick = null; abrirAjustes(); }
+    else if (b?.dataset.aj) { const k = b.dataset.aj; AJ[k] = k === 'anim' ? b.dataset.v === 'true' : b.dataset.v; ls.set(k === 'estilo' ? 'cr-estilo' : k === 'luz' ? 'cr-luz' : k === 'tema' ? 'cr-tema' : k === 'txt' ? 'cr-txt' : 'cr-anim', k === 'anim' ? (AJ.anim ? '1' : '0') : AJ[k]); aplicarAjustes(); el.onclick = null; abrirAjustes(); }
+    else if (b?.dataset.trilha) { ls.set('cr-trilha', b.dataset.trilha); SOM.faixa = undefined; musicaCena(); el.onclick = null; abrirAjustes(); }
     else if (b?.dataset.cv) { try { CRCenario.modo(b.dataset.cv); } catch {} el.onclick = null; abrirAjustes(); }
     else if (b?.dataset.som) setTimeout(abrirAjustes, 0);
   };
@@ -3795,7 +3806,7 @@ async function acaoPerfil(b) {
   if (d.pf === 'link') { const m = S.mesas.find((x) => x.id === d.mid); if (!m) return; const l = linkDaMesa(m); try { await navigator.clipboard.writeText(l); toast('Link copiado.'); } catch { modal(`<h2>Link da mesa</h2><p style="word-break:break-all">${esc(l)}</p><div class="acoes"><button type="button" class="btn" onclick="this.closest('#modal').hidden=true">Fechar</button></div>`); } }
 }
 // v24: preferências guardadas na conta, para valerem em outro aparelho. O aparelho mais recente manda.
-const PREFS_CHAVES = ['cr-estilo', 'cr-tema', 'cr-txt', 'cr-anim', 'cr-autovoz', 'cr-narrador', 'cr-mesa-acesso', 'cr-cena-min'];
+const PREFS_CHAVES = ['cr-estilo', 'cr-luz', 'cr-trilha', 'cr-tema', 'cr-txt', 'cr-anim', 'cr-autovoz', 'cr-narrador', 'cr-mesa-acesso', 'cr-cena-min'];
 function salvarPrefsNaConta() {
   if (!S.me || S.soLeitura || !S.perfisProntos) return;
   const prefs = {}; for (const k of PREFS_CHAVES) { const v = ls.get(k); if (typeof v === 'string' && v.length <= 40) prefs[k] = v; }
@@ -3807,7 +3818,7 @@ function lerPrefsDaConta() {
   const p = meuPerfil(); if (!p.prefs || String(p.prefsT) === ls.get('cr-prefs-t')) return;
   for (const [k, v] of Object.entries(p.prefs)) if (PREFS_CHAVES.includes(k)) ls.set(k, v);
   ls.set('cr-prefs-t', String(p.prefsT));
-  AJ.estilo = ['noite', 'cartum'].includes(ls.get('cr-estilo')) ? ls.get('cr-estilo') : 'noite'; AJ.tema = ls.get('cr-tema') || 'auto'; AJ.txt = ls.get('cr-txt') || 'n'; AJ.anim = ls.get('cr-anim') !== '0';
+  AJ.estilo = ['noite', 'cartum'].includes(ls.get('cr-estilo')) ? ls.get('cr-estilo') : 'noite'; AJ.tema = ls.get('cr-tema') || 'auto'; AJ.luz = ls.get('cr-luz') === 'claro' ? 'claro' : 'escuro'; AJ.txt = ls.get('cr-txt') || 'n'; AJ.anim = ls.get('cr-anim') !== '0';
   try { aplicarAjustes(); } catch (e) { console.warn('[prefs]', e); }
   const ac = $('#mAcesso'); if (ac) ac.value = ls.get('cr-mesa-acesso') === 'privada' ? 'privada' : 'aberta';
 }
@@ -3832,8 +3843,9 @@ function iniciarConta() {
   const ac = $('#mAcesso'); if (ac && ls.get('cr-mesa-acesso') === 'privada') ac.value = 'privada';
 }
 // ---------- Notas de atualização ----------
-const VERSAO = 27;
+const VERSAO = 28;
 const NOVIDADES = [
+  { v: 28, data: '29/12/2026', titulo: 'Tema claro e trilha autoral', novo: ['Tema claro: em Ajustes, escolha entre Escuro (noite) e Claro (dia). No claro, o fundo vira manhã na planície e os painéis ficam em tons de pergaminho.', 'Trilha sonora autoral: cinco músicas do Murilo tocam conforme o momento — taverna e salão, exploração, combate, perigo e mistério.', 'Em Ajustes dá para voltar à trilha sintetizada quando quiser.'], corrigido: [] },
   { v: 27, data: '29/12/2026', titulo: 'Cenário vivo', novo: ['O fundo do site ganhou vida: de noite, lua que anda devagar, estrelas que piscam e estrelas cadentes; no tema claro, manhã na planície com borboletas e coelhos.', 'Nas abas Mesas e Convites, aventureiros correm ao fundo e um grupo acampa ao redor da fogueira.', 'Na criação de personagem, um camarim com luz que reage a cada troca de visual.', 'Na mesa, um fundo discreto na cor do lugar e do ato da história.', 'Em Ajustes, "Cenário animado": Ligado, Reduzido ou Estático.'], corrigido: [] },
   { v: 26, data: '29/12/2026', titulo: 'Visual novo de ponta a ponta', novo: ['Identidade nova: fundo azul-noite em camadas, letras de interface modernas e o dourado reservado para o que é do reino.', 'Salão com menu lateral, sua conta no rodapé do menu e, no telefone, barra de navegação embaixo.', 'Entrada mais baixa, com Continuar, Nova mesa e Ver mesas à mão.', 'Perfil com números da conta, menu Conta e tags em grade.', 'Personagens e mesas em cartões: retrato maior, situação da mesa, quem abriu e última atividade.', 'Mesa de jogo com painéis, abas e opções no visual novo.'], corrigido: [] },
   { v: 25.1, data: '29/12/2026', titulo: 'Salão em painel e notas que abrem', novo: ['O salão virou um painel: menu fixo à esquerda no computador e o conteúdo ao lado.', 'Botão "Continuar" no topo leva direto à última mesa em que você esteve.', 'Barra do topo e botões mais limpos, sem círculos e pílulas em tudo.'], corrigido: ['A janela de novidades não abria.'] },

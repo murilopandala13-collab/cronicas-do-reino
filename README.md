@@ -41,6 +41,8 @@ The included `Dockerfile` runs the server. Mount a persistent volume for the dat
 
 ### Credits
 
+**Original soundtrack** by Murilo ([@murilopandala13-collab](https://github.com/murilopandala13-collab)), made with Google Gemini: *Morning at the Stone Hearth*, *Sundial over Stone*, *March of the Quickened*, *Liturgy of the Fallen Sun* and *Before the Altar* (in `publico/musicas/`).
+
 Third-party assets and fonts are listed in [CREDITS.md](CREDITS.md). More detail (in Portuguese) in [LEIA-ME.md](LEIA-ME.md).
 
 ---
@@ -79,5 +81,7 @@ A configuração é opcional e fica num arquivo `.env` (veja `.env.example`). De
 O `Dockerfile` incluído sobe o servidor. Ligue um volume permanente à pasta de dados, senão contas e mesas se perdem a cada publicação.
 
 ### Créditos
+
+**Trilha sonora original** de Murilo ([@murilopandala13-collab](https://github.com/murilopandala13-collab)), feita com o Google Gemini: *Morning at the Stone Hearth*, *Sundial over Stone*, *March of the Quickened*, *Liturgy of the Fallen Sun* e *Before the Altar* (em `publico/musicas/`).
 
 Recursos e fontes de terceiros estão em [CREDITS.md](CREDITS.md). Mais detalhes em [LEIA-ME.md](LEIA-ME.md).
