@@ -105,7 +105,7 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
       <h1>Crônicas do Reino</h1>
       <p>Puxe uma cadeira. De 1 a 8 aventureiros, um Mestre que narra tudo, um dado de vinte faces e uma história que continua de onde vocês pararam.</p>
       <div class="hero-acoes"><button type="button" id="btnContinuar" class="btn cont-pill" hidden></button><button type="button" class="btn sec hero-b" data-lobby="abrir">Nova mesa</button><button type="button" class="btn sec hero-b" data-lobby="mesas">Ver mesas</button></div>
-      <div class="hero-links"><button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 28</button><button type="button" id="btnRetorno" class="nov-pill ret-pill">Sugestões e problemas</button></div>
+      <div class="hero-links"><button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 29</button><button type="button" id="btnRetorno" class="nov-pill ret-pill">Sugestões e problemas</button></div>
     </div>
   </div>
   <aside class="hub-nav" aria-label="Navegação da taverna"><small class="hub-rot">Taverna</small><div class="lobby-abas" role="tablist" aria-label="Seções da taverna"><button type="button" role="tab" data-lobby="perfil" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg><span>Perfil</span></button><button type="button" role="tab" data-lobby="mesas" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h18M5 10v9M19 10v9M7 10V6h10v4"/></svg><span>Mesas</span></button><button type="button" role="tab" data-lobby="novo" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg><span>Convites</span></button><button type="button" role="tab" data-lobby="abrir" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Nova mesa</span></button></div><div class="hub-conta" id="navConta"></div></aside>
@@ -427,14 +427,19 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
     <div class="cena" id="cena"></div>
     <button type="button" id="recolherCena" aria-label="Recolher ou mostrar a cena" aria-pressed="false">▴ cena</button>
     <div id="tituloLocal" hidden aria-hidden="true"></div>
+    <button type="button" class="mini-btn" data-mini="objetivo" aria-expanded="true"></button>
     <button type="button" id="objetivo" hidden aria-label="Ver o objetivo da história"><svg class="oi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg><span class="ot"><small>OBJETIVO</small><b></b></span><span class="ov" aria-hidden="true">›</span></button>
+    <button type="button" class="mini-btn" data-mini="faixaInimigos" aria-expanded="true"></button>
     <div id="faixaInimigos" hidden aria-label="Inimigos em combate"></div>
     <div id="log" aria-live="polite"></div>
     <button type="button" id="irFim" hidden aria-label="Ir para o fim do texto">↓</button>
     <div id="pensando" hidden><span class="pena" aria-hidden="true">✎</span><span>O Mestre está escrevendo</span><span class="pts" aria-hidden="true"><i></i><i></i><i></i></span></div>
+    <button type="button" class="mini-btn" data-mini="teste" aria-expanded="true"></button>
     <div id="teste" hidden></div>
     <button type="button" id="fecharVez">▾ Voltar à história</button>
+    <button type="button" class="mini-btn" data-mini="sug" aria-expanded="true"></button>
     <div id="sug" aria-label="Sugestões de ação"></div>
+    <button type="button" class="mini-btn" data-mini="barraCombate" aria-expanded="true"></button>
     <div id="barraCombate" hidden aria-label="Ações de combate"></div>
     <form id="acao">
       <div class="modo-fala" id="modoFala" role="group" aria-label="Tipo de ação"><button type="button" data-modo="agir" aria-pressed="true">Agir</button><button type="button" data-modo="falar" aria-pressed="false">Falar</button></div>
@@ -2417,7 +2422,7 @@ function abrirMesa(id) {
   const timer = setTimeout(() => { if (!S.mesa) aviso('<b>Não foi possível carregar esta mesa agora.</b> Verifique a conexão.'); }, 10000);
   S.subs.push(S.db.doc('mesas/' + id).onSnapshot((s) => {
     clearTimeout(timer); aviso('');
-    if (!s.exists) { if (!s.metadata.fromCache) { toast('Mesa não encontrada.'); location.hash = ''; } return; }
+    if (!s.exists) { if (!s.metadata.fromCache) { location.hash = ''; setTimeout(() => linkQuebrado('mesa'), 60); } return; }
     const primeira = !S.mesa, passoAntes = S.mesa?.objetivo?.atual, localAntes = S.mesa?.local;
     S.mesa = normMesa({ id, ...s.data() });
     if (!primeira && S.mesa.local && S.mesa.local !== localAntes && S.visao === 'jogo') { tituloLocal(S.mesa.local, !mundoDe(S.mesa).mapa ? mundoDe(S.mesa).nome : REGIOES[regiaoDe((S.mesa.mapa || []).find((l) => l.nome === S.mesa.local)?.r, S.mesa.cena, S.mesa.local)].nome); efeito('viagem'); }
@@ -3661,13 +3666,29 @@ function aplicarAjustes() {
   h.classList.toggle('sem-anim', !AJ.anim);
 }
 aplicarAjustes();
+/** Minimizar blocos da mesa (objetivo, inimigos, teste, opções, ações de combate): a escolha fica guardada, menos a do teste. */
+const MINI = { objetivo: 'Objetivo', faixaInimigos: 'Inimigos', teste: 'Teste esperando', sug: 'Opções', barraCombate: 'Ações de combate' };
+const miniLista = () => (ls.get('cr-min') || '').split(' ').filter((k) => MINI[k]);
+function aplicarMini() {
+  const l = miniLista().concat(S?.miniTeste ? ['teste'] : []); document.documentElement.dataset.min = l.join(' ');
+  for (const b of document.querySelectorAll('.mini-btn')) { const on = l.includes(b.dataset.mini); b.setAttribute('aria-expanded', String(!on)); b.textContent = on ? '▸ ' + MINI[b.dataset.mini] : '–'; b.title = on ? 'Mostrar ' + MINI[b.dataset.mini].toLowerCase() : 'Minimizar'; b.setAttribute('aria-label', b.title); }
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('.mini-btn'); if (!b) return; const k = b.dataset.mini;
+  if (k === 'teste') S.miniTeste = !S.miniTeste; else { const l = miniLista(); ls.set('cr-min', (l.includes(k) ? l.filter((x) => x !== k) : l.concat(k)).join(' ')); }
+  aplicarMini();
+});
+document.addEventListener('DOMContentLoaded', aplicarMini); setTimeout(aplicarMini, 0);
+function aplicarAvisos() { const v = ls.get('cr-avisos'); if (v === 'discreto' || v === 'oculto') document.documentElement.dataset.avisos = v; else delete document.documentElement.dataset.avisos; }
+aplicarAvisos();
 function abrirAjustes() {
   const seg = (k, ops) => `<div class="seg">${ops.map(([v, n]) => `<button data-aj="${k}" data-v="${v}" aria-pressed="${String(AJ[k]) === v}">${n}</button>`).join('')}</div>`;
-  const el = modal(`<h2>Ajustes</h2><b>Estilo</b>${seg('estilo', [['noite', 'Reino'], ['cartum', 'Cartum']])}${AJ.estilo === 'noite' ? `<b>Tema</b>${seg('luz', [['escuro', 'Escuro (noite)'], ['claro', 'Claro (dia)']])}` : ''}${AJ.estilo === 'cartum' ? `<b>Tema do cartum</b>${seg('tema', [['auto', 'Automático'], ['claro', 'Claro'], ['escuro', 'Escuro']])}` : ''}<b>Tamanho do texto</b>${seg('txt', [['n', 'Normal'], ['g', 'Grande'], ['xg', 'Maior']])}<b>Animações</b>${seg('anim', [['true', 'Ligadas'], ['false', 'Reduzidas']])}<b>Cenário animado</b><div class="seg">${[['ligado', 'Ligado'], ['reduzido', 'Reduzido'], ['estatico', 'Estático']].map(([v, n]) => `<button data-cv="${v}" aria-pressed="${window.CRCenario?.modo?.() === v}">${n}</button>`).join('')}</div><b>Trilha sonora</b><div class="seg">${[['autoral', 'Músicas do Murilo'], ['sintetizada', 'Sintetizada']].map(([v, n]) => `<button data-trilha="${v}" aria-pressed="${(ls.get('cr-trilha') === 'sintetizada' ? 'sintetizada' : 'autoral') === v}">${n}</button>`).join('')}</div><b>Som</b><div style="margin:.3rem 0 .5rem">${somHTML()}</div><div class="vols"><label>Música<input type="range" min="0" max="100" step="5" value="${Math.round(SOM.volMus * 100)}" data-vol="mus" aria-label="Volume da música"></label><label>Efeitos<input type="range" min="0" max="100" step="5" value="${Math.round(SOM.volFx * 100)}" data-vol="fx" aria-label="Volume dos efeitos"></label></div><label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" id="autovoz" style="width:auto" ${S.auto ? 'checked' : ''} ${S.tts ? '' : 'disabled'}> Narração em voz automática${S.tts ? '' : ' (indisponível aqui)'}</label>${ajustesContaHTML()}<div class="acoes"><button class="btn" data-aj="ok">Pronto</button></div>`);
+  const el = modal(`<h2>Ajustes</h2><b>Estilo</b>${seg('estilo', [['noite', 'Reino'], ['cartum', 'Cartum']])}${AJ.estilo === 'noite' ? `<b>Tema</b>${seg('luz', [['escuro', 'Escuro (noite)'], ['claro', 'Claro (dia)']])}` : ''}${AJ.estilo === 'cartum' ? `<b>Tema do cartum</b>${seg('tema', [['auto', 'Automático'], ['claro', 'Claro'], ['escuro', 'Escuro']])}` : ''}<b>Tamanho do texto</b>${seg('txt', [['n', 'Normal'], ['g', 'Grande'], ['xg', 'Maior']])}<b>Animações</b>${seg('anim', [['true', 'Ligadas'], ['false', 'Reduzidas']])}<b>Cenário animado</b><div class="seg">${[['ligado', 'Ligado'], ['reduzido', 'Reduzido'], ['estatico', 'Estático']].map(([v, n]) => `<button data-cv="${v}" aria-pressed="${window.CRCenario?.modo?.() === v}">${n}</button>`).join('')}</div><b>Avisos na tela (XP, itens, vida)</b><div class="seg">${[['normal', 'Normais'], ['discreto', 'Discretos'], ['oculto', 'Ocultos']].map(([v, n]) => `<button data-avisos="${v}" aria-pressed="${(ls.get('cr-avisos') || 'normal') === v}">${n}</button>`).join('')}</div><b>Trilha sonora</b><div class="seg">${[['autoral', 'Músicas do Murilo'], ['sintetizada', 'Sintetizada']].map(([v, n]) => `<button data-trilha="${v}" aria-pressed="${(ls.get('cr-trilha') === 'sintetizada' ? 'sintetizada' : 'autoral') === v}">${n}</button>`).join('')}</div><b>Som</b><div style="margin:.3rem 0 .5rem">${somHTML()}</div><div class="vols"><label>Música<input type="range" min="0" max="100" step="5" value="${Math.round(SOM.volMus * 100)}" data-vol="mus" aria-label="Volume da música"></label><label>Efeitos<input type="range" min="0" max="100" step="5" value="${Math.round(SOM.volFx * 100)}" data-vol="fx" aria-label="Volume dos efeitos"></label></div><label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" id="autovoz" style="width:auto" ${S.auto ? 'checked' : ''} ${S.tts ? '' : 'disabled'}> Narração em voz automática${S.tts ? '' : ' (indisponível aqui)'}</label>${ajustesContaHTML()}<div class="acoes"><button class="btn" data-aj="ok">Pronto</button></div>`);
   el.onclick = (e) => {
     const b = e.target.closest('button'); if (e.target === el || b?.dataset.aj === 'ok') { el.onclick = null; fecharModal(); try { salvarPrefsNaConta(); } catch {} return; }
     if (b?.dataset.cf) { ajusteConta(b.dataset.cf, b.dataset.v).then(() => { el.onclick = null; abrirAjustes(); }); }
     else if (b?.dataset.aj) { const k = b.dataset.aj; AJ[k] = k === 'anim' ? b.dataset.v === 'true' : b.dataset.v; ls.set(k === 'estilo' ? 'cr-estilo' : k === 'luz' ? 'cr-luz' : k === 'tema' ? 'cr-tema' : k === 'txt' ? 'cr-txt' : 'cr-anim', k === 'anim' ? (AJ.anim ? '1' : '0') : AJ[k]); aplicarAjustes(); el.onclick = null; abrirAjustes(); }
+    else if (b?.dataset.avisos) { ls.set('cr-avisos', b.dataset.avisos); aplicarAvisos(); el.onclick = null; abrirAjustes(); }
     else if (b?.dataset.trilha) { ls.set('cr-trilha', b.dataset.trilha); SOM.faixa = undefined; musicaCena(); el.onclick = null; abrirAjustes(); }
     else if (b?.dataset.cv) { try { CRCenario.modo(b.dataset.cv); } catch {} el.onclick = null; abrirAjustes(); }
     else if (b?.dataset.som) setTimeout(abrirAjustes, 0);
@@ -3806,7 +3827,7 @@ async function acaoPerfil(b) {
   if (d.pf === 'link') { const m = S.mesas.find((x) => x.id === d.mid); if (!m) return; const l = linkDaMesa(m); try { await navigator.clipboard.writeText(l); toast('Link copiado.'); } catch { modal(`<h2>Link da mesa</h2><p style="word-break:break-all">${esc(l)}</p><div class="acoes"><button type="button" class="btn" onclick="this.closest('#modal').hidden=true">Fechar</button></div>`); } }
 }
 // v24: preferências guardadas na conta, para valerem em outro aparelho. O aparelho mais recente manda.
-const PREFS_CHAVES = ['cr-estilo', 'cr-luz', 'cr-trilha', 'cr-tema', 'cr-txt', 'cr-anim', 'cr-autovoz', 'cr-narrador', 'cr-mesa-acesso', 'cr-cena-min'];
+const PREFS_CHAVES = ['cr-estilo', 'cr-luz', 'cr-trilha', 'cr-avisos', 'cr-min', 'cr-tema', 'cr-txt', 'cr-anim', 'cr-autovoz', 'cr-narrador', 'cr-mesa-acesso', 'cr-cena-min'];
 function salvarPrefsNaConta() {
   if (!S.me || S.soLeitura || !S.perfisProntos) return;
   const prefs = {}; for (const k of PREFS_CHAVES) { const v = ls.get(k); if (typeof v === 'string' && v.length <= 40) prefs[k] = v; }
@@ -3843,8 +3864,9 @@ function iniciarConta() {
   const ac = $('#mAcesso'); if (ac && ls.get('cr-mesa-acesso') === 'privada') ac.value = 'privada';
 }
 // ---------- Notas de atualização ----------
-const VERSAO = 28;
+const VERSAO = 29;
 const NOVIDADES = [
+  { v: 29, data: '29/12/2026', titulo: 'Cenário com vida e tela mais limpa', novo: ['O cenário de fundo ganhou árvores, casas, um castelo, pedras, estrada, capim e flores, de dia e de noite.', 'Na mesa, cada bloco (objetivo, inimigos, teste, opções e ações de combate) tem um botão para minimizar e outro para trazer de volta.', 'Em Ajustes dá para deixar os avisos de XP, itens e vida discretos ou ocultos.', 'Cartões e painéis mais arredondados, com resposta ao clique.'], corrigido: [] },
   { v: 28, data: '29/12/2026', titulo: 'Tema claro e trilha autoral', novo: ['Tema claro: em Ajustes, escolha entre Escuro (noite) e Claro (dia). No claro, o fundo vira manhã na planície e os painéis ficam em tons de pergaminho.', 'Trilha sonora autoral: cinco músicas do Murilo tocam conforme o momento — taverna e salão, exploração, combate, perigo e mistério.', 'Em Ajustes dá para voltar à trilha sintetizada quando quiser.'], corrigido: [] },
   { v: 27, data: '29/12/2026', titulo: 'Cenário vivo', novo: ['O fundo do site ganhou vida: de noite, lua que anda devagar, estrelas que piscam e estrelas cadentes; no tema claro, manhã na planície com borboletas e coelhos.', 'Nas abas Mesas e Convites, aventureiros correm ao fundo e um grupo acampa ao redor da fogueira.', 'Na criação de personagem, um camarim com luz que reage a cada troca de visual.', 'Na mesa, um fundo discreto na cor do lugar e do ato da história.', 'Em Ajustes, "Cenário animado": Ligado, Reduzido ou Estático.'], corrigido: [] },
   { v: 26, data: '29/12/2026', titulo: 'Visual novo de ponta a ponta', novo: ['Identidade nova: fundo azul-noite em camadas, letras de interface modernas e o dourado reservado para o que é do reino.', 'Salão com menu lateral, sua conta no rodapé do menu e, no telefone, barra de navegação embaixo.', 'Entrada mais baixa, com Continuar, Nova mesa e Ver mesas à mão.', 'Perfil com números da conta, menu Conta e tags em grade.', 'Personagens e mesas em cartões: retrato maior, situação da mesa, quem abriu e última atividade.', 'Mesa de jogo com painéis, abas e opções no visual novo.'], corrigido: [] },
@@ -4581,12 +4603,17 @@ async function abrirConvite(id) {
     <div class="acoes"><button class="btn sec" data-cv="fechar">Fechar</button><button class="btn sec" data-cv="copiar">Copiar convite</button><a class="btn" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a></div>`, '[data-cv="copiar"]');
   el.onclick = async (ev) => { const b = ev.target.closest('[data-cv]'); if (ev.target === el || b?.dataset.cv === 'fechar') { el.onclick = null; fecharModal(); } else if (b?.dataset.cv === 'copiar') { avisar((await copiar(msg)) ? 'Convite copiado' : 'Copie o link acima', 'cole no WhatsApp do seu amigo', '#22c55e'); } };
 }
-async function entrarComCodigo(cod) {
+/** Link ou código que não leva a lugar nenhum: explica e oferece o próximo passo, em vez de um aviso que some. */
+function linkQuebrado(tipo, cod) {
+  const el = modal(`<h2>${tipo === 'codigo' ? 'Não achei essa mesa' : 'Essa mesa não existe mais'}</h2><p>${tipo === 'codigo' ? `Nenhuma mesa usa o código <b>${esc(cod)}</b>. Confira com quem convidou: o código tem de 4 a 8 letras e números.` : 'A mesa deste link foi excluída por quem abriu, ou o link está incompleto.'}</p><div class="acoes"><button class="btn" data-lq="mesas">Ver mesas abertas</button><button class="btn sec" data-lq="codigo">Digitar outro código</button></div>`);
+  el.onclick = (e) => { const b = e.target.closest('button'); if (e.target !== el && !b) return; el.onclick = null; fecharModal(); try { abaLobby(b?.dataset.lq === 'codigo' ? 'novo' : 'mesas'); } catch {} };
+}
+async function entrarComCodigo(cod, doLink) {
   cod = String(cod || '').trim().toUpperCase(); if (!cod) return;
   let m = S.mesas.find((x) => (x.codigo || '').toUpperCase() === cod);
   if (!m) { const q = await S.db.collection('mesas').where('codigo', '==', cod).limit(1).get().catch(() => null); const d = q?.docs?.[0]; if (d) m = { id: d.id, ...d.data() }; }
   if (!m && window.__CR_SITE) { try { const r = await fetch('/api/mesa/codigo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ codigo: cod }) }); const j = await r.json().catch(() => ({})); if (r.ok && j.id) { await new Promise((ok) => setTimeout(ok, 350)); location.hash = 'm-' + j.id; return; } if (r.status === 429) return toast(j.erro || 'Muitas tentativas.'); } catch {} }
-  if (!m) return toast('Nenhuma mesa com esse código.');
+  if (!m) return doLink ? linkQuebrado('codigo', cod) : toast('Nenhuma mesa com esse código.');
   location.hash = 'm-' + m.id;
 }
 
@@ -4961,7 +4988,7 @@ function rota() {
   { const q = new URLSearchParams(location.search).get('mesa'); if (q && /^[A-Za-z0-9]{4,8}$/.test(q)) history.replaceState(null, '', location.pathname + '#mesa-' + q); }
   const h = location.hash.replace('#', '');
   const cod = h.match(/^mesa[-=]([A-Za-z0-9]{4,8})$/);
-  if (cod && S.db) { history.replaceState(null, '', '#'); entrarComCodigo(cod[1]); return; }
+  if (cod && S.db) { history.replaceState(null, '', '#'); entrarComCodigo(cod[1], true); return; }
   if (h.startsWith('m-') && S.db) abrirMesa(h.slice(2));
   else { for (const u of S.subs) u(); S.subs = []; S.mesaId = null; S.visao = null; $('#onde').textContent = ''; mostrar('lobby'); try { renderPerfil(); } catch {} presenca({ mesa: null, ped: null }); if (S.lobbyAba && S.mesas.some((m) => m.jogadores?.[S.me])) abaLobby('mesas'); }
 }

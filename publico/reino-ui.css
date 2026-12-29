@@ -20,6 +20,25 @@
 /* Cenário vivo (proc/cenario-vivo.js): tela fixa atrás de tudo. */
 #cenarioVivo{position:fixed;left:0;top:0;width:100%;height:100%;z-index:-1;pointer-events:none;display:block}
 
+/* 0b. Minimizar blocos, avisos discretos, forma e toque (todos os estilos) */
+.mini-btn{flex:none;align-self:flex-end;position:relative;z-index:4;margin:.3rem .7rem -1.8rem auto;min-width:1.5rem;height:1.5rem;padding:0 .45rem;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--soft);font:700 .74rem/1 system-ui,sans-serif;cursor:pointer;opacity:.75;box-shadow:none}
+.mini-btn:hover,.mini-btn:focus-visible{opacity:1}
+.mini-btn::before{content:"";position:absolute;inset:-11px -8px}
+@media(max-width:900px){.mini-btn[aria-expanded=false]{height:2.4rem;padding:0 1rem;font-size:.82rem}}
+.mini-btn[data-mini=objetivo]{margin-right:2.4rem}
+.mini-btn:has(+ [hidden]),.mini-btn:has(+ :empty){display:none}
+.mini-btn[aria-expanded=false]{align-self:flex-start;margin:.3rem .7rem;height:1.8rem;padding:0 .75rem;opacity:1}
+.mini-btn[data-mini=teste][aria-expanded=false]{background:var(--ember);color:#fff;border-color:transparent}
+[data-min~=objetivo] #objetivo,[data-min~=faixaInimigos] #faixaInimigos,[data-min~=teste] #teste,[data-min~=sug] #sug,[data-min~=barraCombate] #barraCombate{display:none}
+html[data-avisos=oculto] #avisos{display:none}
+html[data-avisos=discreto] #avisos{top:auto;bottom:5.4rem;left:auto;right:.8rem;transform:none;width:auto;max-width:min(70vw,260px);justify-content:flex-end;font-size:.8em;opacity:.92}
+html[data-avisos=discreto] #toast{left:auto;right:.8rem;transform:none;font-size:.82rem;padding:.4rem .7rem;max-width:min(70vw,280px)}
+html:not(.sem-anim) :is(button,.btn,[role=tab],.mesa,.pf-char){transition:transform .16s cubic-bezier(.3,.7,.3,1.35),box-shadow .16s,background-color .16s,border-color .16s}
+html:not(.sem-anim) :is(button,.btn,[role=tab]):not(:disabled):active{transform:scale(.95)}
+@media (hover:hover){html:not(.sem-anim) :is(.mesa,.pf-char):hover{transform:translateY(-3px)}}
+:is(.caixa,.palco,.lado,.mesa,.pf-char,#teste){border-radius:22px}
+#modal .cx{border-radius:26px}
+
 /* ---------- 1. Tokens ---------- */
 :root[data-estilo=noite]{
   color-scheme:dark;
@@ -29,7 +48,7 @@
   --cr-ouro:#d5ad67;--cr-ouro-f:rgba(213,173,103,.12);--cr-ouro-b:rgba(213,173,103,.32);
   --cr-acento:#4f7fe0;--cr-acento-h:#6a95ec;--cr-acento-f:rgba(79,127,224,.15);--cr-acento-b:rgba(79,127,224,.42);
   --cr-ok:#4cc38a;--cr-perigo:#d9534a;
-  --cr-r1:8px;--cr-r2:12px;--cr-r3:16px;
+  --cr-r1:12px;--cr-r2:18px;--cr-r3:24px;
   --cr-sombra:0 10px 30px rgba(0,0,0,.35);
   --cr-ui:'Plus Jakarta Sans','Inter',system-ui,sans-serif;
   --cr-corpo:'Inter',system-ui,sans-serif;
@@ -54,7 +73,7 @@
 :root[data-estilo=noite] *{scrollbar-color:var(--cr-s4) transparent;scrollbar-width:thin}
 
 /* ---------- 3. Componentes ---------- */
-:root[data-estilo=noite] .btn{background:var(--cr-acento);color:#fff;border:1px solid transparent;border-radius:10px;font:600 .88rem var(--cr-ui);letter-spacing:0;
+:root[data-estilo=noite] .btn{background:var(--cr-acento);color:#fff;border:1px solid transparent;border-radius:14px;font:600 .88rem var(--cr-ui);letter-spacing:0;
   transition:background .15s,border-color .15s,transform .12s}
 :root[data-estilo=noite] .btn:hover{background:var(--cr-acento-h);filter:none}
 :root[data-estilo=noite] .btn:active{transform:translateY(1px)}
@@ -62,22 +81,22 @@
 :root[data-estilo=noite] .btn.sec:hover{background:var(--cr-s4);border-color:var(--cr-borda2)}
 :root[data-estilo=noite] .btn.perigo{background:var(--cr-perigo)}
 :root[data-estilo=noite] .btn.sm{font-size:.8rem;border-radius:8px}
-:root[data-estilo=noite] .btn.grande{border-radius:12px}
-:root[data-estilo=noite] :is(input,select,textarea){background:var(--cr-campo);border:1px solid var(--cr-borda);border-radius:10px;color:var(--cr-txt);transition:border-color .15s}
+:root[data-estilo=noite] .btn.grande{border-radius:16px}
+:root[data-estilo=noite] :is(input,select,textarea){background:var(--cr-campo);border:1px solid var(--cr-borda);border-radius:14px;color:var(--cr-txt);transition:border-color .15s}
 :root[data-estilo=noite] :is(input,select,textarea):hover{border-color:var(--cr-borda2)}
 :root[data-estilo=noite] :is(input,select,textarea):focus-visible{outline:2px solid var(--cr-acento);outline-offset:1px;border-color:transparent}
 :root[data-estilo=noite] button:focus-visible{outline:2px solid var(--cr-acento);outline-offset:2px}
 :root[data-estilo=noite] ::placeholder{color:var(--cr-txt3)}
 :root[data-estilo=noite] .caixa{background:var(--cr-s1);border:1px solid var(--cr-borda);border-radius:var(--cr-r3)}
 :root[data-estilo=noite] #modal .cx{background:var(--cr-s2);border:1px solid var(--cr-borda2);border-radius:var(--cr-r3);box-shadow:var(--cr-sombra)!important}
-:root[data-estilo=noite] :is(.opcoes button,.arq,.seg button,.seg-dif button,.subabas button,.passos button){border-radius:10px;border:1px solid var(--cr-borda);background:var(--cr-s2);color:var(--cr-txt2);font-family:var(--cr-ui)}
+:root[data-estilo=noite] :is(.opcoes button,.arq,.seg button,.seg-dif button,.subabas button,.passos button){border-radius:14px;border:1px solid var(--cr-borda);background:var(--cr-s2);color:var(--cr-txt2);font-family:var(--cr-ui)}
 :root[data-estilo=noite] :is(.arq,.opcoes button,.seg button,.seg-dif button,.subabas button)[aria-pressed=true],:root[data-estilo=noite] .subabas button[aria-selected=true],:root[data-estilo=noite] #modal .seg button[aria-pressed=true]{background:var(--cr-acento-f);border-color:var(--cr-acento-b);color:var(--cr-txt)}
 :root[data-estilo=noite] :is(.chip,.tag){border-radius:999px;border:1px solid var(--cr-borda);background:var(--cr-s2);font-family:var(--cr-ui)}
 :root[data-estilo=noite] .tag-j{font:600 .76rem var(--cr-ui);letter-spacing:0;padding:.3rem .75rem;border:1px solid var(--cr-ouro-b);background:var(--cr-ouro-f);color:var(--cr-ouro)}
 :root[data-estilo=noite] .tag-j.heroi{border-color:var(--cr-acento-b);background:var(--cr-acento-f);color:var(--cr-tag-heroi)}
 :root[data-estilo=noite] button.tag-j[aria-pressed=true]{border-color:var(--cr-ouro);background:rgba(213,173,103,.22);color:var(--cr-tag-on)}
-:root[data-estilo=noite] .aviso{background:var(--cr-s3);border:1px solid var(--cr-borda2);border-radius:12px;box-shadow:var(--cr-sombra)!important}
-:root[data-estilo=noite] #toast{background:var(--cr-s3);border:1px solid var(--cr-borda2);color:var(--cr-txt);border-radius:12px;font:500 .88rem var(--cr-corpo);box-shadow:var(--cr-sombra)!important}
+:root[data-estilo=noite] .aviso{background:var(--cr-s3);border:1px solid var(--cr-borda2);border-radius:16px;box-shadow:var(--cr-sombra)!important}
+:root[data-estilo=noite] #toast{background:var(--cr-s3);border:1px solid var(--cr-borda2);color:var(--cr-txt);border-radius:16px;font:500 .88rem var(--cr-corpo);box-shadow:var(--cr-sombra)!important}
 
 /* ---------- 4. Barra do topo ---------- */
 :root[data-estilo=noite] header.top{min-height:56px;padding:.4rem 1rem;gap:.3rem;background:rgba(var(--cr-bg-rgb),.82);backdrop-filter:blur(14px);border-bottom:1px solid var(--cr-borda)}
@@ -87,7 +106,7 @@
 :root[data-estilo=noite] header.top .voltar:hover{background:var(--cr-s2);color:var(--cr-txt)}
 :root[data-estilo=noite] .topo-btn{width:36px;height:36px;border-radius:8px;background:transparent;border:1px solid transparent;color:var(--cr-txt2);transition:background .15s,color .15s}
 :root[data-estilo=noite] .topo-btn:hover,:root[data-estilo=noite] .topo-btn[aria-pressed=true]{background:var(--cr-s2);border-color:var(--cr-borda);color:var(--cr-txt)}
-:root[data-estilo=noite] .topo-retrato{border-radius:10px;border:1px solid var(--cr-borda2)}
+:root[data-estilo=noite] .topo-retrato{border-radius:14px;border:1px solid var(--cr-borda2)}
 :root[data-estilo=noite] #sairConta{display:none}   /* trocar de conta fica no menu Conta do perfil e no rodapé do menu lateral */
 
 /* ---------- 4b. Entrada (login) ---------- */
@@ -96,10 +115,10 @@
 :root[data-estilo=noite] #login h1{font-family:var(--cr-serif);color:var(--cr-ouro);letter-spacing:.03em}
 :root[data-estilo=noite] #login h2{font-family:var(--cr-ui);font-weight:700;color:var(--cr-txt)}
 :root[data-estilo=noite] #login .sub{color:var(--cr-txt3);font-weight:500}
-:root[data-estilo=noite] #login input{background:var(--cr-campo);border:1px solid var(--cr-borda);border-radius:10px;color:var(--cr-txt)}
+:root[data-estilo=noite] #login input{background:var(--cr-campo);border:1px solid var(--cr-borda);border-radius:14px;color:var(--cr-txt)}
 :root[data-estilo=noite] #login input::placeholder{color:var(--cr-txt3)}
 :root[data-estilo=noite] #login input:focus{outline:2px solid var(--cr-acento);outline-offset:1px;border-color:transparent}
-:root[data-estilo=noite] #login button{font:600 .95rem var(--cr-ui);border-radius:10px}
+:root[data-estilo=noite] #login button{font:600 .95rem var(--cr-ui);border-radius:14px}
 :root[data-estilo=noite] #login .principal{background:var(--cr-acento);color:#fff;border:0}
 :root[data-estilo=noite] #login .principal:hover{background:var(--cr-acento-h)}
 :root[data-estilo=noite] #login .elo{color:var(--cr-txt2);font-weight:500}
@@ -107,7 +126,7 @@
 :root[data-estilo=noite] #login .sep{background:var(--cr-borda)}
 :root[data-estilo=noite] #login .google{background:var(--cr-s3);border:1px solid var(--cr-borda);color:var(--cr-txt)}
 :root[data-estilo=noite] #login .outra{border:1px solid var(--cr-ouro-b);background:transparent;color:var(--cr-ouro)}
-:root[data-estilo=noite] #login .mudo{border-radius:10px;background:var(--cr-s2);border:1px solid var(--cr-borda)}
+:root[data-estilo=noite] #login .mudo{border-radius:14px;background:var(--cr-s2);border:1px solid var(--cr-borda)}
 
 /* ---------- 5. Salão (hub) ---------- */
 :root[data-estilo=noite] #lobby .hero{height:auto;min-height:0;border-radius:0;background:var(--cr-campo);align-items:end;border-bottom:1px solid var(--cr-borda)}
@@ -119,7 +138,7 @@
 :root[data-estilo=noite] #lobby .hero p{flex:none;font-size:.94rem;line-height:1.5;color:var(--cr-txt2);max-width:54ch;margin:0;text-shadow:none;opacity:1}
 :root[data-estilo=noite] .hero-acoes{margin-top:.9rem}
 :root[data-estilo=noite] .hero-acoes .btn{min-height:40px;margin:0}
-:root[data-estilo=noite] #lobby .hero .cont-pill{background:var(--cr-acento);color:#fff;border-radius:10px;font:600 .88rem var(--cr-ui);padding:.5rem 1rem}
+:root[data-estilo=noite] #lobby .hero .cont-pill{background:var(--cr-acento);color:#fff;border-radius:14px;font:600 .88rem var(--cr-ui);padding:.5rem 1rem}
 :root[data-estilo=noite] #lobby .hero .cont-pill::after{content:"→";margin-left:.5rem}
 :root[data-estilo=noite] .hero-links{position:absolute;top:.9rem;right:.9rem;margin:0;gap:.4rem}
 :root[data-estilo=noite] #lobby .hero .nov-pill{margin:0;min-height:32px;padding:.3rem .8rem;border-radius:999px;border:1px solid var(--cr-borda);background:rgba(var(--cr-s1-rgb),.72);backdrop-filter:blur(6px);color:var(--cr-txt2);font:600 .76rem var(--cr-ui);letter-spacing:0}
@@ -150,7 +169,7 @@
   :root[data-estilo=noite] .lobby-abas button[aria-selected=true]::before{content:"";position:absolute;left:-.75rem;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:var(--cr-acento)}
   :root[data-estilo=noite] .hub-conta{margin-top:auto;display:flex;align-items:center;gap:.6rem;padding:.55rem;border-radius:var(--cr-r2);background:var(--cr-s2);border:1px solid var(--cr-borda)}
   :root[data-estilo=noite] .hub-conta:empty{display:none}
-  :root[data-estilo=noite] .hub-conta .ret{width:36px;height:36px;border-radius:10px;overflow:hidden;flex:none;background:var(--cr-s3)}
+  :root[data-estilo=noite] .hub-conta .ret{width:36px;height:36px;border-radius:14px;overflow:hidden;flex:none;background:var(--cr-s3)}
   :root[data-estilo=noite] .hub-conta .ret>*{display:block;width:100%;height:100%}
   :root[data-estilo=noite] .hc-t{flex:1;min-width:0;display:grid;line-height:1.25}
   :root[data-estilo=noite] .hc-t b{font:600 .84rem var(--cr-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -188,7 +207,7 @@
 :root[data-estilo=noite] .pf-tags .tag-j{min-height:34px}
 :root[data-estilo=noite] .pf-tags button.trancada{font:600 .76rem var(--cr-ui);border:1px dashed var(--cr-borda2);background:transparent;color:var(--cr-txt3);padding:.3rem .75rem}
 :root[data-estilo=noite] .pf-tags button.trancada:hover,:root[data-estilo=noite] .pf-tags button.trancada[aria-expanded=true]{border-style:solid;border-color:var(--cr-ouro-b);color:var(--cr-txt)}
-:root[data-estilo=noite] .pf-dica{background:var(--cr-s2);border:1px solid var(--cr-borda);border-radius:10px;color:var(--cr-txt2);font-size:.84rem}
+:root[data-estilo=noite] .pf-dica{background:var(--cr-s2);border:1px solid var(--cr-borda);border-radius:14px;color:var(--cr-txt2);font-size:.84rem}
 
 :root[data-estilo=noite] .pf-chars{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:1rem;margin-top:.75rem}
 :root[data-estilo=noite] .pf-char{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:0;padding:0;border-radius:var(--cr-r3);overflow:hidden;background:var(--cr-s1);border:1px solid var(--cr-borda);transition:transform .18s,border-color .18s}
@@ -233,7 +252,7 @@
 :root[data-estilo=noite] .cena{border-radius:0;border-bottom:1px solid var(--cr-borda)}
 :root[data-estilo=noite] .cena>svg{filter:saturate(.75) brightness(.7)}
 :root[data-estilo=noite] .mesa .thumb>svg{filter:saturate(.85) brightness(.78)}
-:root[data-estilo=noite] #objetivo{border-radius:10px;border:1px solid var(--cr-ouro-b);background:var(--cr-ouro-f)}
+:root[data-estilo=noite] #objetivo{border-radius:14px;border:1px solid var(--cr-ouro-b);background:var(--cr-ouro-f)}
 :root[data-estilo=noite] :is(.m-mestre .q,.saga .m-mestre .q,.pagina,#anterior p){font-family:var(--cr-narra);color:var(--cr-narra-cor)}
 :root[data-estilo=noite] .m-mestre .m-cab{font:600 .64rem var(--cr-ui);letter-spacing:.28em;color:var(--cr-ouro)}
 :root[data-estilo=noite] .m-mestre .m-cab::before,:root[data-estilo=noite] .m-mestre .m-cab::after{background:linear-gradient(90deg,rgba(213,173,103,0),var(--cr-ouro-b))}
@@ -257,7 +276,7 @@
 :root[data-estilo=noite] #sug .acao .ic{border-radius:8px;background:var(--cr-s3)}
 :root[data-estilo=noite] #sug button:not(.acao){background:var(--cr-s3);color:var(--cr-txt);border:1px solid var(--cr-borda);border-radius:8px;font:600 .82rem var(--cr-ui)}
 :root[data-estilo=noite] #fecharVez{color:var(--cr-txt2);font:600 .8rem var(--cr-ui)}
-:root[data-estilo=noite] #acao textarea{background:var(--cr-campo);border:1px solid var(--cr-borda);border-radius:12px}
+:root[data-estilo=noite] #acao textarea{background:var(--cr-campo);border:1px solid var(--cr-borda);border-radius:16px}
 :root[data-estilo=noite] #acao textarea:focus{border-color:var(--cr-acento);box-shadow:0 0 0 3px var(--cr-acento-f)!important}
 :root[data-estilo=noite] .pilula{border-radius:8px;border:1px solid var(--cr-borda);background:var(--cr-s3);font-family:var(--cr-ui)}
 :root[data-estilo=noite] .abas{background:transparent;border-bottom:1px solid var(--cr-borda);padding:.4rem;gap:2px}
@@ -349,3 +368,13 @@
 }
 :root[data-estilo=noite][data-luz=dia].cv-vivo #criar>h1,:root[data-estilo=noite][data-luz=dia].cv-vivo #criar>h2{text-shadow:0 1px 10px rgba(255,255,255,.9)}
 :root[data-estilo=noite][data-luz=dia] .mesa .st-pill,:root[data-estilo=noite][data-luz=dia] .mesa .thumb .pill,:root[data-estilo=noite][data-luz=dia] .mesa .cod-pill{color:var(--cr-txt)}
+
+/* ---------- 12. Vidro e suavidade (estilo Reino) ---------- */
+:root[data-estilo=noite] :is(.caixa,.palco,.lado,.mesa,.pf-char,#teste){border-radius:var(--cr-r3)}
+:root[data-estilo=noite] .btn,:root[data-estilo=noite] #login .principal,:root[data-estilo=noite] #lobby .hero .cont-pill{border-radius:999px}
+:root[data-estilo=noite] .mini-btn{background:var(--cr-s3);border-color:var(--cr-borda2);color:var(--cr-txt2)}
+@media(min-width:960px){
+  :root[data-estilo=noite].cv-vivo #lobby .corpo{background:rgba(var(--cr-bg-rgb),.62);backdrop-filter:blur(22px) saturate(1.35);-webkit-backdrop-filter:blur(22px) saturate(1.35)}
+  :root[data-estilo=noite].cv-vivo .hub-nav{background:rgba(var(--cr-s1-rgb),.7);backdrop-filter:blur(22px) saturate(1.35);-webkit-backdrop-filter:blur(22px) saturate(1.35)}
+  :root[data-estilo=noite] #modal .cx{box-shadow:0 24px 70px rgba(0,0,0,.35)!important}
+}
