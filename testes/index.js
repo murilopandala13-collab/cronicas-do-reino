@@ -3,3 +3,4 @@ import './conta.test.mjs';
 import './escolhas.test.mjs';
 import './mundo.test.mjs';
 import './regras.test.mjs';
+import './cenario.test.mjs';

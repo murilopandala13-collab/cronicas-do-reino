@@ -105,7 +105,7 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
       <h1>Crônicas do Reino</h1>
       <p>Puxe uma cadeira. De 1 a 8 aventureiros, um Mestre que narra tudo, um dado de vinte faces e uma história que continua de onde vocês pararam.</p>
       <div class="hero-acoes"><button type="button" id="btnContinuar" class="btn cont-pill" hidden></button><button type="button" class="btn sec hero-b" data-lobby="abrir">Nova mesa</button><button type="button" class="btn sec hero-b" data-lobby="mesas">Ver mesas</button></div>
-      <div class="hero-links"><button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 26</button><button type="button" id="btnRetorno" class="nov-pill ret-pill">Sugestões e problemas</button></div>
+      <div class="hero-links"><button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 27</button><button type="button" id="btnRetorno" class="nov-pill ret-pill">Sugestões e problemas</button></div>
     </div>
   </div>
   <aside class="hub-nav" aria-label="Navegação da taverna"><small class="hub-rot">Taverna</small><div class="lobby-abas" role="tablist" aria-label="Seções da taverna"><button type="button" role="tab" data-lobby="perfil" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg><span>Perfil</span></button><button type="button" role="tab" data-lobby="mesas" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h18M5 10v9M19 10v9M7 10V6h10v4"/></svg><span>Mesas</span></button><button type="button" role="tab" data-lobby="novo" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg><span>Convites</span></button><button type="button" role="tab" data-lobby="abrir" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Nova mesa</span></button></div><div class="hub-conta" id="navConta"></div></aside>
@@ -1515,6 +1515,7 @@ html[data-estilo=noite] .vez{border-radius:24px}
 <script src="/proc/regras.js"></script>
 <script src="/proc/mundo.js"></script>
 <script src="/proc/conta.js"></script>
+<script src="/proc/cenario-vivo.js"></script>
 <div id="rodaCor" hidden><div class="roda"><i></i></div><label>Brilho <input type="range" min="5" max="100" value="100" id="rodaBrilho"></label><div class="linha"><span class="amostra"></span><input type="text" id="rodaHex" maxlength="7" aria-label="Código da cor"><button type="button" class="btn" id="rodaOk">Pronto</button></div></div>
 <script src="/retrato-camadas.js"></script>
 <script src="/som.js"></script>
@@ -2444,6 +2445,7 @@ function abrirMesa(id) {
 }
 
 function renderMesa() {
+  try { document.body.dataset.cena = S.mesa?.cena || ''; document.body.dataset.ato = S.mesa?.mundoSt?.ato || 1; } catch {}
   try { if (S.mesaId && S.mesa?.nome) localStorage.setItem('cr_ultima', JSON.stringify({ id: S.mesaId, nome: String(S.mesa.nome).slice(0, 60) })); } catch {}
   const m = S.mesa; if (!m) return;
   $('#onde').textContent = m.nome;
@@ -3651,11 +3653,12 @@ function aplicarAjustes() {
 aplicarAjustes();
 function abrirAjustes() {
   const seg = (k, ops) => `<div class="seg">${ops.map(([v, n]) => `<button data-aj="${k}" data-v="${v}" aria-pressed="${String(AJ[k]) === v}">${n}</button>`).join('')}</div>`;
-  const el = modal(`<h2>Ajustes</h2><b>Estilo</b>${seg('estilo', [['noite', 'Noite (escuro)'], ['cartum', 'Cartum']])}${AJ.estilo === 'cartum' ? `<b>Tema do cartum</b>${seg('tema', [['auto', 'Automático'], ['claro', 'Claro'], ['escuro', 'Escuro']])}` : ''}<b>Tamanho do texto</b>${seg('txt', [['n', 'Normal'], ['g', 'Grande'], ['xg', 'Maior']])}<b>Animações</b>${seg('anim', [['true', 'Ligadas'], ['false', 'Reduzidas']])}<b>Som</b><div style="margin:.3rem 0 .5rem">${somHTML()}</div><div class="vols"><label>Música<input type="range" min="0" max="100" step="5" value="${Math.round(SOM.volMus * 100)}" data-vol="mus" aria-label="Volume da música"></label><label>Efeitos<input type="range" min="0" max="100" step="5" value="${Math.round(SOM.volFx * 100)}" data-vol="fx" aria-label="Volume dos efeitos"></label></div><label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" id="autovoz" style="width:auto" ${S.auto ? 'checked' : ''} ${S.tts ? '' : 'disabled'}> Narração em voz automática${S.tts ? '' : ' (indisponível aqui)'}</label>${ajustesContaHTML()}<div class="acoes"><button class="btn" data-aj="ok">Pronto</button></div>`);
+  const el = modal(`<h2>Ajustes</h2><b>Estilo</b>${seg('estilo', [['noite', 'Noite (escuro)'], ['cartum', 'Cartum']])}${AJ.estilo === 'cartum' ? `<b>Tema do cartum</b>${seg('tema', [['auto', 'Automático'], ['claro', 'Claro'], ['escuro', 'Escuro']])}` : ''}<b>Tamanho do texto</b>${seg('txt', [['n', 'Normal'], ['g', 'Grande'], ['xg', 'Maior']])}<b>Animações</b>${seg('anim', [['true', 'Ligadas'], ['false', 'Reduzidas']])}<b>Cenário animado</b><div class="seg">${[['ligado', 'Ligado'], ['reduzido', 'Reduzido'], ['estatico', 'Estático']].map(([v, n]) => `<button data-cv="${v}" aria-pressed="${window.CRCenario?.modo?.() === v}">${n}</button>`).join('')}</div><b>Som</b><div style="margin:.3rem 0 .5rem">${somHTML()}</div><div class="vols"><label>Música<input type="range" min="0" max="100" step="5" value="${Math.round(SOM.volMus * 100)}" data-vol="mus" aria-label="Volume da música"></label><label>Efeitos<input type="range" min="0" max="100" step="5" value="${Math.round(SOM.volFx * 100)}" data-vol="fx" aria-label="Volume dos efeitos"></label></div><label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" id="autovoz" style="width:auto" ${S.auto ? 'checked' : ''} ${S.tts ? '' : 'disabled'}> Narração em voz automática${S.tts ? '' : ' (indisponível aqui)'}</label>${ajustesContaHTML()}<div class="acoes"><button class="btn" data-aj="ok">Pronto</button></div>`);
   el.onclick = (e) => {
     const b = e.target.closest('button'); if (e.target === el || b?.dataset.aj === 'ok') { el.onclick = null; fecharModal(); try { salvarPrefsNaConta(); } catch {} return; }
     if (b?.dataset.cf) { ajusteConta(b.dataset.cf, b.dataset.v).then(() => { el.onclick = null; abrirAjustes(); }); }
     else if (b?.dataset.aj) { const k = b.dataset.aj; AJ[k] = k === 'anim' ? b.dataset.v === 'true' : b.dataset.v; ls.set(k === 'estilo' ? 'cr-estilo' : k === 'tema' ? 'cr-tema' : k === 'txt' ? 'cr-txt' : 'cr-anim', k === 'anim' ? (AJ.anim ? '1' : '0') : AJ[k]); aplicarAjustes(); el.onclick = null; abrirAjustes(); }
+    else if (b?.dataset.cv) { try { CRCenario.modo(b.dataset.cv); } catch {} el.onclick = null; abrirAjustes(); }
     else if (b?.dataset.som) setTimeout(abrirAjustes, 0);
   };
 }
@@ -3829,8 +3832,9 @@ function iniciarConta() {
   const ac = $('#mAcesso'); if (ac && ls.get('cr-mesa-acesso') === 'privada') ac.value = 'privada';
 }
 // ---------- Notas de atualização ----------
-const VERSAO = 26;
+const VERSAO = 27;
 const NOVIDADES = [
+  { v: 27, data: '29/12/2026', titulo: 'Cenário vivo', novo: ['O fundo do site ganhou vida: de noite, lua que anda devagar, estrelas que piscam e estrelas cadentes; no tema claro, manhã na planície com borboletas e coelhos.', 'Nas abas Mesas e Convites, aventureiros correm ao fundo e um grupo acampa ao redor da fogueira.', 'Na criação de personagem, um camarim com luz que reage a cada troca de visual.', 'Na mesa, um fundo discreto na cor do lugar e do ato da história.', 'Em Ajustes, "Cenário animado": Ligado, Reduzido ou Estático.'], corrigido: [] },
   { v: 26, data: '29/12/2026', titulo: 'Visual novo de ponta a ponta', novo: ['Identidade nova: fundo azul-noite em camadas, letras de interface modernas e o dourado reservado para o que é do reino.', 'Salão com menu lateral, sua conta no rodapé do menu e, no telefone, barra de navegação embaixo.', 'Entrada mais baixa, com Continuar, Nova mesa e Ver mesas à mão.', 'Perfil com números da conta, menu Conta e tags em grade.', 'Personagens e mesas em cartões: retrato maior, situação da mesa, quem abriu e última atividade.', 'Mesa de jogo com painéis, abas e opções no visual novo.'], corrigido: [] },
   { v: 25.1, data: '29/12/2026', titulo: 'Salão em painel e notas que abrem', novo: ['O salão virou um painel: menu fixo à esquerda no computador e o conteúdo ao lado.', 'Botão "Continuar" no topo leva direto à última mesa em que você esteve.', 'Barra do topo e botões mais limpos, sem círculos e pílulas em tudo.'], corrigido: ['A janela de novidades não abria.'] },
   { v: 25, data: '29/12/2026', titulo: 'Conforto de leitura', novo: ['Visual mais calmo: fundo escuro azulado, cartões com borda fina e o dourado só onde importa.', 'Entrada mais baixa: o seu perfil e as mesas aparecem logo, e abrir mesa ganhou a própria aba.', 'Filtros de mesa sem texto cortado, e as tags trancadas explicam como destravar quando você toca nelas.', 'Na mesa, a história tem largura de leitura, as opções ficam em linhas compactas e os painéis laterais podem ser recolhidos.', 'No telefone, a folha de Ficha, Bolsa e Equipe fecha arrastando para baixo.', 'As contas agora ficam guardadas entre as atualizações.'] },
