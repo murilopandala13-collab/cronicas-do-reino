@@ -426,3 +426,39 @@ button.tag-j.t-anfitriao[aria-pressed=true]{background:#d9773c;color:#fff}
 .dv-l .btn{min-height:44px}
 .dv-l.dv-j{grid-template-columns:1fr 1fr}
 .dv-h{margin:1.1rem 0 .2rem;font-size:1rem}
+
+/* 15. v31: especialização, status, crítico, iniciativa, alinhamento, diário e troca */
+.cond-ics{display:inline-flex;flex-wrap:wrap;gap:3px;margin-top:4px;vertical-align:middle}
+.cond-ic{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 4px;border-radius:999px;font-style:normal;font-size:12px;font-weight:800;line-height:1;color:var(--cc);background:color-mix(in srgb,var(--cc) 18%,transparent);border:1px solid color-mix(in srgb,var(--cc) 55%,transparent)}
+.cond-ic em{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.inimigo .cond-ics{justify-content:center;margin-top:2px}
+.fi .cond-ics{margin:0 0 0 6px}
+.membro.esp{border-color:#d5ad67;box-shadow:0 0 0 1px #d5ad6755 inset}
+.espec-ops{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:14px 0}
+.espec-op{display:flex;flex-direction:column;gap:6px;text-align:left;padding:16px;min-height:88px;border-radius:16px;border:1.5px solid #d5ad6788;background:linear-gradient(160deg,#d5ad6722,transparent 70%);color:inherit;cursor:pointer;transition:transform .15s,border-color .15s}
+.espec-op:hover,.espec-op:focus-visible{transform:translateY(-2px);border-color:#d5ad67}
+.espec-op b{font-size:1.05rem;color:#d5ad67}
+.espec-op small{font-size:.85rem;opacity:.85}
+.espec-b{border-color:#d5ad67}
+.flash-tela{position:fixed;inset:0;z-index:95;pointer-events:none}
+.flash-tela.crit{background:radial-gradient(circle at 50% 45%,#ffd76aaa,#ffb30033 45%,transparent 75%);animation:fl-crit .9s ease-out forwards}
+.flash-tela.fcrit{box-shadow:inset 0 0 0 10px #ef4444,inset 0 0 90px 30px #ef444488;animation:fl-fcrit .9s ease-out forwards}
+@keyframes fl-crit{0%{opacity:0}18%{opacity:1}100%{opacity:0}}
+@keyframes fl-fcrit{0%{opacity:0}12%{opacity:1}35%{opacity:.4}50%{opacity:1}100%{opacity:0}}
+.iniciativa{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font-size:.78rem}
+.iniciativa>small{font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.7;margin-right:2px}
+.iniciativa span{padding:3px 9px;border-radius:999px;border:1px solid #ffffff22;background:#0006;color:#eef1f6;white-space:nowrap}
+.iniciativa .in-inimigo{border-color:#ef444477;color:#fecaca}
+.iniciativa .in-aliado{border-color:#22c55e66}
+.iniciativa .eu{border-color:#d5ad67;color:#f5deb0;font-weight:800}
+.iniciativa .fez{opacity:.6}
+.iniciativa .in-passar{min-height:32px;padding:3px 12px;border-radius:999px;border:1.5px dashed #ffffff55;background:transparent;color:#eef1f6;font-weight:700;cursor:pointer}
+.iniciativa .in-passar:hover{border-style:solid}
+.alinh-m{position:relative;height:10px;border-radius:999px;background:linear-gradient(90deg,#ef4444,#64748b 50%,#eab308);margin:8px 2px 4px}
+.alinh-m i{position:absolute;top:50%;width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #0b0e14;transform:translate(-50%,-50%);box-shadow:0 1px 4px #0008}
+.alinh-l{display:flex;justify-content:space-between;font-size:.72rem;opacity:.75}
+.diario-p .btn{width:100%}
+.item .dar,.moedas .dar{min-height:30px;padding:2px 10px;border-radius:999px;border:1px solid currentColor;background:transparent;color:inherit;font-size:.78rem;font-weight:700;opacity:.8;cursor:pointer}
+.item .dar:hover,.moedas .dar:hover{opacity:1}
+@media(max-width:900px){.iniciativa{font-size:.74rem}.item .dar,.moedas .dar,.iniciativa .in-passar{min-height:40px}}
+@media(prefers-reduced-motion:reduce){.espec-op{transition:none}}
