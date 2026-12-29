@@ -13,7 +13,10 @@ import { musicaInfo, servirMusica } from './musica.mjs';
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 carregarEnv(path.join(RAIZ, '.env'));
 const PORTA = Number(process.env.PORTA || process.env.PORT || 8080);
-const DADOS = path.resolve(RAIZ, process.env.DADOS || 'dados');
+// v23.2: se a hospedagem ligou um volume (a Railway avisa pelo RAILWAY_VOLUME_MOUNT_PATH), os dados vão para ele, seja qual for o caminho escolhido.
+const DADOS = path.resolve(RAIZ, process.env.RAILWAY_VOLUME_MOUNT_PATH || process.env.DADOS || 'dados');
+const NA_RAILWAY = Object.keys(process.env).some((k) => k.startsWith('RAILWAY_'));
+const GUARDA_DADOS = !NA_RAILWAY || Boolean(process.env.RAILWAY_VOLUME_MOUNT_PATH);   // falso = contas e mesas somem a cada publicação
 // v22: canal de sugestões. O relay (FormSubmit, Formspree ou outro) é configurável; nenhum segredo vai para o navegador.
 const RETORNO_EMAIL = process.env.RETORNO_EMAIL || 'murilo.bispo2007@gmail.com';
 const RETORNO_URL = process.env.RETORNO_URL === 'off' ? '' : (process.env.RETORNO_URL || `https://formsubmit.co/ajax/${RETORNO_EMAIL}`);
@@ -77,6 +80,11 @@ const usuario = (req) => { const id = sessoes.get(cookie(req, 'cr_sessao')); ret
 const GOOGLE_CLIENT_ID = (process.env.GOOGLE_CLIENT_ID || '').trim();
 const E_MAIL = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[A-Za-z]{2,24}$/;
 const normEmail = (x) => String(x || '').trim().toLowerCase();
+// v23.2: tag DIVINO, só do dono do site. O dono é reconhecido pelo e-mail da conta: DONO_EMAIL (lista separada por vírgula)
+// ou a impressão digital abaixo, que não revela o endereço. Quem decide é o servidor; o navegador não consegue se dar a tag.
+const digitalDono = (em) => crypto.createHash('sha256').update('cr-dono:' + em).digest('hex');
+const DONOS = new Set(['987c00c9c73a623d48423ab5617f67fb95f20c6cd3b454ba4a2980a715f92119', ...String(process.env.DONO_EMAIL || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean).map(digitalDono)]);
+const ehDono = (uid) => { const em = contas[uid]?.email; return Boolean(em) && DONOS.has(digitalDono(em)); };
 const contaPorEmail = (em) => (em ? Object.keys(contas).find((i) => contas[i].email === em) || null : null);
 function novaSessao(id, seguro) {
   const tok = crypto.randomBytes(24).toString('hex'); sessoes.set(tok, id);
@@ -526,7 +534,7 @@ const srv = http.createServer(async (req, res) => {
       return json(res, 200, { id, nome: contas[id].nome }, novaSessao(id, seguro));
     }
     if (p === '/api/sair' && req.method === 'POST') { sessoes.delete(cookie(req, 'cr_sessao')); gravarSessoes(); return json(res, 200, { ok: true }, { 'set-cookie': 'cr_sessao=; Path=/; Max-Age=0' }); }
-    if (p === '/api/eu') { const id = usuario(req); return json(res, 200, id ? { id, nome: contas[id]?.nome, email: contas[id]?.email || '', google: Boolean(contas[id]?.google), convite: Boolean(CODIGO), ia: IA, tts: obterTTSProviderId(), ttsVoice: obterVozNarrador(), musica: musicaInfo() } : { id: null, googleClientId: GOOGLE_CLIENT_ID, convite: Boolean(CODIGO), ia: IA, tts: obterTTSProviderId(), ttsVoice: obterVozNarrador() }); }
+    if (p === '/api/eu') { const id = usuario(req); return json(res, 200, id ? { id, nome: contas[id]?.nome, email: contas[id]?.email || '', google: Boolean(contas[id]?.google), dono: ehDono(id), guardado: GUARDA_DADOS, convite: Boolean(CODIGO), ia: IA, tts: obterTTSProviderId(), ttsVoice: obterVozNarrador(), musica: musicaInfo() } : { id: null, googleClientId: GOOGLE_CLIENT_ID, convite: Boolean(CODIGO), ia: IA, tts: obterTTSProviderId(), ttsVoice: obterVozNarrador() }); }
 
     if (p.startsWith('/api/')) {
       const uid = usuario(req);
@@ -537,7 +545,8 @@ const srv = http.createServer(async (req, res) => {
         const dono = contaPorEmail(em);
         if (em && dono && dono !== uid) return json(res, 409, { erro: 'Este e-mail já está em outra conta.' });
         if (em) contas[uid].email = em; else delete contas[uid].email;
-        gravar(); return json(res, 200, { ok: true, email: contas[uid].email || '' });
+        { const k = 'usuarios/' + uid; if (banco.has(k)) { banco.set(k, { ...banco.get(k), divino: ehDono(uid) }); enviarDoc(k, banco.get(k)); } }
+        gravar(); return json(res, 200, { ok: true, email: contas[uid].email || '', dono: ehDono(uid) });
       }
       if (p === '/api/perfis') { const ids = (url.searchParams.get('ids') || '').split(',').slice(0, 50); return json(res, 200, Object.fromEntries(ids.map((i) => [i, { name: contas[i]?.nome || 'Aventureiro' }]))); }
       if (p === '/api/stream') {
@@ -649,6 +658,7 @@ const srv = http.createServer(async (req, res) => {
         else {
           if (!dados || typeof dados !== 'object' || Array.isArray(dados)) return json(res, 400, { erro: 'dados inválidos' });
           if (JSON.stringify(dados).length > 250000) return json(res, 413, { erro: 'documento grande demais' });
+          if (segs[0] === 'usuarios' && segs.length === 2) dados.divino = ehDono(uid);   // a marca do dono vem sempre do servidor
           if (op === 'update') { if (!banco.has(caminho)) return json(res, 404, { erro: 'não existe', code: 'not_found' }); banco.set(caminho, { ...banco.get(caminho), ...dados }); }
           else if (op === 'set') banco.set(caminho, dados);
           else return json(res, 400, { erro: 'operação inválida' });

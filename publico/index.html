@@ -103,7 +103,7 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
     <div class="txt">
       <h1>Crônicas do Reino</h1>
       <p>Puxe uma cadeira. De 1 a 8 aventureiros, um Mestre que narra tudo, um dado de vinte faces e uma história que continua de onde vocês pararam.</p>
-      <button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 23.1</button>
+      <button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 23.2</button>
       <button type="button" id="btnRetorno" class="nov-pill ret-pill">Sugestões e problemas</button>
     </div>
   </div>
@@ -1090,6 +1090,9 @@ html[data-estilo=noite] .vez{background:#14111d}
 .pf-acoes,.pf-char-a{display:flex;gap:.4rem;flex-wrap:wrap}
 .tag-j{display:inline-flex;align-items:center;gap:.25rem;font:800 .72rem Nunito,system-ui,sans-serif;letter-spacing:.02em;padding:.16rem .6rem;border-radius:999px;border:1.5px solid #c9a227;background:#c9a22722;color:var(--ink);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tag-j.heroi{border-color:#9b5de5;background:#9b5de522}
+.tag-j.divino,button.tag-j.divino[aria-pressed=true]{border-color:#ffe08a;background:linear-gradient(100deg,#fff6d0,#ffd76a 45%,#ffab3d);color:#3a2500;letter-spacing:.12em;box-shadow:0 0 12px #ffd76a99}
+button.tag-j.divino[aria-pressed=false]{opacity:.75;box-shadow:none}
+.pf-aviso{margin:0;padding:.7rem .85rem;border-radius:12px;background:#e0533d22;box-shadow:inset 0 0 0 1.5px #e0533d88;font-size:.86rem;line-height:1.45}
 button.tag-j{cursor:pointer;min-height:36px;padding:.3rem .8rem;font-size:.8rem}
 button.tag-j[aria-pressed=true]{background:#c9a227;color:#2b1d14}button.tag-j.heroi[aria-pressed=true]{background:#9b5de5;color:#fff}
 .tag-j.trancada{border-style:dashed;border-color:var(--line);background:none;color:var(--soft);min-height:36px;padding:.3rem .8rem;font-size:.8rem}
@@ -3632,7 +3635,10 @@ function abrirAjustes() {
 const MAX_SALVOS = 12;
 S.perfis = {}; S.meusChars = []; S.conta = null; S.contaVisto = new Set();
 const meuPerfil = () => CRConta.migrar(S.perfis[S.me]);
-const tagDe = (uid) => { const p = S.perfis[uid]; if (!p || (p.ocultarTag && uid !== S.me)) return ''; const t = CRConta.tagAtiva(p); return t ? `<span class="tag-j${t.id.startsWith('heroi:') ? ' heroi' : ''}">${esc(t.nome)}</span>` : ''; };
+const clsTag = (t) => (t.id === 'divino' ? ' divino' : t.id.startsWith('heroi:') ? ' heroi' : '');
+// O dono do site recebe a marca DIVINO do servidor na primeira gravação do perfil.
+function garantirDivino() { if (!S.conta?.dono || !S.perfisProntos || S.perfis[S.me]?.divino || S.divinoPedido) return; S.divinoPedido = true; const p = meuPerfil(); p.divino = true; if (p.tag === 'aventureiro') p.tag = 'divino'; gravarPerfil(p).then(() => { if (!S.mesaId) renderPerfil(); }); }
+const tagDe = (uid) => { const p = S.perfis[uid]; if (!p || (p.ocultarTag && uid !== S.me)) return ''; const t = CRConta.tagAtiva(p); return t ? `<span class="tag-j${clsTag(t)}">${esc(t.nome)}</span>` : ''; };
 async function gravarPerfil(p) { S.perfis[S.me] = p; try { await S.db.doc('usuarios/' + S.me).set(p); } catch { toast('Não foi possível salvar o perfil agora.'); } }
 async function eventoConta(ev) {
   const k = ev.tipo + ':' + ev.mesa;
@@ -3666,10 +3672,11 @@ function renderPerfil() {
   const minhas = S.mesas.filter((m) => m.criador === S.me);
   const livres = S.mesas.filter((m) => !m.jogadores?.[S.me] && m.criador !== S.me && Object.keys(m.jogadores || {}).length < vagas(m)).length;
   const rosto = avatarDe(S.meusChars[0] || { nome }, 84);
-  box.innerHTML = `<div class="pf-topo"><span class="pf-ret">${rosto}</span><div class="pf-quem"><small class="sobre">SUA CONTA</small><h2>${esc(nome)}</h2><span class="tag-j${ativa.id.startsWith('heroi:') ? ' heroi' : ''}">${esc(ativa.nome)}</span><p class="pf-mail">${S.conta?.email ? esc(S.conta.email) : 'Sem e-mail ligado'}${S.conta?.google ? ' · entra pelo Google' : ''}</p></div>
+  box.innerHTML = `<div class="pf-topo"><span class="pf-ret">${rosto}</span><div class="pf-quem"><small class="sobre">SUA CONTA</small><h2>${esc(nome)}</h2><span class="tag-j${clsTag(ativa)}">${esc(ativa.nome)}</span><p class="pf-mail">${S.conta?.email ? esc(S.conta.email) : 'Sem e-mail ligado'}${S.conta?.google ? ' · entra pelo Google' : ''}</p></div>
 <div class="pf-acoes"><button type="button" class="btn sec sm" data-pf="config">Configurações</button><button type="button" class="btn sec sm" data-pf="email">E-mail da conta</button><button type="button" class="btn sec sm" data-pf="sair">Trocar de conta</button></div></div>
+${S.conta?.guardado === false ? `<p class="pf-aviso"><b>Este servidor ainda não guarda as contas.</b> Conta, personagens e tags somem a cada atualização do site, até o volume de dados ser ligado na hospedagem.${S.conta?.dono ? ' Você é o dono: na Railway, clique com o botão direito na área do projeto, escolha Volume, ligue ao serviço e use o caminho /dados.' : ''}</p>` : ''}
 <div class="lobby-sec"><span>Tags<small>toque na que deve aparecer ao lado do seu nome</small></span></div>
-<div class="pf-tags">${tags.map((t) => `<button type="button" class="tag-j${t.id.startsWith('heroi:') ? ' heroi' : ''}" data-tag="${esc(t.id)}" aria-pressed="${t.id === ativa.id}">${esc(t.nome)}</button>`).join('')}${falta.map((t) => `<span class="tag-j trancada" title="${esc(t.como)}">🔒 ${esc(t.nome)}</span>`).join('')}</div>
+<div class="pf-tags">${tags.map((t) => `<button type="button" class="tag-j${clsTag(t)}" data-tag="${esc(t.id)}" aria-pressed="${t.id === ativa.id}">${esc(t.nome)}</button>`).join('')}${falta.map((t) => `<span class="tag-j trancada" title="${esc(t.como)}">🔒 ${esc(t.nome)}</span>`).join('')}</div>
 ${falta.length ? `<ul class="pf-como">${falta.map((t) => `<li><b>${esc(t.nome)}:</b> ${esc(t.como)}</li>`).join('')}<li><b>Herói da Campanha:</b> conclua uma campanha; a tag leva o nome da mesa.</li></ul>` : ''}
 <div class="lobby-sec"><span>Seus personagens<small>${S.meusChars.length}/${MAX_SALVOS} · prontos para qualquer mesa</small></span><button type="button" data-pf="novoChar">+ Criar personagem</button></div>
 <div class="pf-chars">${S.meusChars.map((f) => cartaoChar(f, 'hub')).join('') || '<p class="vazio">Nenhum personagem guardado. Crie um agora e entre nas mesas com ele pronto.</p>'}</div>
@@ -3766,9 +3773,9 @@ async function ajusteConta(k, v) {
 }
 function iniciarConta() {
   if (!S.db || !S.me || iniciarConta.feito) return; iniciarConta.feito = true;
-  if (window.__CR_SITE) fetch('/api/eu', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => { S.conta = j; if (!S.mesaId) renderPerfil(); }).catch(() => {});
+  if (window.__CR_SITE) fetch('/api/eu', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => { S.conta = j; garantirDivino(); if (!S.mesaId) renderPerfil(); }).catch(() => {});
   try {
-    S.db.collection('usuarios').onSnapshot((q) => { S.perfis = Object.fromEntries(q.docs.map((d) => [d.id, d.data()])); S.perfisProntos = true; if (!S.mesaId) renderLobby(); else if (S.visao === 'jogo') renderGrupoCol(); });
+    S.db.collection('usuarios').onSnapshot((q) => { S.perfis = Object.fromEntries(q.docs.map((d) => [d.id, d.data()])); S.perfisProntos = true; garantirDivino(); if (!S.mesaId) renderLobby(); else if (S.visao === 'jogo') renderGrupoCol(); });
     S.db.collection(`usuarios/${S.me}/personagens`).onSnapshot((q) => { S.meusChars = q.docs.map((d) => ({ cid: d.id, ...d.data() })).sort((a, b) => (b.salvoEm || 0) - (a.salvoEm || 0)); if (!S.mesaId && S.visao !== 'criar') renderPerfil(); });
   } catch (e) { console.warn('[conta]', e); }
   const fm = $('#filtroMundo'); if (fm && fm.options.length < 2) fm.insertAdjacentHTML('beforeend', Object.entries(MUNDOS).map(([k, w]) => `<option value="${k}">${esc(w.nome)}</option>`).join(''));
@@ -3776,8 +3783,9 @@ function iniciarConta() {
   const ac = $('#mAcesso'); if (ac && ls.get('cr-mesa-acesso') === 'privada') ac.value = 'privada';
 }
 // ---------- Notas de atualização ----------
-const VERSAO = 23.1;
+const VERSAO = 23.2;
 const NOVIDADES = [
+  { v: 23.2, data: '29/12/2026', titulo: 'A marca do dono', novo: ['Tag DIVINO, exclusiva do dono do site.', 'O perfil avisa quando o servidor ainda não está guardando as contas.'], corrigido: ['O botão do Google sem ligação não mostra mais mensagem de erro.', 'O servidor passa a usar sozinho o volume de dados da hospedagem, quando ele existe.'] },
   { v: 23.1, data: '29/12/2026', titulo: 'Entrada nova', novo: ['Tela de entrada redesenhada: entrar, criar nova conta e botão do Google, cada um no seu lugar.', 'Ao criar a conta, escolha como quer ser chamado na taverna.'], corrigido: ['Entrar com um nome errado não cria mais uma conta sem querer.'] },
   { v: 23, data: '29/12/2026', titulo: 'Sua conta, seus personagens', novo: ['Meu perfil: sua conta, sua tag, seus personagens e as mesas que você abriu, tudo num lugar.', 'Personagens guardados na conta: crie antes de entrar em qualquer mesa e entre com ele pronto, como está ou adaptado à história.', 'Tags: Aventureiro, Anfitrião da Taverna, Explorador de Campanhas, Mestre da História e Herói da Campanha com o nome da mesa concluída.', 'Entrada por e-mail além do nome; ligue um e-mail à conta pelo perfil.', 'Busca e filtros nas mesas abertas, por nome, tema e momento.', 'Privacidade da tag e mesas privadas por padrão, nas Configurações.', 'Links ?mesa=CÓDIGO também abrem a mesa.'], corrigido: ['Tela de entrada: os rótulos Nome e Senha voltaram a aparecer.', 'O servidor lembra de quem já entrou mesmo depois de reiniciar.'] },
   { v: 22, data: '29/12/2026', titulo: 'Tesouros e bastidores', novo: ['Itens com raridade: Comum, Incomum, Raro, Épico e Lendário. Quanto mais raro, mais dano, defesa e efeito.', 'Cada item tem o seu desenho, com a moldura na cor da raridade.', 'Bastidores do Mestre na aba Equipe: ato, função dramática da vez, finais possíveis e mortos.', 'Copiar o resumo da campanha ou baixar em JSON.', 'Botão "Sugestões e problemas" na taverna.', 'No celular, um botão recolhe a cena para sobrar tela para o texto.'], corrigido: ['Anão agora ignora 1 ponto de dano de cada golpe, como a raça promete.'] },

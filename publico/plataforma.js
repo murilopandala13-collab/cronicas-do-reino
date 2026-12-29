@@ -48,7 +48,7 @@ ${eu.convite ? '<label for="lgCod">Código de convite</label><input id="lgCod" a
 <button type="button" class="elo" id="lgEsqueci">Esqueceu a senha?</button><p class="nota" id="lgNota" hidden>Ainda não existe recuperação automática de senha: o jogo não envia e-mails. Se a sua conta entra pelo Google, use o botão do Google. Se não, crie uma conta nova.</p>
 <p class="erro" role="alert"></p><div class="sep"></div>
 <div id="lgGoogle" hidden></div><button type="button" class="google" id="lgGoogleOff">${G}<span>Entrar com o Google</span></button>
-<button type="button" class="outra" id="lgTrocar">Criar nova conta</button></form>`;
+<p class="nota" id="lgNotaG" hidden style="margin:-.2rem 0 .7rem">A entrada pelo Google ainda está sendo ligada neste servidor. Por enquanto, entre com nome ou e-mail e senha.</p><button type="button" class="outra" id="lgTrocar">Criar nova conta</button></form>`;
       document.body.append(f);
       const q = (x) => f.querySelector(x), erro = q('.erro');
       // Dois modos na mesma tela: entrar numa conta que existe, ou criar uma nova.
@@ -65,7 +65,7 @@ ${eu.convite ? '<label for="lgCod">Código de convite</label><input id="lgCod" a
       };
       q('#lgTrocar').addEventListener('click', () => { modo = modo === 'criar' ? 'entrar' : 'criar'; pintarModo(); (modo === 'criar' ? q('#lgApelido') : q('#lgNome')).focus(); });
       q('#lgEsqueci').addEventListener('click', () => { q('#lgNota').hidden = !q('#lgNota').hidden; });
-      q('#lgGoogleOff').addEventListener('click', () => { erro.textContent = 'A entrada pelo Google ainda não foi ligada neste servidor. Use nome ou e-mail e senha.'; });
+      q('#lgGoogleOff').addEventListener('click', () => { erro.textContent = ''; const n = q('#lgNotaG'); n.hidden = !n.hidden; });
       // Música calma na entrada (começa no primeiro toque, como o navegador exige) e botão de mudo.
       try {
         const S0 = window.CRSom, mudo = document.createElement('button'); mudo.type = 'button'; mudo.className = 'mudo'; mudo.setAttribute('aria-label', 'Ligar ou desligar a música');

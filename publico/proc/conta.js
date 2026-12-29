@@ -11,10 +11,10 @@
   const EXPLORADOR_MIN = 3, MAX_REG = 200;
   const limpo = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
   const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
-  const novo = () => ({ v: 1, tag: 'aventureiro', ocultarTag: false, sentou: {}, criou: {}, concluiu: {} });
+  const novo = () => ({ v: 1, tag: 'aventureiro', ocultarTag: false, divino: false, sentou: {}, criou: {}, concluiu: {} });
   function migrar(p) {
     const b = novo(), e = obj(p);
-    const r = { ...b, tag: typeof e.tag === 'string' ? e.tag.slice(0, 80) : b.tag, ocultarTag: e.ocultarTag === true, sentou: { ...obj(e.sentou) }, criou: { ...obj(e.criou) }, concluiu: {} };
+    const r = { ...b, tag: typeof e.tag === 'string' ? e.tag.slice(0, 80) : b.tag, ocultarTag: e.ocultarTag === true, divino: e.divino === true, sentou: { ...obj(e.sentou) }, criou: { ...obj(e.criou) }, concluiu: {} };
     for (const [k, v] of Object.entries(obj(e.concluiu))) r.concluiu[k] = { nome: limpo(obj(v).nome, 60) || 'sem nome', t: Number(obj(v).t) || 0, criador: obj(v).criador === true };
     return r;
   }
@@ -22,6 +22,8 @@
   /** Tags desbloqueadas, sempre derivadas do que a conta registrou. */
   function tags(p) {
     const e = migrar(p), l = [{ id: 'aventureiro', nome: FIXAS[0].nome, fixa: true }];
+    // DIVINO: só o dono do site. O campo "divino" é carimbado pelo servidor a cada gravação do perfil.
+    if (e.divino) l.unshift({ id: 'divino', nome: 'DIVINO', exclusiva: true });
     const nCriou = Object.keys(e.criou).length, nConc = Object.keys(e.concluiu).length;
     const nPart = new Set([...Object.keys(e.sentou), ...Object.keys(e.concluiu)]).size;
     if (nCriou >= 1) l.push({ id: 'anfitriao', nome: FIXAS[1].nome, fixa: true });
@@ -32,7 +34,7 @@
   }
   const bloqueadas = (p) => { const tem = new Set(tags(p).map((t) => t.id)); return FIXAS.filter((f) => !tem.has(f.id)); };
   /** A tag que aparece ao lado do nome; cai em "Aventureiro" se a escolhida não existe mais. */
-  function tagAtiva(p) { const l = tags(p), e = migrar(p); return l.find((t) => t.id === e.tag) || l[0]; }
+  function tagAtiva(p) { const l = tags(p), e = migrar(p); return l.find((t) => t.id === e.tag) || l.find((t) => t.id === 'aventureiro'); }
   function escolher(p, id) { const e = migrar(p); if (tags(e).some((t) => t.id === id)) e.tag = id; return e; }
   function podar(o) { const ks = Object.keys(o); if (ks.length <= MAX_REG) return o; const fica = ks.sort((a, b) => (Number(o[b]) || 0) - (Number(o[a]) || 0)).slice(0, MAX_REG); return Object.fromEntries(fica.map((k) => [k, o[k]])); }
   /** Registra um fato da conta. ev: { tipo: 'sentou' | 'criou' | 'concluiu', mesa, nome?, criador?, t }. */

@@ -7,5 +7,5 @@ COPY publico ./publico
 ENV DADOS=/dados
 RUN mkdir -p /dados && chown node:node /dados
 EXPOSE 8080
-USER node
+# Sem "USER node": o volume da hospedagem é montado como root, e o servidor precisa gravar contas e mesas nele.
 CMD ["node", "server.mjs"]

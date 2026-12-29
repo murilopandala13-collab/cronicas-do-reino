@@ -47,6 +47,18 @@ test('entrada estranha não quebra nem injeta marcação', () => {
   assert.ok(!/[<>]/.test(C.tags(ok.perfil).map((t) => t.nome).join('')));
   assert.equal(C.bloqueadas(C.novo()).length, 3);
 });
+test('DIVINO: só com a marca do servidor; sem ela não dá para escolher', () => {
+  let p = C.escolher(C.novo(), 'divino');
+  assert.equal(C.tagAtiva(p).id, 'aventureiro');
+  assert.ok(!ids(p).includes('divino'));
+  p = C.escolher({ ...C.novo(), divino: true }, 'divino');
+  assert.equal(C.tagAtiva(p).nome, 'DIVINO');
+  assert.equal(ids(p)[0], 'divino');
+  // a marca precisa ser exatamente true, e some junto com ela
+  assert.ok(!ids({ divino: 'true' }).includes('divino'));
+  assert.equal(C.tagAtiva({ ...p, divino: false }).id, 'aventureiro');
+  assert.equal(C.registrar(p, { tipo: 'sentou', mesa: 'a', t: 1 }).perfil.divino, true);
+});
 test('validação de e-mail', () => {
   assert.ok(C.emailValido('ana@exemplo.com'));
   for (const x of ['ana', 'ana@', '@x.com', 'a b@x.com', 'a@x', '']) assert.equal(C.emailValido(x), false);
