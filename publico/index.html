@@ -105,7 +105,7 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
       <h1>Crônicas do Reino</h1>
       <p>Puxe uma cadeira. De 1 a 8 aventureiros, um Mestre que narra tudo, um dado de vinte faces e uma história que continua de onde vocês pararam.</p>
       <div class="hero-acoes"><button type="button" id="btnContinuar" class="btn cont-pill" hidden></button><button type="button" class="btn sec hero-b" data-lobby="abrir">Nova mesa</button><button type="button" class="btn sec hero-b" data-lobby="mesas">Ver mesas</button></div>
-      <div class="hero-links"><button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 29.2</button><button type="button" id="btnRetorno" class="nov-pill ret-pill">Sugestões e problemas</button></div>
+      <div class="hero-links"><button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 29.3</button><button type="button" id="btnRetorno" class="nov-pill ret-pill">Sugestões e problemas</button></div>
     </div>
   </div>
   <aside class="hub-nav" aria-label="Navegação da taverna"><small class="hub-rot">Taverna</small><div class="lobby-abas" role="tablist" aria-label="Seções da taverna"><button type="button" role="tab" data-lobby="perfil" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg><span>Perfil</span></button><button type="button" role="tab" data-lobby="mesas" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h18M5 10v9M19 10v9M7 10V6h10v4"/></svg><span>Mesas</span></button><button type="button" role="tab" data-lobby="novo" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg><span>Convites</span></button><button type="button" role="tab" data-lobby="abrir" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Nova mesa</span></button></div><div class="hub-conta" id="navConta"></div></aside>
@@ -3563,12 +3563,31 @@ const SOM = {
   cena: null, tema: undefined,
 };
 /** Trilha autoral (músicas do Murilo): cada clima do jogo aponta para uma faixa. Sem faixa para o clima, toca a música sintetizada. */
-const FAIXAS = { lareira: 'morning-at-the-stone-hearth', relogio: 'sundial-over-stone', marcha: 'march-of-the-quickened', liturgia: 'liturgy-of-the-fallen-sun', altar: 'before-the-altar' };
-const FAIXA_DO_HUMOR = { lobby: 'lareira', mesa: 'lareira', taverna: 'lareira', calmo: 'lareira', comedia: 'lareira', criacao: 'relogio', aventura: 'relogio', exploracao: 'relogio', viagem: 'relogio', vitoria: 'relogio', combate: 'marcha', epico: 'marcha', boss: 'liturgia', tensao: 'liturgia', terror: 'liturgia', tristeza: 'liturgia', desconfianca: 'liturgia', escolha: 'altar', misterio: 'altar', romance: 'altar' };
-function faixaDoClima(humor) { return ls.get('cr-trilha') === 'sintetizada' ? null : (FAIXA_DO_HUMOR[humor] || null); }
-function trilhaAutoral(humor) {
-  const k = faixaDoClima(humor); if (k === SOM.faixa) return; SOM.faixa = k;
+const FAIXAS = { lareira: 'morning-at-the-stone-hearth', relogio: 'sundial-over-stone', marcha: 'march-of-the-quickened', liturgia: 'liturgy-of-the-fallen-sun', altar: 'before-the-altar', acafrao: 'saffron-and-stone', mare: 'low-tide-in-the-thicket', sal: 'salt-water-drift', lamina: 'before-the-blade-falls' };
+const FAIXA_SEG = { lareira: 175, relogio: 178, marcha: 179, liturgia: 156, altar: 59, acafrao: 60, mare: 64, sal: 176, lamina: 180 };
+// v29.3: um clima pode ter várias faixas; elas se revezam (a primeira da lista é a que abre).
+const FAIXA_DO_HUMOR = { lobby: 'lareira', mesa: 'lareira', taverna: 'lareira', calmo: 'lareira', comedia: 'lareira', criacao: 'relogio', vitoria: 'relogio',
+  aventura: ['relogio', 'acafrao'], exploracao: ['acafrao', 'sal', 'relogio'], viagem: ['sal', 'relogio'],
+  combate: ['lamina', 'marcha'], epico: ['marcha', 'lamina'], boss: ['liturgia', 'lamina'],
+  tensao: ['mare', 'liturgia'], desconfianca: ['mare', 'liturgia'], misterio: ['mare', 'altar'], terror: 'liturgia', tristeza: 'liturgia', escolha: 'altar', romance: 'altar' };
+function faixasDoClima(humor) { return ls.get('cr-trilha') === 'sintetizada' ? [] : [].concat(FAIXA_DO_HUMOR[humor] || []); }
+function faixaDoClima(humor) { return faixasDoClima(humor)[0] || null; }
+function tocarFaixa(k) {
+  SOM.faixa = k; clearTimeout(SOM.faixaT); SOM.faixaT = null;
   try { CRSom.faixaExterna(k ? { url: '/musicas/' + FAIXAS[k] + '.mp3', volume: 0.8, fluxo: true } : null); } catch {}
+  if (k) armarRevezamento();
+}
+/** Ao fim da faixa (as curtas tocam duas vezes), passa para a próxima do mesmo clima. */
+function armarRevezamento() {
+  const k = SOM.faixa, seg = FAIXA_SEG[k] || 120; if (!k || SOM.faixaT) return;
+  SOM.faixaT = setTimeout(() => { SOM.faixaT = null; const l = SOM.faixaLista || []; if (SOM.faixa !== k || !l.includes(k)) return; if (l.length < 2) return armarRevezamento(); tocarFaixa(l[(l.indexOf(k) + 1) % l.length]); }, seg * (seg < 90 ? 2 : 1) * 1000);
+}
+function trilhaAutoral(humor) {
+  const l = faixasDoClima(humor); SOM.faixaLista = l;
+  if (!l.length) { if (SOM.faixa !== null) tocarFaixa(null); return; }
+  if (l.includes(SOM.faixa)) return armarRevezamento();   // a faixa atual serve para o clima novo: não corta a música
+  SOM.vez = SOM.vez || {}; const i = SOM.vez[humor] = ((SOM.vez[humor] ?? -1) + 1) % l.length;   // cada entrada no clima abre com uma faixa diferente
+  tocarFaixa(l[i]);
 }
 const somCtx = () => { try { CRSom.desbloquear(); } catch {} return true; };
 /** Trilha da situação: cena + clima do Mestre + mundo; combate quando há inimigos vivos. */
@@ -3871,8 +3890,9 @@ function iniciarConta() {
   const ac = $('#mAcesso'); if (ac && ls.get('cr-mesa-acesso') === 'privada') ac.value = 'privada';
 }
 // ---------- Notas de atualização ----------
-const VERSAO = 29.2;
+const VERSAO = 29.3;
 const NOVIDADES = [
+  { v: 29.3, data: '29/12/2026', titulo: 'Mais músicas', novo: ['Quatro músicas novas no estilo Modernas: Saffron and Stone e Salt Water Drift na exploração e na viagem, Low Tide in the Thicket no mistério e na tensão, e Before the Blade Falls no combate.', 'As músicas de exploração e de combate agora se revezam, em vez de repetir sempre a mesma.'], corrigido: [] },
   { v: 29.2, data: '29/12/2026', titulo: 'Derrota e volta', novo: ['Quem chega a 0 de vida cai de verdade e vê a tela de derrota, com três caminhos: voltar agora perdendo metade do nível, esperar o grupo ou aceitar o abismo e criar outro personagem.', 'Pena de fênix: cada personagem tem uma na bolsa. Use na aba Equipe para trazer de volta um aliado caído.', 'O personagem pode desistir da vida: escreva isso na ação e confirme.'], corrigido: ['Poção, descanso e cura do Mestre não levantam mais quem caiu.'] },
   { v: 29.1, data: '29/12/2026', titulo: 'Ajustes organizados', novo: ['A janela de Ajustes agora tem abas: Gráficos, Música e som, Acessibilidade e Conta.', 'A escolha de trilha passou a se chamar Estilo da música, com Clássicas e Modernas.'], corrigido: [] },
   { v: 29, data: '29/12/2026', titulo: 'Cenário com vida e tela mais limpa', novo: ['O cenário de fundo ganhou árvores, casas, um castelo, pedras, estrada, capim e flores, de dia e de noite.', 'Na mesa, cada bloco (objetivo, inimigos, teste, opções e ações de combate) tem um botão para minimizar e outro para trazer de volta.', 'Em Ajustes dá para deixar os avisos de XP, itens e vida discretos ou ocultos.', 'Cartões e painéis mais arredondados, com resposta ao clique.'], corrigido: [] },
