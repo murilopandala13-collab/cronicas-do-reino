@@ -4123,7 +4123,7 @@ aplicarPaineis();
     pega.addEventListener('pointerdown', (e) => { y0 = e.clientY; dy = 0; try { pega.setPointerCapture(e.pointerId); } catch {} });
     pega.addEventListener('pointermove', (e) => { if (y0 === null) return; dy = Math.max(0, e.clientY - y0); lado.style.transition = 'none'; lado.style.transform = `translateY(${dy}px)`; });
     const solta = () => { if (y0 === null) return; const fechar = dy > 70 || dy < 6; y0 = null; lado.style.transition = ''; lado.style.transform = ''; if (fechar) abrirAba(null); };
-    pega.addEventListener('pointerup', solta); pega.addEventListener('pointercancel', solta);
+    pega.addEventListener('pointerup', solta); pega.addEventListener('pointercancel', solta); pega.addEventListener('click', (e) => { if (e.detail === 0) abrirAba(null); });
   } }
 document.addEventListener('click', (e) => {
   const b = e.target.closest?.('[data-dica]'); if (!b) return; const p = document.querySelector('#pfDica'); if (!p) return;
