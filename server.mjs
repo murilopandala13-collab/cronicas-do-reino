@@ -83,7 +83,7 @@ const normEmail = (x) => String(x || '').trim().toLowerCase();
 // v23.2: tag DIVINO, só do dono do site. O dono é reconhecido pelo e-mail da conta: DONO_EMAIL (lista separada por vírgula)
 // ou a impressão digital abaixo, que não revela o endereço. Quem decide é o servidor; o navegador não consegue se dar a tag.
 const digitalDono = (em) => crypto.createHash('sha256').update('cr-dono:' + em).digest('hex');
-const DONOS = new Set(['987c00c9c73a623d48423ab5617f67fb95f20c6cd3b454ba4a2980a715f92119', ...String(process.env.DONO_EMAIL || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean).map(digitalDono)]);
+const DONOS = new Set(['987c00c9c73a623d48423ab5617f67fb95f20c6cd3b454ba4a2980a715f92119', 'da73a30a03853dc3833330bea9db2894ede0299fa6fecd5fa7673505537521b8', ...String(process.env.DONO_EMAIL || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean).map(digitalDono)]);
 const ehDono = (uid) => { const em = contas[uid]?.email; return Boolean(em) && DONOS.has(digitalDono(em)); };
 const contaPorEmail = (em) => (em ? Object.keys(contas).find((i) => contas[i].email === em) || null : null);
 function novaSessao(id, seguro) {
