@@ -486,6 +486,16 @@ async function chamarIAStream(prompt, onSentence) {
 }
 
 // ---------- HTTP ----------
+/** O dia da jornada nunca diminui e o diário nunca perde páginas, mesmo se dois jogadores gravarem ao mesmo tempo ou um aparelho estiver com dados velhos. */
+function protegerJornada(atual, dados, op) {
+  const diaAt = Number(atual.dia) || 0;
+  if ('dia' in dados ? (Number(dados.dia) || 0) < diaAt : op === 'set' && diaAt) dados.dia = atual.dia;
+  const dAt = Array.isArray(atual.diario) ? atual.diario : [];
+  if (!dAt.length || (op !== 'set' && !('diario' in dados))) return;
+  const novo = Array.isArray(dados.diario) ? dados.diario : [], visto = new Set(novo.map((x) => `${x?.d}|${x?.t}`));
+  const falta = dAt.filter((x) => !visto.has(`${x?.d}|${x?.t}`));
+  if (falta.length) dados.diario = [...falta, ...novo].sort((x, y) => (Number(x?.d) || 0) - (Number(y?.d) || 0)).slice(-240);
+}
 const CAMINHO_OK = /^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*$/;
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.json': 'application/json', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.webp': 'image/webp' };
 const json = (res, cod, obj, extra = {}) => { res.writeHead(cod, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...extra }); res.end(JSON.stringify(obj)); };
@@ -674,7 +684,8 @@ const srv = http.createServer(async (req, res) => {
         else {
           if (!dados || typeof dados !== 'object' || Array.isArray(dados)) return json(res, 400, { erro: 'dados inválidos' });
           if (JSON.stringify(dados).length > 250000) return json(res, 413, { erro: 'documento grande demais' });
-          if (segs[0] === 'usuarios' && segs.length === 2) dados.divino = ehDono(uid);   // a marca do dono vem sempre do servidor
+          if (segs[0] === 'usuarios' && segs.length === 2) dados.divino = ehDono(uid);
+          if (segs[0] === 'mesas' && segs.length === 2 && banco.has(caminho)) protegerJornada(banco.get(caminho), dados, op);   // a marca do dono vem sempre do servidor
           if (op === 'update') { if (!banco.has(caminho)) return json(res, 404, { erro: 'não existe', code: 'not_found' }); banco.set(caminho, { ...banco.get(caminho), ...dados }); }
           else if (op === 'set') banco.set(caminho, dados);
           else return json(res, 400, { erro: 'operação inválida' });

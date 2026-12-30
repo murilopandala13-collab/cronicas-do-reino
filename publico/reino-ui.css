@@ -518,3 +518,46 @@ button.tag-j.t-anfitriao[aria-pressed=true]{background:#d9773c;color:#fff}
   #lado .abas button[aria-selected=true]{border-color:#4cc3ff66;background:#4cc3ff1f;color:#7dd6ff}
   .tr-faixas{max-height:none}
 }
+
+/* 19. v34: acabamento do celular, sino de novidades e diário em livro */
+.it-acoes{display:contents}
+#btnSino{position:relative}
+.sino-p{display:none;position:absolute;top:6px;right:6px;width:10px;height:10px;border-radius:50%;background:#ff6b6b;border:2px solid #0b0e14}
+#btnSino.nova .sino-p{display:block}
+.divino-ficha{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;min-height:44px;padding:.35rem .9rem;font-size:.95rem;line-height:1.2}
+.divino-ficha small{font-weight:600;font-size:.78rem;opacity:.85}
+.livro-d{display:grid;grid-template-columns:112px minmax(0,1fr);border:1px solid #d5ad6744;border-radius:var(--radius-ui);overflow:hidden;min-height:44vh;max-height:60vh;margin:8px 0}
+.ld-dias{display:flex;flex-direction:column;gap:4px;padding:8px;overflow:auto;background:#0000002e;border-right:2px solid #d5ad6755}
+.ld-dias button{min-height:40px;padding:4px 10px;border:1px solid transparent;background:transparent;color:inherit;font-weight:700;font-size:.86rem;text-align:left;cursor:pointer;opacity:.75;white-space:nowrap;flex:0 0 auto}
+.ld-dias button[aria-pressed=true]{opacity:1;border-color:#d5ad67;background:#d5ad6722;color:#d5ad67}
+.ld-pag{padding:16px 20px;overflow:auto;background:linear-gradient(90deg,#00000033,transparent 16px);font-family:Georgia,'Times New Roman',serif;line-height:1.6;min-width:0;overflow-wrap:anywhere}
+.ld-pag h3{margin:0 0 8px;color:#d5ad67;font-size:1.2rem}
+.ld-pag h3 small{font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;opacity:.8;margin-left:6px}
+.ld-pag h4{margin:14px 0 4px;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;opacity:.8;font-family:inherit}
+.ld-meta{margin:0 0 6px;font-size:.9rem;opacity:.92}
+.ld-linha{margin:0 0 10px;font-size:1rem}
+.ld-linha::first-letter{font-size:1.35em;color:#d5ad67}
+@media(max-width:900px){
+  body:has(#jogo:not([hidden])) header.top #btnSino{display:none!important}
+  #hudCel .hc{flex:0 0 auto;white-space:nowrap;padding:0 3px;font-size:.95rem;gap:4px}
+  .item{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px 10px;height:auto!important}
+  .item .it-acoes{display:flex;grid-column:1/-1;gap:8px;flex-wrap:wrap}
+  .item .it-acoes button{flex:1 1 0;min-width:96px;width:auto!important;max-width:none;min-height:40px;height:auto;padding:.4rem .9rem;white-space:nowrap;font-size:.9rem;line-height:1.2}
+  .acoes-ficha{display:grid!important;grid-template-columns:1fr 1fr;gap:8px;align-items:stretch}
+  .acoes-ficha>button{margin:0!important;width:auto!important;min-height:44px!important;height:auto!important;display:flex;align-items:center;justify-content:center;gap:6px;padding:.4rem .6rem;font-size:.92rem;white-space:normal}
+  .divino-ficha{margin-bottom:8px}
+  .hero-acoes{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}
+  .hero-acoes #btnContinuar{grid-column:1/-1}
+  .hero-acoes>button{width:auto!important;min-height:44px;height:auto!important;margin:0!important;padding:.45rem .8rem;font-size:.95rem;white-space:normal;overflow:visible;text-overflow:clip;flex:none}
+  .hero-links{display:flex;flex-wrap:wrap;gap:8px}
+  .hero-links .nov-pill{max-width:none;white-space:normal;overflow:visible;text-overflow:clip;font-size:.84rem;min-height:36px;height:auto;padding:.35rem .8rem}
+  .livro-d{grid-template-columns:78px minmax(0,1fr);max-height:none;min-height:54vh}
+  .ld-dias{padding:6px}.ld-dias button{padding:4px 6px;font-size:.82rem;min-height:44px}
+  .ld-pag{padding:12px 14px}
+}
+@media(max-width:380px){#hudCel .hc{font-size:.86rem}#hudCel .hc i{font-size:1rem}}
+
+/* 18. v34: um só formato de canto em toda a interface */
+:root{--radius-ui:10px}
+:is(button,.btn,input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=color]),select,textarea,.tag,.tag-j,#modal .cx,#toast,#barraCombate,#btnMesa,#btnNovidades,#btnRetorno,#btnRetrato,#buscaMesa,#cConceito,#cDesc,#cDesv > button,#cGenero > button,#cHist,#cIdade,#cIdent > button,#cNome,#cPron,#cRaca > button,#cRacaInfo,#cRacaInfo > img,#cTracoLivre,#cTracos > button,#comecar,#convidarPainel,#enviar,#espelhoAv,#falando,#fecharLado,#filtroMundo,#filtroStatus,#formMesa,#grupoCol,#inCodigo2,#lado,#mAcesso,#mFormato > button,#mMundo,#mNarrador,#mNivel,#mNome,#mPremissa,#mSementes > button,#mTom,#mVagas,#mic,#modoFala,#modoFala > button,#navConta,#objetivo,#pAcess > button,#pAvancar,#pBarba > button,#pBrinco > button,#pCabelo > button,#pDetalhe > button,#pEstilo > button,#pExpr > button,#pFace > button,#pMaq > button,#pNariz > button,#pOculos > button,#pOlhoForma > button,#pPescoco > button,#pRosto > button,#pRoupa > button,#pSobr > button,#pVoltar,#passos > button,#rolCancelar,#rolarAgora2,#tabPericia,#txt,.abas > button,.acao,.aj-abas,.aj-abas > button,.ajuda,.aqui,.arco > li,.arq,.atb,.atb > button,.atual,.av,.btn,.caixa,.cb-linha > button,.ch-bloco,.ch-chips > span,.cod,.cod-pill,.codigo-sala,.cor-btn,.corpo,.cx,.d20,.dia,.diario-topo,.espelho,.fi,.hab-grupo,.hcl > div,.hero,.hr,.hub-nav,.in-inimigo,.in-jogador,.in-passar,.insp,.item,.lista > li,.mais-mesa,.mapa-bloco,.mapa-ctl > button,.mapa-regs > li,.membro,.membro-card,.menu > button,.mesa,.mi-tag,.mini-btn,.narr-sel > select,.nov,.npc-item,.ok,.opcoes > button,.ouvir,.p,.palco,.perigo,.pf-acoes,.pf-ret,.pf-topo,.pill,.raca-foto,.ret,.retrato,.rostos > span,.sec > img,.seg > button,.seg-dif > button,.sl-eu,.sl-ok,.sl-op,.sl-vagas > button,.slot,.so-cel,.som-ctl > button,.som-estado,.st-pill,.subabas > button,.tag,.tag-j,.tr-c,.tr-f,.vaga,.vez,.vista,.xpb){border-radius:var(--radius-ui)!important}
+:is(#_r,.moedas > i,.lvl,.trilho,.trilho > i,.ico,.ic,.tons > button,.mi-ico,.sl-ic,.alinh-m i,.atb > button,.sino-p){border-radius:999px!important}

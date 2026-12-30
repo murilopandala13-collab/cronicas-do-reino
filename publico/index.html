@@ -51,6 +51,7 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
   <button class="topo-btn" id="btnPararVoz" aria-label="Interromper narração" title="Interromper narração" hidden>⏹</button>
   <button class="topo-btn" id="btnMudo" data-som="musica" aria-label="Ligar ou desligar a música" title="Ligar ou desligar a música">🎵</button>
   <button class="topo-btn" id="btnAjuda" aria-label="Como jogar" title="Como jogar">?</button>
+  <button class="topo-btn" id="btnSino" aria-label="Novidades da atualização" title="Novidades da atualização"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 7h-17S6 15 6 9z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg><i class="sino-p" aria-hidden="true"></i></button>
   <button class="topo-btn" id="btnAjustes" aria-label="Ajustes" title="Ajustes"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.4"/><circle cx="10" cy="17" r="2.4"/></svg></button>
   <button class="topo-btn" id="btnMesaMenu" aria-label="Opções da mesa" title="Opções da mesa" hidden>⋯</button>
   <button class="btn sm" id="instalar" hidden style="background:var(--sol);color:#2b1d14">Instalar app</button>
@@ -108,7 +109,7 @@ claude-header,claude-people,claude-share{--claude-color:#f3e6cc;--claude-backgro
       <h1>Crônicas do Reino</h1>
       <p>Puxe uma cadeira. De 1 a 8 aventureiros, um Mestre que narra tudo, um dado de vinte faces e uma história que continua de onde vocês pararam.</p>
       <div class="hero-acoes"><button type="button" id="btnContinuar" class="btn cont-pill" hidden></button><button type="button" class="btn sec hero-b" data-lobby="abrir">Nova mesa</button><button type="button" class="btn sec hero-b" data-lobby="mesas">Ver mesas</button></div>
-      <div class="hero-links"><button type="button" id="btnNovidades" class="nov-pill">Novidades da atualização 33</button><button type="button" id="btnRetorno" class="nov-pill ret-pill">Sugestões e problemas</button></div>
+      <div class="hero-links"><button type="button" id="btnRetorno" class="nov-pill ret-pill">Sugestões e problemas</button></div>
     </div>
   </div>
   <aside class="hub-nav" aria-label="Navegação da taverna"><small class="hub-rot">Taverna</small><div class="lobby-abas" role="tablist" aria-label="Seções da taverna"><button type="button" role="tab" data-lobby="perfil" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg><span>Perfil</span></button><button type="button" role="tab" data-lobby="mesas" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h18M5 10v9M19 10v9M7 10V6h10v4"/></svg><span>Mesas</span></button><button type="button" role="tab" data-lobby="novo" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg><span>Convites</span></button><button type="button" role="tab" data-lobby="abrir" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Nova mesa</span></button></div><div class="hub-conta" id="navConta"></div></aside>
@@ -2724,7 +2725,7 @@ async function renderLivro(p) {
 // ---------- Painel lateral ----------
 const NOMES_ABA = { livro: 'Livro', ficha: 'Ficha', mochila: 'Bolsa', missoes: 'Missões', mapa: 'Mapa', grupo: 'Grupo', dados: 'Dados' };
 function abrirAba(t) {
-  if (t === 'diario') { if (innerWidth <= 900) abrirAba(null); return abrirDiario(); }
+  if (t === 'diario') { if (innerWidth <= 900) abrirAba(null); return abrirDiario(diaDe(S.mesa)); }
   const lado = $('#lado');
   const movel = innerWidth <= 900;
   if (t === null) { lado.classList.add('fechado'); $('#veu').hidden = true; for (const b of document.querySelectorAll('.abas button')) b.setAttribute('aria-selected', 'false'); return; }
@@ -2771,7 +2772,7 @@ function mochilaHTML(c) {
   for (const g of CRRegras.agrupar(c.inventario)) {
     const i = g.indices[0], it = c.inventario[i], sl = itemSlot(it), eq = ['arma', 'armadura', 'amuleto'].includes(sl), usando = eq && equipado(c, sl) === g.nome;
     const acao = !eu ? '' : eq ? `<button type="button" class="${usando ? 'tirar' : ''}" data-equipar="${i}">${usando ? 'Tirar' : 'Equipar'}</button>` : `<button type="button" data-usar="${i}">${sl === 'invocacao' ? `Invocar (${CRRegras.custoInvocacao(it)} PM)` : ELIXIR.test(g.nome) ? 'Usar (PM)' : sl === 'consumivel' ? 'Usar (PV)' : 'Usar'}</button>`;
-    const ef = CRRegras.efeitoItem(it); gr[usando ? 'equipados' : sl === 'consumivel' ? 'consumivel' : sl === 'invocacao' ? 'invocacao' : 'geral'].push(`<div class="item rar-${ef.raridade}" style="--cor:${ef.cor}"><span class="ic arte">${CRRegras.arteItem(it, 34)}</span><span><b>${esc(g.nome)}${g.qtd > 1 ? ` <em class="qtd">×${g.qtd}</em>` : ''}</b><small><em class="rar">${ef.nomeRaridade}</em> · ${SLOTS[sl].nome}${eq && ef.descricao ? ' · ' + ef.descricao : ''}</small></span><button type="button" class="insp" data-inspecionar="${i}" aria-label="Inspecionar ${esc(g.nome)}">?</button>${acao}${eu && !usando && outrosJog().length ? `<button type="button" class="dar" data-dar="${i}">Dar</button>` : ''}</div>`);
+    const ef = CRRegras.efeitoItem(it); gr[usando ? 'equipados' : sl === 'consumivel' ? 'consumivel' : sl === 'invocacao' ? 'invocacao' : 'geral'].push(`<div class="item rar-${ef.raridade}" style="--cor:${ef.cor}"><span class="ic arte">${CRRegras.arteItem(it, 34)}</span><span><b>${esc(g.nome)}${g.qtd > 1 ? ` <em class="qtd">×${g.qtd}</em>` : ''}</b><small><em class="rar">${ef.nomeRaridade}</em> · ${SLOTS[sl].nome}${eq && ef.descricao ? ' · ' + ef.descricao : ''}</small></span><button type="button" class="insp" data-inspecionar="${i}" aria-label="Inspecionar ${esc(g.nome)}">?</button><span class="it-acoes">${acao}${eu && !usando && outrosJog().length ? `<button type="button" class="dar" data-dar="${i}">Dar</button>` : ''}</span></div>`);
   }
   const sec = (t, k) => (gr[k].length ? `<div class="sec bolsa-sec"><h4>${t} <small style="font-weight:700;color:var(--soft)">${gr[k].length}</small></h4><div class="itens">${gr[k].join('')}</div></div>` : '');
   const tudo = sec('Equipados', 'equipados') + sec('Consumíveis', 'consumivel') + sec('Invocação', 'invocacao') + sec('Gerais', 'geral');
@@ -2864,7 +2865,7 @@ function renderPainel() {
   if (S.aba === 'missoes') { S.subFicha = S.aba; S.aba = 'ficha'; }
   if (S.aba === 'livro') { renderLivro(p); return; }
   if (S.aba === 'mochila') p.innerHTML = eu ? mochilaHTML(eu) : '<p class="vazio">Você está assistindo. Sente-se numa cadeira livre para ter uma bolsa.</p>';
-  else if (S.aba === 'ficha') p.innerHTML = eu ? `${souDivino() ? '<button type="button" class="btn divino-b divino-ficha" data-divino="abrir">Poderes divinos: escolher nível, vida e mana</button>' : ''}<div class="acoes-ficha"><button class="btn sm" id="descansar" ${eu.descansoEm === (m.local || '') ? 'disabled title="Já descansou aqui"' : ''}>${svgI(ICO_VIDA, 15, 0)} Descansar${eu.descansoEm === (m.local || '') ? ' (feito aqui)' : ''}</button><button class="btn sec sm" data-acampar="1" ${!m.iniciada || eu.acampouEm === capChave(m) ? 'disabled title="Uma vez por capítulo"' : 'title="Recupera tudo e rola um d20 para a noite"'}>Acampar${m.iniciada && eu.acampouEm === capChave(m) ? ' (feito)' : ''}</button><button class="btn sec sm" id="mudarVisual">Mudar visual</button>${podeEspec(eu) ? '<button class="btn sm espec-b" data-especabrir="1">★ Escolher especialização</button>' : ''}</div>` + fichaHTML(eu) : '<p class="vazio">Você está assistindo. Sente-se numa cadeira livre para ter uma ficha.</p>';
+  else if (S.aba === 'ficha') p.innerHTML = eu ? `${souDivino() ? '<button type="button" class="btn divino-b divino-ficha" data-divino="abrir">Poderes divinos<small>nível, vida e mana</small></button>' : ''}<div class="acoes-ficha"><button class="btn sm" id="descansar" ${eu.descansoEm === (m.local || '') ? 'disabled title="Já descansou aqui"' : ''}>${svgI(ICO_VIDA, 15, 0)} Descansar${eu.descansoEm === (m.local || '') ? ' (feito aqui)' : ''}</button><button class="btn sec sm" data-acampar="1" ${!m.iniciada || eu.acampouEm === capChave(m) ? 'disabled title="Uma vez por capítulo"' : 'title="Recupera tudo e rola um d20 para a noite"'}>Acampar${m.iniciada && eu.acampouEm === capChave(m) ? ' (feito)' : ''}</button><button class="btn sec sm" id="mudarVisual">Mudar visual</button>${podeEspec(eu) ? '<button class="btn sm espec-b" data-especabrir="1">★ Escolher especialização</button>' : ''}</div>` + fichaHTML(eu) : '<p class="vazio">Você está assistindo. Sente-se numa cadeira livre para ter uma ficha.</p>';
   else if (S.aba === 'mapa') { renderMapaPainel(p, m); p.querySelector('.mercado-p')?.remove(); p.insertAdjacentHTML('afterbegin', mercadoBtn(m)); return; }
   else if (S.aba === 'grupo') {
     const ids = Object.keys(m.jogadores || {});
@@ -3947,8 +3948,9 @@ function iniciarConta() {
   const ac = $('#mAcesso'); if (ac && ls.get('cr-mesa-acesso') === 'privada') ac.value = 'privada';
 }
 // ---------- Notas de atualização ----------
-const VERSAO = 33;
+const VERSAO = 34;
 const NOVIDADES = [
+  { v: 34, data: '30/12/2026', titulo: 'Acabamento do celular, diário em livro e sino de novidades', novo: ['Diário do viajante virou um livro aberto: a lista de dias fica de um lado e a página do dia escolhido ao lado, sem abrir e fechar telas.', 'As novidades saíram da tela inicial e viraram um sino no topo, com um ponto quando há atualização não lida.', 'Um só formato de canto em toda a interface: botões, cartões, tags, janelas, campos e menus.', 'Castelo, fortaleza, palácio e salão do trono tocam Liturgy of the Fallen Sun. Dá para trocar em Ajustes, Música e som.'], corrigido: ['Bolsa no celular: os botões Usar, Tirar, Equipar e Dar não cortam mais o texto.', 'Ficha no celular: botão de poderes divinos menor, Descansar e Acampar da mesma altura.', 'Topo da mesa no celular: o dia fica em uma linha só.', 'Tela inicial no celular: botões com tamanho equilibrado e sem texto cortado.', 'O dia da jornada e o diário ficaram protegidos no servidor: o dia nunca volta atrás e nenhuma página se perde.'] },
   { v: 33, data: '30/12/2026', titulo: 'Celular mais limpo, músicas por lugar e mercados', novo: ['Celular: o topo agora mostra só vida, mana, nível e o dia, com a música e o menu. Voz, ajustes, ajuda e dado livre foram para o menu de três pontos.', 'Diário do viajante na barra de baixo do celular e no toque no dia, no topo.', 'A cena, o combate e a barra de ações ocupam menos espaço no celular, e os botões ficaram maiores.', 'Ajustes, Música e som: Separar as músicas por lugar e momento. Ouça cada faixa e marque onde ela toca: taverna, castelo, mercado, mar, pântano, combate e os outros momentos.', 'Todo lugar habitado tem um mercado ou feira local. O Mapa ganhou o botão Ir ao mercado local.', 'Ícone novo do aplicativo.'], corrigido: [] },
   { v: 32, data: '29/12/2026', titulo: 'Dias de jornada, diário do viajante e poderes divinos completos', novo: ['A jornada agora conta dias. Viajar de um lugar a outro leva dois dias, e o mapa ganhou o botão Viajar nos lugares já visitados.', 'A cada viagem há uma chance em dez de algo acontecer na estrada: vendedor ambulante, bandidos, golpistas, árvore misteriosa (um ladino acha moedas), tempestade, peregrino ferido, santuário, ponte caída, caravana de artistas ou ruína esquecida.', 'Diário do viajante: o dia atual, o foco da missão, como o seu personagem se sente e um resumo de cada dia, com as viagens. O memorial continua lá.', 'Atributos mostram o que fazem: o bônus nas perícias aparece em cada cartão, Vigor dá 2 de vida por ponto e cada ponto ganho em Inteligência dá 1 de mana.', 'DIVINO: botão de poderes na Ficha para escolher nível, vida e mana, e todos os itens lendários na bolsa. Vigor e Inteligência em 30 agora contam na vida e na mana.', 'Música por cenário: mar e navio tocam Salt Water Drift, pântano toca Low Tide in the Thicket.'], corrigido: ['O personagem com DIVINO voltava ao nível 1 sozinho quando o perfil recarregava. Agora só volta se a tag for desequipada de propósito.'] },
   { v: 31, data: '29/12/2026', titulo: 'Especializações, status em combate e Diário de Crônicas', novo: ['Especialização de classe no nível 25 (dois caminhos por classe, com habilidade passiva e marca no cartão). No nível 50 ela desperta e fica mais forte.', 'Efeitos de status com ícone ao lado da vida, em personagens e inimigos: envenenado e em chamas tiram vida a cada ação, congelado e atordoado fazem perder a vez em combate, abençoado dá +1 no dado.', 'Acerto crítico pode deixar o inimigo atordoado ou em chamas. Crítico e falha crítica ganharam um clarão na tela.', 'Barra de iniciativa no combate, com a ordem de quem age e um botão de passar a vez.', 'Diário de Crônicas: resumo da campanha e um memorial com quem morreu, chefes derrotados e itens lendários.', 'Alinhamento do grupo (Temido, Neutro ou Heróico): muda como os NPCs recebem vocês e o preço dos mercadores.', 'Acampar: uma vez por capítulo, recupera tudo e rola um d20 para a noite (emboscada, noite calma, conversa ao redor do fogo ou um achado raro).', 'Dar item ou moedas da bolsa para outro jogador da mesa.'], corrigido: [] },
@@ -4006,7 +4008,7 @@ const NOVIDADES = [
 ];
 function abrirNovidades() {
   try { ls.set('cr-versao', String(VERSAO)); } catch {}
-  $('#btnNovidades')?.classList.remove('nova');
+  $('#btnSino')?.classList.remove('nova');
   const el = modal(`<small class="sobre">NOTAS DE ATUALIZAÇÃO</small><h2>O que mudou no jogo</h2><div class="novs">${NOVIDADES.map((n) => `<section class="nov"><h3><span>Atualização ${n.v}</span>${esc(n.titulo)}<small>${n.data}</small></h3>${(n.novo || []).length ? `<h4>Novo</h4><ul>${n.novo.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${(n.corrigido || []).length ? `<h4 class="fix">Corrigido</h4><ul>${n.corrigido.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</section>`).join('')}</div><div class="acoes"><button class="btn" data-nv="ok">Fechar</button></div>`, '[data-nv]');
   el.onclick = (e) => { if (e.target === el || e.target.closest('[data-nv]')) { el.onclick = null; fecharModal(); } };
 }
@@ -4154,26 +4156,31 @@ function alinhamentoHTML(m) { const a = alinhamento(m); return `<div class="sec 
 function alinhDica() { const a = alinhamento(S.mesa); return a.id === 'temido' ? 'ALINHAMENTO DO GRUPO: Temido. Gente comum saúda o grupo com medo ou hostilidade contida, guardas ficam de olho e mercadores cobram mais caro.\n\n' : a.id === 'heroico' ? 'ALINHAMENTO DO GRUPO: Heróico. Gente comum saúda o grupo com respeito e gratidão, oferece ajuda com mais facilidade e mercadores fazem preço melhor.\n\n' : ''; }
 // Diário de Crônicas: resumo da campanha e memorial.
 const diarioBtn = () => (S.mesa?.iniciada ? `<div class="sec diario-p"><button type="button" class="btn sec sm" data-diario="1">Diário do viajante · dia ${diaDe(S.mesa)}</button></div>` : '');
-function abrirDiario() {
+function abrirDiario(sel) {
   const m = S.mesa; if (!m) return; let st = null; try { st = estadoMundo(m); } catch {}
   const mortosSt = Object.values(st?.entidades || {}).filter((e) => e.status === 'DEAD');
   const mortos = Object.values(m.npcs || {}).filter((n) => n.morto).map((n) => { const e = mortosSt.find((x) => chaveNpc(x.nome) === chaveNpc(n.nome)); return { nome: n.nome, papel: n.papel, causa: e?.cause_of_death, turno: e?.turn_of_death, por: e?.killer }; });
   for (const e of mortosSt) if (!mortos.some((x) => chaveNpc(x.nome) === chaveNpc(e.nome))) mortos.push({ nome: e.nome, causa: e.cause_of_death, turno: e.turn_of_death, por: e.killer });
   const cr = m.cronica || [], chefes = cr.filter((x) => x.tipo === 'chefe'), lend = cr.filter((x) => x.tipo === 'lendario');
   for (const c of Object.values(S.chars || {})) for (const it of c.inventario || []) if (it?.raridade === 'lendario' && !lend.some((x) => x.texto.startsWith(it.nome))) lend.push({ texto: `${it.nome}, com ${c.nome}` });
-  const marcos = (m.marcos || []).map((x) => x.titulo).filter(Boolean), a = alinhamento(m);
+  const marcos = (m.marcos || []).map((x) => x.titulo).filter(Boolean), a = alinhamento(m), eu = meuChar(), hoje = diaDe(m);
   const li = (l, vazio) => (l.length ? `<ul class="lista">${l.join('')}</ul>` : `<p class="vazio">${vazio}</p>`);
-  const eu = meuChar();
+  const dias = new Map(); for (const x of m.diario || []) { if (!dias.has(x.d)) dias.set(x.d, []); dias.get(x.d).push(x.t); }
+  if (!dias.has(hoje)) dias.set(hoje, []);
+  const ks = [...dias.keys()].sort((x, y) => y - x);
+  if (sel !== undefined) S.diarioSel = sel; if (S.diarioSel !== 'cronica' && !dias.has(S.diarioSel)) S.diarioSel = hoje;
+  const s = S.diarioSel;
+  const pagina = s === 'cronica'
+    ? `<h3>Crônica da campanha</h3><p class="ld-meta">${esc(m.nome || 'Mesa')}${m.saga ? ` · Livro ${esc(m.saga.livro)}, capítulo ${esc(m.saga.capitulo)}` : ''}${st?.ato ? ` · Ato ${esc(st.ato)}` : ''} · Alinhamento: ${a.nome}</p>
+      <h4>O que já aconteceu</h4>${li(marcos.slice(-12).map((t) => `<li>${esc(t)}</li>`), 'Nenhum marco registrado ainda.')}
+      <h4>Memorial</h4>${li(mortos.map((x) => `<li><b>✝ ${esc(x.nome)}</b>${x.papel ? ` <small>${esc(x.papel)}</small>` : ''}${x.causa ? `: ${esc(x.causa)}` : ''}${x.por ? `, pelas mãos de ${esc(x.por)}` : ''}${x.turno ? ` (turno ${esc(x.turno)})` : ''}. <small>Não volta mais; quem o conhecia lembra disso.</small></li>`), 'Ninguém morreu nesta campanha.')}
+      <h4>Chefes derrotados</h4>${li(chefes.map((x) => `<li>${esc(x.texto)}</li>`), 'Nenhum chefe derrotado ainda.')}
+      <h4>Itens lendários</h4>${li(lend.map((x) => `<li>${esc(x.texto)}</li>`), 'Nenhum item lendário encontrado ainda.')}`
+    : `<h3>Dia ${esc(s)}${s === hoje ? ' <small>hoje</small>' : ''}</h3>
+      ${s === hoje ? `<p class="ld-meta"><b>Foco:</b> ${esc(m.objetivo?.atual || m.objetivo?.principal || 'seguir a história')}</p>${eu ? `<p class="ld-meta"><b>Como ${esc(eu.nome)} se sente:</b> ${esc(sentimento(eu, m))}</p>` : ''}` : ''}
+      ${dias.get(s).length ? dias.get(s).map((t) => `<p class="ld-linha">${esc(t)}</p>`).join('') : '<p class="vazio">Nada anotado neste dia ainda.</p>'}`;
   modal(`<h2>Diário do viajante</h2>
-    <div class="diario-topo"><b class="dia-n">Dia ${diaDe(m)}</b><span><b>Foco agora:</b> ${esc(m.objetivo?.atual || m.objetivo?.principal || 'seguir a história')}</span>${eu ? `<span><b>Como ${esc(eu.nome)} se sente:</b> ${esc(sentimento(eu, m))}</span>` : ''}</div>
-    <h3 class="dv-h">Dia a dia</h3><div class="dias">${diasHTML(m)}</div>
-    <h3 class="dv-h">Crônica da campanha</h3>
-    <p class="ajuda">${esc(m.nome || 'Mesa')}${m.saga ? ` · Livro ${esc(m.saga.livro)}, capítulo ${esc(m.saga.capitulo)}` : ''}${st?.ato ? ` · Ato ${esc(st.ato)}` : ''} · Alinhamento: <b>${a.nome}</b></p>
-    ${m.objetivo?.principal ? `<p><b>Objetivo:</b> ${esc(m.objetivo.principal)}</p>` : ''}
-    <h3 class="dv-h">O que já aconteceu</h3>${li(marcos.slice(-12).map((t) => `<li>${esc(t)}</li>`), 'Nenhum marco registrado ainda.')}
-    <h3 class="dv-h">Memorial</h3>${li(mortos.map((x) => `<li><b>✝ ${esc(x.nome)}</b>${x.papel ? ` <small>${esc(x.papel)}</small>` : ''}${x.causa ? `: ${esc(x.causa)}` : ''}${x.por ? `, pelas mãos de ${esc(x.por)}` : ''}${x.turno ? ` (turno ${esc(x.turno)})` : ''}. <small>Não volta mais; quem o conhecia lembra disso.</small></li>`), 'Ninguém morreu nesta campanha.')}
-    <h3 class="dv-h">Chefes derrotados</h3>${li(chefes.map((x) => `<li>${esc(x.texto)}</li>`), 'Nenhum chefe derrotado ainda.')}
-    <h3 class="dv-h">Itens lendários</h3>${li(lend.map((x) => `<li>${esc(x.texto)}</li>`), 'Nenhum item lendário encontrado ainda.')}
+    <div class="livro-d"><nav class="ld-dias" aria-label="Dias da jornada">${ks.map((d) => `<button type="button" data-dsel="${d}" aria-pressed="${s === d}">Dia ${d}</button>`).join('')}<button type="button" data-dsel="cronica" aria-pressed="${s === 'cronica'}">Crônica</button></nav><article class="ld-pag" aria-live="polite">${pagina}</article></div>
     <div class="acoes"><button type="button" class="btn sec" data-fechar>Fechar</button></div>`);
 }
 // Acampamento: uma vez por capítulo (ou ato), cura tudo e rola um d20 para o que acontece na noite.
@@ -4301,10 +4308,10 @@ function efeitoAtrib(k, v) {
 const FAIXA_TITULO = { lareira: 'Morning at the Stone Hearth', relogio: 'Sundial over Stone', marcha: 'March of the Quickened', liturgia: 'Liturgy of the Fallen Sun', altar: 'Before the Altar', acafrao: 'Saffron and Stone', mare: 'Low Tide in the Thicket', sal: 'Salt Water Drift', lamina: 'Before the Blade Falls' };
 const TRILHA_GRUPOS = [['l:taverna', 'Taverna'], ['l:castelo', 'Castelo'], ['l:mercado', 'Mercado e feira'], ['l:mar', 'Mar, praia e navio'], ['l:pantano', 'Pântano'], ['h:lobby', 'Entrada e salão'], ['h:criacao', 'Criar personagem'], ['h:aventura', 'Aventura e exploração'], ['h:viagem', 'Viagem'], ['h:combate', 'Combate'], ['h:boss', 'Chefe'], ['h:tensao', 'Tensão e mistério'], ['h:tristeza', 'Tristeza e terror'], ['h:escolha', 'Escolha e romance'], ['h:derrota', 'Tela de derrota']];
 const GRUPO_DO_HUMOR = { lobby: 'h:lobby', mesa: 'h:lobby', calmo: 'h:lobby', comedia: 'h:lobby', taverna: 'l:taverna', criacao: 'h:criacao', vitoria: 'h:criacao', aventura: 'h:aventura', exploracao: 'h:aventura', viagem: 'h:viagem', combate: 'h:combate', epico: 'h:combate', boss: 'h:boss', tensao: 'h:tensao', desconfianca: 'h:tensao', misterio: 'h:tensao', terror: 'h:tristeza', tristeza: 'h:tristeza', escolha: 'h:escolha', romance: 'h:escolha', derrota: 'h:derrota' };
-const TRILHA_PADRAO = { 'l:taverna': ['lareira', 'acafrao'], 'l:castelo': ['relogio', 'acafrao'], 'l:mercado': ['acafrao'], 'l:mar': ['sal'], 'l:pantano': ['mare'], 'h:lobby': ['lareira'], 'h:criacao': ['relogio'], 'h:aventura': ['acafrao', 'sal', 'relogio'], 'h:viagem': ['sal', 'relogio'], 'h:combate': ['lamina', 'marcha'], 'h:boss': ['liturgia', 'lamina'], 'h:tensao': ['mare', 'liturgia'], 'h:tristeza': ['liturgia'], 'h:escolha': ['altar'], 'h:derrota': ['altar'] };
+const TRILHA_PADRAO = { 'l:taverna': ['lareira', 'acafrao'], 'l:castelo': ['liturgia'], 'l:mercado': ['acafrao'], 'l:mar': ['sal'], 'l:pantano': ['mare'], 'h:lobby': ['lareira'], 'h:criacao': ['relogio'], 'h:aventura': ['acafrao', 'sal', 'relogio'], 'h:viagem': ['sal', 'relogio'], 'h:combate': ['lamina', 'marcha'], 'h:boss': ['liturgia', 'lamina'], 'h:tensao': ['mare', 'liturgia'], 'h:tristeza': ['liturgia'], 'h:escolha': ['altar'], 'h:derrota': ['altar'] };
 function trilhaMapa() { let loc = {}; try { loc = JSON.parse(ls.get('cr-trilha-mapa') || '{}') || {}; } catch {} const o = { ...TRILHA_PADRAO, ...(S.trilhaGlobal?.mapa || {}), ...loc }; for (const k of Object.keys(o)) o[k] = (Array.isArray(o[k]) ? o[k] : []).filter((f) => FAIXAS[f]); return o; }
 const ehMercado = (m) => /mercado|feira|bazar|emp[oó]rio/i.test(m?.local || '');
-function lugarMusical() { const m = S.mesa; if (!m?.iniciada || !S.mesaId || S.visao !== 'jogo') return null; if (ehMercado(m)) return 'l:mercado'; return { taverna: 'l:taverna', castelo: 'l:castelo', mar: 'l:mar', navio: 'l:mar', pantano: 'l:pantano' }[m.cena] || null; }
+function lugarMusical() { const m = S.mesa; if (!m?.iniciada || !S.mesaId || S.visao !== 'jogo') return null; if (ehMercado(m)) return 'l:mercado'; if (/castelo|castle|fortaleza|cidadela|pal[aá]cio|sal[aã]o do trono|sal[aã]o real/i.test(m.local || '')) return 'l:castelo'; return { taverna: 'l:taverna', castelo: 'l:castelo', mar: 'l:mar', navio: 'l:mar', pantano: 'l:pantano' }[m.cena] || null; }
 /** Lugar vale mais que o momento, menos em combate, chefe e derrota. */
 function faixasDoClima(humor) {
   const mapa = trilhaMapa(); if (humor === 'derrota') return mapa['h:derrota'].length ? mapa['h:derrota'] : ['altar'];
@@ -5396,7 +5403,7 @@ document.addEventListener('click', (e) => {
   else if (b.id === 'fecharLado') abrirAba(null);
   else if (b.id === 'btnAjustes') abrirAjustes();
   else if (b.id === 'btnAjuda') comoJogar();
-  else if (b.id === 'btnNovidades') abrirNovidades();
+  else if (b.id === 'btnNovidades' || b.id === 'btnSino') abrirNovidades();
   else if (b.id === 'recolherCena') { const on = document.body.classList.toggle('cena-min'); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? '▾ cena' : '▴ cena'; try { ls.set('cr-cena-min', on ? '1' : ''); } catch {} }
   else if (b.dataset.fechar !== undefined) fecharModal();
   else if (b.id === 'btnRetorno') abrirRetorno();
@@ -5416,6 +5423,7 @@ document.addEventListener('click', (e) => {
   else if (b.dataset.passar) passarVez(b);
   else if (b.dataset.viajar) viajarPara(b.dataset.viajar, b);
   else if (b.dataset.hc) abrirAba(b.dataset.hc);
+  else if (b.dataset.dsel) abrirDiario(b.dataset.dsel === 'cronica' ? 'cronica' : Number(b.dataset.dsel));
   else if (b.dataset.mercado) irAoMercado(b);
   else if (b.dataset.usar) { b.disabled = true; usarItem(Number(b.dataset.usar)); }
   else if (b.id === 'destravar') { b.disabled = true; chamarMestre('[RODADA]'); }
@@ -5973,7 +5981,7 @@ window.__cr = { avatar, rodada, testeGrupo, notaDe, bonusPericia, chance, S, PON
 // ---------- Início ----------
 mostrar('lobby');
 try { if (ls.get('cr-cena-min') && innerWidth <= 700) { document.body.classList.add('cena-min'); $('#recolherCena').textContent = '▾ cena'; $('#recolherCena').setAttribute('aria-pressed', 'true'); } } catch {}
-try { if (ls.get('cr-versao') !== String(VERSAO)) $('#btnNovidades').classList.add('nova'); } catch {}
+try { if (ls.get('cr-versao') !== String(VERSAO)) $('#btnSino').classList.add('nova'); } catch {}
 (async () => {
   if (!window.claude?.use) { aviso('<b>Não foi possível carregar o jogo.</b> Recarregue a página.'); return; }
   $('#sairConta')?.addEventListener('click', () => fetch('/api/sair', { method: 'POST' }).finally(() => location.reload()));
