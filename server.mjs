@@ -667,7 +667,8 @@ const srv = http.createServer(async (req, res) => {
         const segs = String(caminho || '').split('/');
         if (!CAMINHO_OK.test(caminho || '') || segs.length % 2 !== 0 || segs.length > 8) return json(res, 400, { erro: 'caminho inválido' });
         if (!podeVer(uid, caminho)) return json(res, 403, { erro: 'Esta sala é privada.' });
-        if (segs[0] === 'usuarios' && segs[1] !== uid) return json(res, 403, { erro: 'Só o dono altera este perfil.' });   // v23: perfil, tags e personagens salvos são de quem os criou
+        if (segs[0] === 'usuarios' && segs[1] !== uid) return json(res, 403, { erro: 'Só o dono altera este perfil.' });
+        if (segs[0] === 'config' && !ehDono(uid)) return json(res, 403, { erro: 'Só o dono do site altera esta configuração.' });   // v23: perfil, tags e personagens salvos são de quem os criou
         const eraPrivada = segs.length === 2 && segs[0] === 'mesas' && Boolean(banco.get(caminho)?.privada);
         if (op === 'delete') { banco.delete(caminho); }
         else {

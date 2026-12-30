@@ -475,3 +475,46 @@ button.tag-j.t-anfitriao[aria-pressed=true]{background:#d9773c;color:#fff}
 .atb-ficha .atb-ef{display:block;font-style:normal;font-size:.68rem;line-height:1.25;opacity:.75;margin-top:2px}
 .mapa-info .mi-ir{margin-left:auto;white-space:nowrap}
 .divino-ficha{width:100%;margin-bottom:10px;min-height:44px}
+
+/* 17. v33: celular limpo (topo com vida, mana, nível e dia), músicas por lugar e mercado */
+#hudCel{display:none}
+.menu .so-cel{display:none}
+.abas [data-t=diario]{display:none}
+.mercado-p{display:grid;gap:4px;margin-bottom:10px}
+.mercado-p small{opacity:.75;font-size:.78rem}
+.tr-faixas{display:grid;gap:12px;max-height:56vh;overflow:auto;padding-right:4px;margin:10px 0}
+.tr-f{padding:12px;border-radius:16px;border:1px solid #ffffff1c;background:#ffffff08}
+.tr-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.tr-h b{font-size:.98rem}
+.tr-chips{display:flex;flex-wrap:wrap;gap:6px}
+.tr-c{min-height:34px;padding:4px 11px;border-radius:999px;border:1.5px solid #ffffff2e;background:transparent;color:inherit;font-size:.8rem;font-weight:700;opacity:.7;cursor:pointer}
+.tr-c[aria-pressed=true]{opacity:1;border-color:#d5ad67;background:#d5ad6726;color:#f1d59c}
+@media(max-width:900px){
+  body:has(#jogo:not([hidden])) header.top{gap:6px;padding-left:8px;padding-right:8px}
+  body:has(#jogo:not([hidden])) header.top :is(.marca,#onde,#btnVoz,#btnPularVoz,#btnPararVoz,#btnAjuda,#btnAjustes,#btnConvidar,#instalar,#btnRetrato,#sairConta){display:none!important}
+  body:has(#jogo:not([hidden])) #hudCel{display:flex;flex:1;min-width:0;align-items:center;justify-content:space-around;gap:4px}
+  #hudCel .hc{display:inline-flex;align-items:center;gap:5px;min-height:44px;padding:0 6px;border:0;background:transparent;font-size:1rem;font-weight:800;color:#eef1f6;cursor:pointer}
+  #hudCel .hc i{font-style:normal;font-size:1.15rem;line-height:1}
+  #hudCel .v{color:#ff6b6b}#hudCel .m{color:#4cc3ff}#hudCel .n{color:#ffc53d}#hudCel .d{color:#f1d59c}
+  #hudCel .hc b{font-variant-numeric:tabular-nums}
+  .menu .so-cel{display:block}
+  .abas [data-t=diario]{display:flex;flex-direction:column;align-items:center;justify-content:center}.abas [data-t=dados]{display:none}
+  #barraCombate .cb-linha>:is(span,b,small,em):first-child{display:none}
+  /* cena curta, sem repetir inimigos e iniciativa que já estão na faixa de combate */
+  #jogo #cena{height:74px;min-height:74px}
+  #jogo #cena :is(.inimigos,.iniciativa,.hud){display:none}
+  #jogo #recolherCena{display:none}
+  body.cena-min #jogo #cena{height:44px;min-height:44px}
+  /* combate: uma linha de iniciativa e uma de ações, roláveis */
+  #faixaInimigos .iniciativa{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-top:6px}
+  #faixaInimigos .iniciativa .in-passar{display:none}
+  #barraCombate .cb-linha{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:8px;align-items:center}
+  #barraCombate .cb-linha>*{flex:0 0 auto}
+  #barraCombate button{min-height:46px;border-radius:14px;border-bottom-width:4px}
+  #sug button{border-radius:16px;border-bottom-width:4px}
+  /* barra de baixo: ícones maiores e a aba ativa marcada */
+  #lado .abas button{min-height:56px;font-size:.7rem;font-weight:800;gap:3px;border-radius:14px;border:2px solid transparent}
+  #lado .abas button svg{width:26px;height:26px}
+  #lado .abas button[aria-selected=true]{border-color:#4cc3ff66;background:#4cc3ff1f;color:#7dd6ff}
+  .tr-faixas{max-height:none}
+}
